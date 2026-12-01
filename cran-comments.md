@@ -1,3 +1,10 @@
+## R CMD check results
+
+0 errors | 0 warnings | 0 notes
+
+The source tarball passed `R CMD check --as-cran` on Windows with R 4.6.2
+and R-devel (r90926), including the manual and vignettes.
+
 ## Release summary
 
 This minor release lets one-off Livy queries share Spark compute. It also
