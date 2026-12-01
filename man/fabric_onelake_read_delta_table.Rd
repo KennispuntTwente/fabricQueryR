@@ -57,7 +57,8 @@ leave this as \code{NULL} and let 'fabricQueryR' sign in}
 \item{verbose}{Whether to show authentication and read progress}
 
 \item{dfs_base}{OneLake service address. Most users should keep the default;
-a workspace-specific address discovered from Fabric is used when available}
+a workspace-specific address discovered from Fabric is used when available
+Supply \code{token} explicitly when using a custom host.}
 
 \item{columns}{Column names to return, or \code{NULL} for all columns}
 

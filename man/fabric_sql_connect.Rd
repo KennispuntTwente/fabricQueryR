@@ -129,9 +129,7 @@ requires Microsoft ODBC Driver 18 or newer. Use \code{backend = "adbc"} when you
 want a native Arrow result path, typically for larger analytical results.
 
 Install the R packages 'DBI' and 'odbc' for ODBC, or 'DBI', 'adbi', and
-'adbcdrivermanager' for ADBC. 'adbi' is archived on CRAN and is available
-from \verb{https://r-dbi.r-universe.dev}; see
-\code{vignette("reading-data", package = "fabricQueryR")} for installation.
+'adbcdrivermanager' for ADBC. These packages are available from CRAN.
 
 ADBC requires version 1.5.0 or newer of the external \code{mssql} driver, where
 Fabric Data Warehouse support was introduced. Install or update it separately
@@ -146,6 +144,8 @@ the database. A bare server can omit \code{database} to open Fabric's \code{mast
 context. Transient connection failures are retried automatically. The user
 or application must have access through a workspace role or the item's
 \strong{Manage permissions} settings; SQL permissions may further restrict data
+
+Supply \code{token} explicitly when connecting through a custom SQL host.
 }
 
 \examples{

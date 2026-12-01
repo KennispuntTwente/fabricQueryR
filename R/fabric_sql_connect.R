@@ -199,9 +199,7 @@ fabric_sql_connection_info <- function(
 #' want a native Arrow result path, typically for larger analytical results.
 #'
 #' Install the R packages 'DBI' and 'odbc' for ODBC, or 'DBI', 'adbi', and
-#' 'adbcdrivermanager' for ADBC. 'adbi' is archived on CRAN and is available
-#' from `https://r-dbi.r-universe.dev`; see
-#' `vignette("reading-data", package = "fabricQueryR")` for installation.
+#' 'adbcdrivermanager' for ADBC. These packages are available from CRAN.
 #'
 #' ADBC requires version 1.5.0 or newer of the external `mssql` driver, where
 #' Fabric Data Warehouse support was introduced. Install or update it separately
@@ -214,6 +212,8 @@ fabric_sql_connection_info <- function(
 #' context. Transient connection failures are retried automatically. The user
 #' or application must have access through a workspace role or the item's
 #' **Manage permissions** settings; SQL permissions may further restrict data
+#'
+#' Supply `token` explicitly when connecting through a custom SQL host.
 #'
 #' @inheritParams fabric_sql_connection_info
 #' @param backend Connection driver. Use `"odbc"` for ordinary 'DBI' work or

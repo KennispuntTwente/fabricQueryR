@@ -97,7 +97,7 @@ test_that("OneLake object reader returns tibbles and lazy streams", {
   arrow::write_parquet(data, fixtures$parquet)
   arrow::write_csv_arrow(data, fixtures$csv)
   arrow::write_ipc_stream(data, fixtures$arrow)
-  arrow::write_feather(data, fixtures$ipc)
+  arrow::write_ipc_file(data, fixtures$ipc)
   local_mocked_bindings(
     fabric_onelake_download = function(path, dest, ...) {
       extension <- tools::file_ext(path)

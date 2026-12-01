@@ -394,7 +394,7 @@ fabric_onelake_read_file <- function(
           )
         ),
         arrow = if (.fabric_onelake_ipc_file(local_path)) {
-          arrow::read_feather(local_path, as_data_frame = FALSE)
+          arrow::read_ipc_file(local_path, as_data_frame = FALSE)
         } else {
           arrow::read_ipc_stream(local_path, as_data_frame = FALSE)
         }

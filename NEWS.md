@@ -1,46 +1,44 @@
-# fabricQueryR (development version)
+# fabricQueryR 1.1.0
 
-* `fabric_livy_query()` and Lakehouse `$livy_query()` now accept
-`high_concurrency = TRUE` and an optional `session_tag` to run one-off queries
-with shared Spark compute. Standard sessions remain the default, and both
-modes release their temporary execution context after the query.
+## Spark and Shiny
 
-* Lakehouses returned by `fabric_catalog_search()` now include their derived
-Livy endpoint, so their Livy methods work without a separate detail lookup.
+* One-off Livy queries can use `high_concurrency = TRUE` to share Spark compute
+  with other workloads. Use `session_tag` to help Fabric group related queries.
+* Lakehouse Livy methods accept a `livy_url` copied from Lakehouse settings, so
+  you can use a specific endpoint with the same sign-in.
+* A new shinyOAuthDB example shows how to query Fabric from a Shiny app using
+  each visitor's own permissions.
 
-* `$livy_query()`, `$livy_session()`, and `$livy_batch_submit()` now accept a
-named `livy_url` to override the discovered endpoint while reusing discovery
-credentials. Lakehouse records missing an endpoint now explain how to supply
-the connection string copied from Lakehouse settings.
+## Discovery and connections
 
-* R6 SQL and Livy methods now honor an explicitly supplied legacy `access_token`
-instead of also injecting the discovery credential and rejecting the call.
+* Catalog search keeps workspace-specific Fabric and OneLake addresses and
+  supplies Lakehouse Livy and GraphQL endpoints, so those operations can use
+  search results directly.
+* SQL and KQL report how to fetch missing connection details. A successful
+  discovery retry clears the previous error, and a failed retry reports the
+  latest problem.
+* DAX queries and refreshes work with discovered semantic models in My
+  Workspace. Use `my_workspace = TRUE` when discovery omits the workspace type.
+* Lakehouses, Warehouses, Warehouse snapshots, and mirrored databases use the
+  database named in the SQL connection string, which can differ from the
+  item's display name.
+* Reading Arrow IPC files from OneLake works without deprecation warnings
+  from newer versions of Arrow.
 
-* KQL ingestion status and wait methods now prefer the ingestion handle's
-credential over the discovery credential, matching job and refresh methods.
-Explicit authentication overrides and serialized-handle recovery still work.
+## Authentication
 
-* GraphQL API records returned by `fabric_catalog_search()` now retain their
-derived endpoint when passed to standalone functions, including with a
-workspace-specific API base.
+* SQL connections and queries and OneLake Delta reads keep automatic sign-in
+  credentials on trusted Microsoft hosts, even when passed in explicitly.
+  For custom hosts, supply an access token or a token callback.
+* SQL and Livy methods on discovered items accept an explicitly supplied
+  `access_token` even when the item already has a credential.
+* KQL ingestion status and wait calls on discovered items reuse the credential
+  from the ingestion request, so monitoring works with the same identity.
 
-* SQL and KQL discovery records missing service endpoints now explain how to
-retrieve workload details before running an operation.
+## Installation
 
-* Discovered semantic models in My Workspace now use the personal-workspace
-routes for DAX queries and refresh operations. An explicit `my_workspace = TRUE`
-also works with discovered model records without conflicting with their metadata.
-
-* Catalog discovery now preserves workspace API and OneLake routing metadata
-when present, so workspace and item methods use the supplied private endpoints.
-
-* Retrying workload detail discovery now clears stale enrichment errors after
-success and replaces outdated diagnostics when the retry fails.
-
-* SQL discovery now preserves the catalog in a complete connection string for
-Lakehouses, Warehouses, Warehouse snapshots, and mirrored databases. The item
-display name remains the fallback when the connection string contains only a
-server address.
+* The R packages used by the optional ADBC backend are both available from
+  CRAN, so you can install them from one repository.
 
 # fabricQueryR 1.0.1
 

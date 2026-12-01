@@ -27,8 +27,7 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           extra-packages: any::covr
-          # Config/Needs/ci supplies tested releases of archived ADBC packages.
-          needs: coverage, ci
+          needs: coverage
           install-pandoc: false
           install-quarto: false
 

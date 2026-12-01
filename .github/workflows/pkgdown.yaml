@@ -34,8 +34,7 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           extra-packages: any::pkgdown, local::.
-          # Config/Needs/ci supplies tested releases of archived ADBC packages.
-          needs: website, ci
+          needs: website
 
       - name: Build site
         run: |

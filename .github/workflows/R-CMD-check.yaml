@@ -23,7 +23,7 @@ jobs:
           r-version: '4.5'
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          needs: check, ci
+          needs: check
           extra-packages: any::devtools, any::assertthat
           install-pandoc: false
           install-quarto: false
@@ -112,8 +112,7 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           extra-packages: any::rcmdcheck, any::devtools
-          # Config/Needs/ci supplies tested releases of archived ADBC packages.
-          needs: check, ci
+          needs: check
 
       - uses: r-lib/actions/check-r-package@v2
         with:
