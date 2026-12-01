@@ -94,15 +94,11 @@ preserves their values. Explicit `numeric_policy = "driver"` accepts
 driver conversion without the warning.
 
 The ADBC backend needs the optional ‘adbi’ and ‘adbcdrivermanager’
-packages, plus the Microsoft SQL Server ADBC driver. ‘adbi’ is available
-from the R-DBI repository while it is archived on CRAN:
+packages from CRAN, plus the Microsoft SQL Server ADBC driver:
 
 ``` r
 
-install.packages(
-  c("adbi", "adbcdrivermanager"),
-  repos = c("https://r-dbi.r-universe.dev", "https://cloud.r-project.org")
-)
+install.packages(c("adbi", "adbcdrivermanager"))
 ```
 
 Install the SQL Server driver separately with `dbc install mssql`. See

@@ -48,15 +48,11 @@ covers interactive sign-in, app registrations, service principals, and
 other authentication options.
 
 For Shiny apps using each visitor’s delegated Fabric access, use
-[shinyOAuthDB](https://github.com/lukakoning/shinyOAuthDB). It bridges
-shinyOAuth to fabricQueryR’s ordinary `token` callback. Its [integrated
-Fabric
+[shinyOAuthDB](https://github.com/lukakoning/shinyOAuthDB). Its [Fabric
+example
 app](https://github.com/lukakoning/shinyOAuthDB/tree/main/playground/fabric)
-demonstrates SQL, DAX, KQL, OneLake, GraphQL and discovery against the
-persistent [Shiny
-sandbox](https://kennispunttwente.github.io/fabricQueryR/playground/shiny/README.md).
-Shiny integration lives there; fabricQueryR supplies the database and
-service APIs.
+shows how to use a fabricQueryR `token` callback with SQL, DAX, KQL,
+OneLake, GraphQL, and item discovery.
 
 The examples below focus on the main use of each function group. See the
 [function

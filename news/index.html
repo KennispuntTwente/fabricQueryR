@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">fabricQueryR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.0.1.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -34,19 +34,32 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="fabricqueryr-development-version">fabricQueryR (development version)<a class="anchor" aria-label="anchor" href="#fabricqueryr-development-version"></a></h2>
-<ul><li><p><code><a href="../reference/fabric_livy_query.html">fabric_livy_query()</a></code> and Lakehouse <code>$livy_query()</code> now accept <code>high_concurrency = TRUE</code> and an optional <code>session_tag</code> to run one-off queries with shared Spark compute. Standard sessions remain the default, and both modes release their temporary execution context after the query.</p></li>
-<li><p>Lakehouses returned by <code><a href="../reference/fabric_catalog_search.html">fabric_catalog_search()</a></code> now include their derived Livy endpoint, so their Livy methods work without a separate detail lookup.</p></li>
-<li><p><code>$livy_query()</code>, <code>$livy_session()</code>, and <code>$livy_batch_submit()</code> now accept a named <code>livy_url</code> to override the discovered endpoint while reusing discovery credentials. Lakehouse records missing an endpoint now explain how to supply the connection string copied from Lakehouse settings.</p></li>
-<li><p>R6 SQL and Livy methods now honor an explicitly supplied legacy <code>access_token</code> instead of also injecting the discovery credential and rejecting the call.</p></li>
-<li><p>KQL ingestion status and wait methods now prefer the ingestion handle’s credential over the discovery credential, matching job and refresh methods. Explicit authentication overrides and serialized-handle recovery still work.</p></li>
-<li><p>GraphQL API records returned by <code><a href="../reference/fabric_catalog_search.html">fabric_catalog_search()</a></code> now retain their derived endpoint when passed to standalone functions, including with a workspace-specific API base.</p></li>
-<li><p>SQL and KQL discovery records missing service endpoints now explain how to retrieve workload details before running an operation.</p></li>
-<li><p>Discovered semantic models in My Workspace now use the personal-workspace routes for DAX queries and refresh operations. An explicit <code>my_workspace = TRUE</code> also works with discovered model records without conflicting with their metadata.</p></li>
-<li><p>Catalog discovery now preserves workspace API and OneLake routing metadata when present, so workspace and item methods use the supplied private endpoints.</p></li>
-<li><p>Retrying workload detail discovery now clears stale enrichment errors after success and replaces outdated diagnostics when the retry fails.</p></li>
-<li><p>SQL discovery now preserves the catalog in a complete connection string for Lakehouses, Warehouses, Warehouse snapshots, and mirrored databases. The item display name remains the fallback when the connection string contains only a server address.</p></li>
+<h2 class="pkg-version" data-toc-text="1.1.0" id="fabricqueryr-110">fabricQueryR 1.1.0<a class="anchor" aria-label="anchor" href="#fabricqueryr-110"></a></h2>
+<div class="section level3">
+<h3 id="spark-and-shiny-1-1-0">Spark and Shiny<a class="anchor" aria-label="anchor" href="#spark-and-shiny-1-1-0"></a></h3>
+<ul><li>One-off Livy queries can use <code>high_concurrency = TRUE</code> to share Spark compute with other workloads. Use <code>session_tag</code> to help Fabric group related queries.</li>
+<li>Lakehouse Livy methods accept a <code>livy_url</code> copied from Lakehouse settings, so you can use a specific endpoint with the same sign-in.</li>
+<li>A new shinyOAuthDB example shows how to query Fabric from a Shiny app using each visitor’s own permissions.</li>
 </ul></div>
+<div class="section level3">
+<h3 id="discovery-and-connections-1-1-0">Discovery and connections<a class="anchor" aria-label="anchor" href="#discovery-and-connections-1-1-0"></a></h3>
+<ul><li>Catalog search keeps workspace-specific Fabric and OneLake addresses and supplies Lakehouse Livy and GraphQL endpoints, so those operations can use search results directly.</li>
+<li>SQL and KQL report how to fetch missing connection details. A successful discovery retry clears the previous error, and a failed retry reports the latest problem.</li>
+<li>DAX queries and refreshes work with discovered semantic models in My Workspace. Use <code>my_workspace = TRUE</code> when discovery omits the workspace type.</li>
+<li>Lakehouses, Warehouses, Warehouse snapshots, and mirrored databases use the database named in the SQL connection string, which can differ from the item’s display name.</li>
+<li>Reading Arrow IPC files from OneLake works without deprecation warnings from newer versions of Arrow.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="authentication-1-1-0">Authentication<a class="anchor" aria-label="anchor" href="#authentication-1-1-0"></a></h3>
+<ul><li>SQL connections and queries and OneLake Delta reads keep automatic sign-in credentials on trusted Microsoft hosts, even when passed in explicitly. For custom hosts, supply an access token or a token callback.</li>
+<li>SQL and Livy methods on discovered items accept an explicitly supplied <code>access_token</code> even when the item already has a credential.</li>
+<li>KQL ingestion status and wait calls on discovered items reuse the credential from the ingestion request, so monitoring works with the same identity.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="installation-1-1-0">Installation<a class="anchor" aria-label="anchor" href="#installation-1-1-0"></a></h3>
+<ul><li>The R packages used by the optional ADBC backend are both available from CRAN, so you can install them from one repository.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.0.1" id="fabricqueryr-101">fabricQueryR 1.0.1<a class="anchor" aria-label="anchor" href="#fabricqueryr-101"></a></h2><p class="text-muted">CRAN release: 2026-09-30</p>
 <ul><li>Fix a GraphQL numeric round-trip test on R builds without long-double support (CRAN’s <code>noLD</code> check). Package behavior is unchanged.</li>

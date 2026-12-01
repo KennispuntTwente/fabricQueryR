@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">fabricQueryR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.0.1.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -203,13 +203,9 @@ columns to <code>varchar</code> in SQL also preserves their values.
 Explicit <code>numeric_policy = "driver"</code> accepts driver
 conversion without the warning.</p>
 <p>The ADBC backend needs the optional ‘adbi’ and ‘adbcdrivermanager’
-packages, plus the Microsoft SQL Server ADBC driver. ‘adbi’ is available
-from the R-DBI repository while it is archived on CRAN:</p>
+packages from CRAN, plus the Microsoft SQL Server ADBC driver:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"adbi"</span>, <span class="st">"adbcdrivermanager"</span><span class="op">)</span>,</span>
-<span>  repos <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"https://r-dbi.r-universe.dev"</span>, <span class="st">"https://cloud.r-project.org"</span><span class="op">)</span></span>
-<span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"adbi"</span>, <span class="st">"adbcdrivermanager"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p>Install the SQL Server driver separately with
 <code>dbc install mssql</code>. See <code><a href="../reference/fabric_sql_connect.html">?fabric_sql_connect</a></code> for
 driver selection and connection options.</p>

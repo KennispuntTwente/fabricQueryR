@@ -88,7 +88,7 @@ fabric_onelake_read_delta_table(
 
   OneLake service address. Most users should keep the default; a
   workspace-specific address discovered from Fabric is used when
-  available
+  available Supply `token` explicitly when using a custom host.
 
 - columns:
 

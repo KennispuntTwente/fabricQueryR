@@ -13,7 +13,7 @@ functions such as DBI::dbListTables() and DBI::dbGetQuery()"></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">fabricQueryR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.0.1.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -213,9 +213,7 @@ source system, Spark, or another appropriate writer to change their data</p>
 requires Microsoft ODBC Driver 18 or newer. Use <code>backend = "adbc"</code> when you
 want a native Arrow result path, typically for larger analytical results.</p>
 <p>Install the R packages 'DBI' and 'odbc' for ODBC, or 'DBI', 'adbi', and
-'adbcdrivermanager' for ADBC. 'adbi' is archived on CRAN and is available
-from <code>https://r-dbi.r-universe.dev</code>; see
-<code><a href="../articles/reading-data.html">vignette("reading-data", package = "fabricQueryR")</a></code> for installation.</p>
+'adbcdrivermanager' for ADBC. These packages are available from CRAN.</p>
 <p>ADBC requires version 1.5.0 or newer of the external <code>mssql</code> driver, where
 Fabric Data Warehouse support was introduced. Install or update it separately
 with <code>dbc install mssql</code>. The connected driver must report its version through
@@ -230,6 +228,7 @@ the database. A bare server can omit <code>database</code> to open Fabric's <cod
 context. Transient connection failures are retried automatically. The user
 or application must have access through a workspace role or the item's
 <strong>Manage permissions</strong> settings; SQL permissions may further restrict data</p>
+<p>Supply <code>token</code> explicitly when connecting through a custom SQL host.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
