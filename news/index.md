@@ -8,10 +8,12 @@
   and `$livy_query()` on `FabricLakehouse` objects accept
   `high_concurrency = TRUE` to share Spark compute with other workloads.
   Use `session_tag` to help Fabric group related queries.
+
 - `FabricLakehouse` methods `$livy_query()`, `$livy_session()`, and
   `$livy_batch_submit()` accept a `livy_url` copied from Lakehouse
   settings, so you can override the discovered endpoint and keep the
   same sign-in.
+
 - A new `shinyOAuthDB` example shows how to query Fabric from a Shiny
   app using each visitor’s own permissions.
 
@@ -21,6 +23,7 @@
   keeps workspace-specific Fabric and OneLake addresses and supplies
   Livy and GraphQL endpoints, so you can use `FabricLakehouse` and
   `FabricGraphQLApi` search results directly.
+
 - [`fabric_sql_connection_info()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_sql_connection_info.md)
   and KQL functions such as
   [`fabric_kql_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_kql_query.md)
@@ -28,18 +31,22 @@
   [`fabric_kql_ingest()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_kql_ingest.md)
   point to `$details()` or `fabric_item(detail = TRUE)` when a
   discovered item lacks the endpoint needed to connect.
+
 - [`fabric_items()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_items.md),
   [`fabric_item()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_item.md),
   and `$details()` clear stale discovery errors when a retry succeeds
   and report the latest error when it fails.
+
 - [`fabric_pbi_dax_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_dax_query.md)
   and
   [`fabric_pbi_refresh()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_refresh.md)
   work with discovered `FabricSemanticModel` objects in My Workspace.
   Use `my_workspace = TRUE` when discovery omits the workspace type.
+
 - `FabricLakehouse`, `FabricWarehouse`, `FabricWarehouseSnapshot`, and
   `FabricMirroredDatabase` objects use the database named in the SQL
   connection string, which can differ from the item’s display name.
+
 - [`fabric_onelake_read_file()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_onelake_object_files.md)
   reads Arrow IPC files without deprecation warnings from newer versions
   of Arrow.
@@ -53,9 +60,11 @@
   keep automatic sign-in credentials on trusted Microsoft hosts, even
   when passed in explicitly. For custom hosts, supply an access token or
   a token callback.
+
 - `$sql_connect()`, `$sql_query()`, and `$livy_query()` honor an
   explicit `access_token` even when the discovered item already has a
   credential.
+
 - `$ingestion_status()` and `$ingestion_wait()` on `FabricEventhouse`
   and `FabricKqlDatabase` reuse the credential from the ingestion
   request, so monitoring works with the same identity.
