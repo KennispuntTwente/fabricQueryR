@@ -2,43 +2,45 @@
 
 ## Spark and Shiny
 
-* One-off Livy queries can use `high_concurrency = TRUE` to share Spark compute
-  with other workloads. Use `session_tag` to help Fabric group related queries.
-* Lakehouse Livy methods accept a `livy_url` copied from Lakehouse settings, so
-  you can use a specific endpoint with the same sign-in.
-* A new shinyOAuthDB example shows how to query Fabric from a Shiny app using
+* `fabric_livy_query()` and `$livy_query()` on `FabricLakehouse` objects accept
+  `high_concurrency = TRUE` to share Spark compute with other workloads. Use
+  `session_tag` to help Fabric group related queries.
+* `FabricLakehouse` methods `$livy_query()`, `$livy_session()`, and
+  `$livy_batch_submit()` accept a `livy_url` copied from Lakehouse settings, so
+  you can override the discovered endpoint and keep the same sign-in.
+* A new `shinyOAuthDB` example shows how to query Fabric from a Shiny app using
   each visitor's own permissions.
 
 ## Discovery and connections
 
-* Catalog search keeps workspace-specific Fabric and OneLake addresses and
-  supplies Lakehouse Livy and GraphQL endpoints, so those operations can use
-  search results directly.
-* SQL and KQL report how to fetch missing connection details. A successful
-  discovery retry clears the previous error, and a failed retry reports the
-  latest problem.
-* DAX queries and refreshes work with discovered semantic models in My
-  Workspace. Use `my_workspace = TRUE` when discovery omits the workspace type.
-* Lakehouses, Warehouses, Warehouse snapshots, and mirrored databases use the
-  database named in the SQL connection string, which can differ from the
-  item's display name.
-* Reading Arrow IPC files from OneLake works without deprecation warnings
-  from newer versions of Arrow.
+* `fabric_catalog_search()` keeps workspace-specific Fabric and OneLake
+  addresses and supplies Livy and GraphQL endpoints, so you can use
+  `FabricLakehouse` and `FabricGraphQLApi` search results directly.
+* `fabric_sql_connection_info()` and KQL functions such as `fabric_kql_query()`
+  and `fabric_kql_ingest()` point to `$details()` or `fabric_item(detail = TRUE)`
+  when a discovered item lacks the endpoint needed to connect.
+* `fabric_items()`, `fabric_item()`, and `$details()` clear stale discovery
+  errors when a retry succeeds and report the latest error when it fails.
+* `fabric_pbi_dax_query()` and `fabric_pbi_refresh()` work with discovered
+  `FabricSemanticModel` objects in My Workspace. Use `my_workspace = TRUE` when
+  discovery omits the workspace type.
+* `FabricLakehouse`, `FabricWarehouse`, `FabricWarehouseSnapshot`, and
+  `FabricMirroredDatabase` objects use the database named in the SQL connection
+  string, which can differ from the item's display name.
+* `fabric_onelake_read_file()` reads Arrow IPC files without deprecation
+  warnings from newer versions of Arrow.
 
 ## Authentication
 
-* SQL connections and queries and OneLake Delta reads keep automatic sign-in
-  credentials on trusted Microsoft hosts, even when passed in explicitly.
-  For custom hosts, supply an access token or a token callback.
-* SQL and Livy methods on discovered items accept an explicitly supplied
-  `access_token` even when the item already has a credential.
-* KQL ingestion status and wait calls on discovered items reuse the credential
-  from the ingestion request, so monitoring works with the same identity.
-
-## Installation
-
-* The R packages used by the optional ADBC backend are both available from
-  CRAN, so you can install them from one repository.
+* `fabric_sql_connect()`, `fabric_sql_query()`, and
+  `fabric_onelake_read_delta_table()` keep automatic sign-in credentials on
+  trusted Microsoft hosts, even when passed in explicitly. For custom hosts,
+  supply an access token or a token callback.
+* `$sql_connect()`, `$sql_query()`, and `$livy_query()` honor an explicit
+  `access_token` even when the discovered item already has a credential.
+* `$ingestion_status()` and `$ingestion_wait()` on `FabricEventhouse` and
+  `FabricKqlDatabase` reuse the credential from the ingestion request, so
+  monitoring works with the same identity.
 
 # fabricQueryR 1.0.1
 
