@@ -36,10 +36,9 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.1.0" id="fabricqueryr-110">fabricQueryR 1.1.0<a class="anchor" aria-label="anchor" href="#fabricqueryr-110"></a></h2>
 <div class="section level3">
-<h3 id="spark-and-shiny-1-1-0">Spark and Shiny<a class="anchor" aria-label="anchor" href="#spark-and-shiny-1-1-0"></a></h3>
+<h3 id="spark-1-1-0">Spark<a class="anchor" aria-label="anchor" href="#spark-1-1-0"></a></h3>
 <ul><li><p><code><a href="../reference/fabric_livy_query.html">fabric_livy_query()</a></code> and <code>$livy_query()</code> on <code>FabricLakehouse</code> objects accept <code>high_concurrency = TRUE</code> to share Spark compute with other workloads. Use <code>session_tag</code> to help Fabric group related queries.</p></li>
 <li><p><code>FabricLakehouse</code> methods <code>$livy_query()</code>, <code>$livy_session()</code>, and <code>$livy_batch_submit()</code> accept a <code>livy_url</code> copied from Lakehouse settings, so you can override the discovered endpoint and keep the same sign-in.</p></li>
-<li><p>A new <code>shinyOAuthDB</code> example shows how to query Fabric from a Shiny app using each visitor’s own permissions.</p></li>
 </ul></div>
 <div class="section level3">
 <h3 id="discovery-and-connections-1-1-0">Discovery and connections<a class="anchor" aria-label="anchor" href="#discovery-and-connections-1-1-0"></a></h3>

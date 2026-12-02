@@ -2,7 +2,7 @@
 
 ## fabricQueryR 1.1.0
 
-### Spark and Shiny
+### Spark
 
 - [`fabric_livy_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_livy_query.md)
   and `$livy_query()` on `FabricLakehouse` objects accept
@@ -13,9 +13,6 @@
   `$livy_batch_submit()` accept a `livy_url` copied from Lakehouse
   settings, so you can override the discovered endpoint and keep the
   same sign-in.
-
-- A new `shinyOAuthDB` example shows how to query Fabric from a Shiny
-  app using each visitor’s own permissions.
 
 ### Discovery and connections
 
