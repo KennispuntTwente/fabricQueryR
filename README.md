@@ -48,12 +48,6 @@ The [authentication vignette](https://kennispunttwente.github.io/fabricQueryR/ar
 covers interactive sign-in, app registrations, service principals, and other
 authentication options.
 
-For Shiny apps using each visitor's delegated Fabric access, use
-[shinyOAuthDB](https://github.com/lukakoning/shinyOAuthDB). Its
-[Fabric example app](https://github.com/lukakoning/shinyOAuthDB/tree/main/playground/fabric)
-shows how to use a fabricQueryR `token` callback with SQL, DAX, KQL, OneLake,
-GraphQL, and item discovery.
-
 The examples below focus on the main use of each function group. See the
 [function reference](https://kennispunttwente.github.io/fabricQueryR/reference/index.html)
 and vignettes for configuration options and more involved workflows.
