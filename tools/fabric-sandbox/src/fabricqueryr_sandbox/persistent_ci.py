@@ -111,9 +111,17 @@ def ensure_targets(api, settings, items, scope):
     configurations = {}
 
     def ensure(name, kind, route, **body):
-        # Reject a conflicting item before creating anything with the same name.
-        if any(i.get("displayName") == name and i.get("type") != kind for i in items):
-            raise RuntimeError(f"Unexpected item type for {name}")
+        item_types = {i.get("type") for i in items if i.get("displayName") == name}
+        allowed_types = {kind}
+        # Fabric reports the generated SQL endpoint as a second item with the
+        # same name. Require its parent fixture before accepting the endpoint.
+        if kind in item_types and kind in {
+            "Lakehouse", "Warehouse", "MirroredDatabase", "SQLDatabase"
+        }:
+            allowed_types.add("SQLEndpoint")
+        if unexpected := item_types - allowed_types:
+            names = ", ".join(sorted(map(str, unexpected)))
+            raise RuntimeError(f"Unexpected item type for {name}: {names}")
         item = ensure_item(api, settings.workspace_id, items, name, kind, route, **body)
         targets[name] = item["id"]
         configurations[name] = {"type": kind, **body}

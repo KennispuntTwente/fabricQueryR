@@ -61,6 +61,12 @@ class Fabric:
                 **json.loads(request.content),
             }
             self.items.append(item)
+            if item["type"] in {"Lakehouse", "Warehouse", "MirroredDatabase", "SQLDatabase"}:
+                self.items.append({
+                    "id": f"{item['id']}-endpoint",
+                    "type": "SQLEndpoint",
+                    "displayName": item["displayName"],
+                })
             return httpx.Response(201, json=item)
         raise AssertionError((method, path))
 
@@ -147,7 +153,11 @@ def test_two_consecutive_runs_reuse_workspace_items_data_and_snapshot(
     assert [r for r in fabric.requests if r[0] != "GET"] == mutations
     assert parse_ci_description(fabric.workspace["description"]) is None
     assert not fabric.workspace["displayName"].startswith("fabricqueryr-ci-")
-    items = {item["displayName"]: item for item in fabric.items}
+    items = {
+        item["displayName"]: item
+        for item in fabric.items
+        if item["type"] != "SQLEndpoint"
+    }
     assert items["TestLakehouse"]["creationPayload"] == {"enableSchemas": True}
     assert "creationPayload" not in items["TestLakehouseNoSchemas"]
     assert "format" not in items["TestMirroredDatabase"]["definition"]
@@ -158,6 +168,16 @@ def test_two_consecutive_runs_reuse_workspace_items_data_and_snapshot(
     assert configurations["TestMirroredDatabase"]["definition"]["format"] == "Default"
     if scope == "onelake":
         assert published == [["SeedFixtures.Notebook"]]
+
+
+def test_standalone_sql_endpoint_conflicts_with_missing_fixture(sandbox):
+    settings, fabric, _, _, _ = sandbox
+    items = [{"id": "endpoint", "type": "SQLEndpoint", "displayName": "TestLakehouse"}]
+    with fabric.client() as api, pytest.raises(
+        RuntimeError, match="Unexpected item type for TestLakehouse: SQLEndpoint"
+    ):
+        ci.ensure_targets(api, settings, items, "onelake")
+    assert fabric.requests == []
 
 
 def test_changed_job_definition_publishes_without_reseeding(sandbox):
