@@ -12,7 +12,7 @@ from .fabric_api import TERMINAL_JOB_STATES
 from .kusto_api import INGESTION_TABLE_COMMAND, KustoApi
 from .shiny_sandbox import complete_operation
 from .sql_api import SQL_AUDIENCE, _odbc_connection_settings
-from .storage import LAKEHOUSES, children, inside, relative_path
+from .storage import LAKEHOUSES, directory_entries, inside, relative_path
 
 JOB_TYPES = {
     "Notebook": "RunNotebook",
@@ -196,7 +196,7 @@ def clean_files(api, service, workspace_id, lakehouse_id):
     for parent in ("Files", "Files/playground", "Tables", "Tables/dbo"):
         if any(inside(parent, link) for link in remaining_links):
             continue
-        for entry in children(filesystem, f"{lakehouse_id}/{parent}"):
+        for entry in directory_entries(filesystem, f"{lakehouse_id}/{parent}"):
             path = entry.name[len(lakehouse_id) + 1 :]
             if not scratch_path(path):
                 continue

@@ -27,13 +27,14 @@ def inside(path, parent):
     return path == parent or path.startswith(parent + "/")
 
 
-def children(filesystem, parent, *, allow_percent=False):
-    """List only immediate children; validate service paths before using them."""
+def directory_entries(filesystem, parent, *, recursive=False, allow_percent=False):
+    """Validate returned paths against the directory and requested listing depth."""
     relative_path(parent, allow_percent=allow_percent)
     try:
-        for entry in filesystem.get_paths(path=parent, recursive=False):
+        for entry in filesystem.get_paths(path=parent, recursive=recursive):
             path = relative_path(entry.name, allow_percent=allow_percent)
-            if path.rsplit("/", 1)[0] != parent:
+            descendant = path.startswith(parent + "/")
+            if not descendant or (not recursive and path.rsplit("/", 1)[0] != parent):
                 raise ValueError("OneLake listing escaped its requested directory")
             yield entry
     except ResourceNotFoundError:
@@ -87,9 +88,12 @@ def check_storage(api, service, workspace_id):
             if any(inside(parent, link) for link in links):
                 skipped += 1
                 continue
-            # Spark partition directories can contain literal percent escapes.
-            # The SDK encodes the directory query parameter, preserving these names.
-            for entry in children(filesystem, parent, allow_percent=True):
+            # Scan a whole tree only when it contains no shortcuts. Spark's
+            # literal percent escapes are preserved by the SDK query parameter.
+            recursive = not any(inside(link, parent) for link in links)
+            for entry in directory_entries(
+                filesystem, parent, recursive=recursive, allow_percent=True
+            ):
                 entries += 1
                 if entries > max_entries:
                     exceeded = True
@@ -98,7 +102,8 @@ def check_storage(api, service, workspace_id):
                     skipped += 1
                     continue
                 if entry.is_directory:
-                    pending.append(entry.name)
+                    if not recursive:
+                        pending.append(entry.name)
                 else:
                     length = entry.content_length
                     if (

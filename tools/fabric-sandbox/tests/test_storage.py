@@ -28,12 +28,11 @@ class LocalOneLake:
         return self
 
     def get_paths(self, *, path, recursive):
-        assert recursive is False
-        self.listed.append(path)
+        self.listed.append((path, recursive))
         directory = self.path(path)
         if not directory.exists():
             raise ResourceNotFoundError("absent")
-        for child in sorted(directory.iterdir()):
+        for child in sorted(directory.rglob("*") if recursive else directory.iterdir()):
             yield SimpleNamespace(
                 name=child.relative_to(self.root).as_posix(),
                 is_directory=child.is_dir(),
@@ -147,7 +146,12 @@ def test_shortcuts_are_not_traversed_and_deletion_waits_for_next_pass(tmp_path):
     assert result["bytes"] == 0
     assert all(
         not any(storage.inside(p, "lakehouse/" + link) for link in paths)
-        for p in service.listed
+        for p, _ in service.listed
+    )
+    assert all(
+        not any(storage.inside("lakehouse/" + link, p) for link in paths)
+        for p, recursive in service.listed
+        if recursive
     )
 
 
@@ -158,7 +162,7 @@ def test_schema_shortcut_is_never_scanned_or_deleted(tmp_path):
     reset_ci.clean_files(api, service, "workspace", "lakehouse")
     assert storage.check_storage(api, service, "workspace")["bytes"] == 0
     assert target.exists()
-    assert "lakehouse/Tables/dbo" not in service.listed
+    assert all(p != "lakehouse/Tables/dbo" for p, _ in service.listed)
     assert not any(c.args[0] == "DELETE" for c in api.request.call_args_list)
 
 
@@ -189,7 +193,7 @@ def test_entry_budget_stops_listing_before_unbounded_scan(tmp_path, monkeypatch)
     monkeypatch.setenv("FABRIC_SANDBOX_MAX_STORAGE_ENTRIES", "5")
     with pytest.raises(RuntimeError, match="budget exceeded"):
         storage.check_storage(api, service, "workspace")
-    assert "no-schema/Files" not in service.listed
+    assert all(p != "no-schema/Files" for p, _ in service.listed)
 
 
 def test_storage_counts_spark_partitions_with_literal_percent_escapes(tmp_path):
@@ -199,9 +203,10 @@ def test_storage_counts_spark_partitions_with_literal_percent_escapes(tmp_path):
     file(tmp_path, f"{partition}/data.parquet", b"12345")
 
     assert storage.check_storage(api, service, "workspace")["bytes"] == 5
-    assert partition in service.listed
+    assert ("lakehouse/Tables", True) in service.listed
+    assert all(not storage.inside(p, table) for p, _ in service.listed)
     with pytest.raises(ValueError, match="Unexpected OneLake path"):
-        list(storage.children(service, table))
+        list(storage.directory_entries(service, table))
 
 
 @pytest.mark.parametrize(
