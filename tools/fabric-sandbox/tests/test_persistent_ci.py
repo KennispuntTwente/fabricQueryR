@@ -147,6 +147,15 @@ def test_two_consecutive_runs_reuse_workspace_items_data_and_snapshot(
     assert [r for r in fabric.requests if r[0] != "GET"] == mutations
     assert parse_ci_description(fabric.workspace["description"]) is None
     assert not fabric.workspace["displayName"].startswith("fabricqueryr-ci-")
+    items = {item["displayName"]: item for item in fabric.items}
+    assert items["TestLakehouse"]["creationPayload"] == {"enableSchemas": True}
+    assert "creationPayload" not in items["TestLakehouseNoSchemas"]
+    assert "format" not in items["TestMirroredDatabase"]["definition"]
+    configurations = ci.read_marker(service, first, "targets")["configurations"]
+    assert configurations["TestLakehouseNoSchemas"]["creationPayload"] == {
+        "enableSchemas": False
+    }
+    assert configurations["TestMirroredDatabase"]["definition"]["format"] == "Default"
     if scope == "onelake":
         assert published == [["SeedFixtures.Notebook"]]
 

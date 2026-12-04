@@ -129,8 +129,12 @@ def ensure_targets(api, settings, items, scope):
         "TestLakehouseNoSchemas",
         "Lakehouse",
         "lakehouses",
-        creationPayload={"enableSchemas": False},
     )
+    # Keep the fixture marker stable while omitting the REST payload for
+    # a schemaless Lakehouse.
+    configurations["TestLakehouseNoSchemas"]["creationPayload"] = {
+        "enableSchemas": False
+    }
     ensure(
         "TestWarehouse",
         "Warehouse",
@@ -142,7 +146,6 @@ def ensure_targets(api, settings, items, scope):
         "MirroredDatabase",
         "mirroredDatabases",
         definition={
-            "format": "Default",
             "parts": [
                 definition_part(
                     "mirroring.json",
@@ -156,6 +159,11 @@ def ensure_targets(api, settings, items, scope):
             ],
         },
     )
+    # The REST API infers the default format from the definition parts.
+    configurations["TestMirroredDatabase"]["definition"] = {
+        "format": "Default",
+        **configurations["TestMirroredDatabase"]["definition"],
+    }
     if scope == "all":
         eventhouse = ensure(
             "TestEventhouse",

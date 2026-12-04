@@ -53,35 +53,52 @@ def test_unstopped_job_prevents_scratch_reset():
 
 def test_livy_collects_pages_before_deleting_and_waits_for_terminal_state():
     removed = []
+    requested_pages = []
+    ids = [f"00000000-0000-0000-0000-{i:012}" for i in range(1, 4)]
 
     def handle(request):
         path = request.url.path
         if request.method == "DELETE":
+            assert (path.rsplit("/", 2)[1], 1) in requested_pages
             removed.append(path)
             return httpx.Response(200, json={"msg": "deleted"})
-        if path.endswith("/sessions"):
-            page = int(request.url.params["from"])
-            return httpx.Response(
-                200,
-                json={
-                    "total": 2,
-                    "sessions": [
-                        {"id": page + 1, "state": "idle" if page == 0 else "dead"}
-                    ],
-                },
-            )
-        if path.endswith("/batches"):
-            return httpx.Response(
-                200, json={"total": 1, "sessions": [{"id": 3, "state": "running"}]}
-            )
-        return httpx.Response(200, json={"state": "killed"})
+        kind = path.rsplit("/", 1)[-1]
+        if kind in {"sessions", "batches"}:
+            assert request.url.params["$top"] == "100"
+            assert request.url.params["$count"] == "false"
+            page = int(request.url.params["$skip"])
+            requested_pages.append((kind, page))
+            rows = {
+                "sessions": [
+                    {"id": ids[0], "livyState": "idle"},
+                    {"id": ids[1], "pluginState": "Ended"},
+                ],
+                "batches": [{"id": ids[2], "livyState": "running"}],
+            }[kind]
+            return httpx.Response(200, json={"items": rows[page : page + 1]})
+        return httpx.Response(200, json={"livyInfo": {"state": "killed"}})
 
     with FabricApi(Credential(), transport=httpx.MockTransport(handle)) as api:
         reset.quiesce_livy(api, "workspace", "lakehouse")
     assert [p.rsplit("/", 2)[-2:] for p in removed] == [
-        ["sessions", "1"],
-        ["batches", "3"],
+        ["sessions", ids[0]],
+        ["batches", ids[2]],
     ]
+    assert requested_pages == [
+        ("sessions", 0), ("sessions", 1), ("sessions", 2),
+        ("batches", 0), ("batches", 1),
+    ]
+
+
+def test_stalled_livy_pagination_prevents_fixture_reset():
+    api = MagicMock()
+    api.request.return_value = httpx.Response(
+        200,
+        json={"items": [{"id": "00000000-0000-0000-0000-000000000001", "livyState": "idle"}]},
+    )
+    with pytest.raises(RuntimeError, match="repeated activity"):
+        reset.quiesce_livy(api, "workspace", "lakehouse")
+    assert [call.args[0] for call in api.request.call_args_list] == ["GET", "GET"]
 
 
 def test_files_cleanup_preserves_fixtures_markers_and_unknown_data():

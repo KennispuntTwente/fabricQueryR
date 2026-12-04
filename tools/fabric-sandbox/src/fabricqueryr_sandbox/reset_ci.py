@@ -2,6 +2,7 @@
 
 import re
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx
 import pyodbc
@@ -18,7 +19,7 @@ JOB_TYPES = {
     "DataPipeline": "Execute",
     "SparkJobDefinition": "SparkJob",
 }
-LIVY_TERMINAL = {"dead", "error", "killed", "success"}
+LIVY_TERMINAL = {"canceled", "cancelled", "dead", "ended", "error", "killed", "success"}
 TEMP_NOTEBOOK = re.compile(r"^fabricqueryr_(probe|operation|jupyter)_[A-Za-z0-9_-]+$")
 TEMP_SQL = re.compile(
     r"^(fabricqueryr_(r_write|adbc_write|case_[0-9]+|unsigned_[0-9]+|timestamp_[0-9]+|narrowing_[0-9]+|dictionary_[0-9]+|records_[0-9]+|playground_[0-9]+_[0-9]+)|rollback_[0-9a-f]+)$"
@@ -107,37 +108,62 @@ def quiesce_jobs(api, workspace_id, items):
     raise TimeoutError("Interrupted item jobs did not stop; refusing fixture reset")
 
 
+def livy_has_stopped(activity):
+    state = (
+        activity.get("livyState")
+        or activity.get("state")
+        or (activity.get("livyInfo") or {}).get("state")
+        or (activity.get("fabricSessionStateInfo") or {}).get("state")
+        or (activity.get("fabricBatchStateInfo") or {}).get("state")
+        or activity.get("pluginState")
+        or activity.get("schedulerState")
+        or ""
+    )
+    return state.casefold() in LIVY_TERMINAL
+
+
 def quiesce_livy(api, workspace_id, lakehouse_id):
     root = f"/workspaces/{workspace_id}/lakehouses/{lakehouse_id}/livyapi/versions/2023-12-01"
     for kind in ("sessions", "batches"):
-        offset, sessions = 0, []
+        sessions = {}
         while True:
             payload = api.request(
-                "GET", f"{root}/{kind}", params={"from": offset, "size": 100}
+                "GET",
+                f"{root}/{kind}",
+                params={"$skip": len(sessions), "$top": 100, "$count": "false"},
             ).json()
-            batch = payload["sessions"]
-            sessions.extend(batch)
-            offset += len(batch)
-            if offset >= payload["total"]:
-                break
+            batch = payload.get("items")
+            if not isinstance(batch, list):
+                raise RuntimeError("Livy returned an invalid activity page")
             if not batch:
-                raise RuntimeError("Livy pagination did not advance")
+                break
+            for session in batch:
+                session_id = str(UUID(session["id"]))
+                if session_id in sessions:
+                    raise RuntimeError("Livy pagination returned a repeated activity")
+                sessions[session_id] = session
         pending = []
-        for session in sessions:
-            if session["state"].lower() not in LIVY_TERMINAL:
-                path = f"{root}/{kind}/{session['id']}"
+        for session_id, session in sessions.items():
+            if livy_has_stopped(session):
+                continue
+            path = f"{root}/{kind}/{session_id}"
+            try:
                 api.request("DELETE", path)
-                pending.append(path)
+            except httpx.HTTPStatusError as error:
+                if error.response.status_code != 404:
+                    raise
+                continue
+            pending.append(path)
         for _ in range(12):
             active = []
             for path in pending:
                 try:
-                    state = api.request("GET", path).json()["state"].lower()
+                    activity = api.request("GET", path).json()
                 except httpx.HTTPStatusError as error:
                     if error.response.status_code != 404:
                         raise
                     continue
-                if state not in LIVY_TERMINAL:
+                if not livy_has_stopped(activity):
                     active.append(path)
             pending = active
             if not pending:
