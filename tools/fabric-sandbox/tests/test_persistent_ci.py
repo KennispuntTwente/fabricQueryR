@@ -61,10 +61,17 @@ class Fabric:
                 **json.loads(request.content),
             }
             self.items.append(item)
-            if item["type"] in {"Lakehouse", "Warehouse", "MirroredDatabase", "SQLDatabase"}:
+            companion = {
+                "Lakehouse": "SQLEndpoint",
+                "Warehouse": "SQLEndpoint",
+                "MirroredDatabase": "SQLEndpoint",
+                "SQLDatabase": "SQLEndpoint",
+                "Eventhouse": "KQLDatabase",
+            }.get(item["type"])
+            if companion:
                 self.items.append({
-                    "id": f"{item['id']}-endpoint",
-                    "type": "SQLEndpoint",
+                    "id": f"{item['id']}-companion",
+                    "type": companion,
                     "displayName": item["displayName"],
                 })
             return httpx.Response(201, json=item)
@@ -156,18 +163,22 @@ def test_two_consecutive_runs_reuse_workspace_items_data_and_snapshot(
     items = {
         item["displayName"]: item
         for item in fabric.items
-        if item["type"] != "SQLEndpoint"
+        if not item["id"].endswith("-companion")
     }
     assert items["TestLakehouse"]["creationPayload"] == {"enableSchemas": True}
     assert "creationPayload" not in items["TestLakehouseNoSchemas"]
     assert "format" not in items["TestMirroredDatabase"]["definition"]
-    configurations = ci.read_marker(service, first, "targets")["configurations"]
+    targets = ci.read_marker(service, first, "targets")
+    configurations = targets["configurations"]
     assert configurations["TestLakehouseNoSchemas"]["creationPayload"] == {
         "enableSchemas": False
     }
     assert configurations["TestMirroredDatabase"]["definition"]["format"] == "Default"
     if scope == "onelake":
         assert published == [["SeedFixtures.Notebook"]]
+    else:
+        assert targets["ids"]["TestEventhouse"] == items["TestEventhouse"]["id"]
+        assert targets["ids"]["TestKQLDatabase"] == items["TestKQLDatabase"]["id"]
 
 
 def test_standalone_sql_endpoint_conflicts_with_missing_fixture(sandbox):

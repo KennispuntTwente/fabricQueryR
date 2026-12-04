@@ -113,12 +113,12 @@ def ensure_targets(api, settings, items, scope):
     def ensure(name, kind, route, **body):
         item_types = {i.get("type") for i in items if i.get("displayName") == name}
         allowed_types = {kind}
-        # Fabric reports the generated SQL endpoint as a second item with the
-        # same name. Require its parent fixture before accepting the endpoint.
-        if kind in item_types and kind in {
-            "Lakehouse", "Warehouse", "MirroredDatabase", "SQLDatabase"
-        }:
-            allowed_types.add("SQLEndpoint")
+        # Fabric lists generated companions under the parent's name.
+        if kind in item_types:
+            if kind in {"Lakehouse", "Warehouse", "MirroredDatabase", "SQLDatabase"}:
+                allowed_types.add("SQLEndpoint")
+            elif kind == "Eventhouse":
+                allowed_types.add("KQLDatabase")
         if unexpected := item_types - allowed_types:
             names = ", ".join(sorted(map(str, unexpected)))
             raise RuntimeError(f"Unexpected item type for {name}: {names}")
