@@ -12,9 +12,9 @@
 
 ## Discovery and connections
 
-* `fabric_catalog_search()` keeps workspace-specific Fabric and OneLake
-addresses and supplies Livy and GraphQL endpoints, so you can use
-`FabricLakehouse` and `FabricGraphQLApi` search results directly.
+* `fabric_catalog_search()` can browse workspaces and items even when Fabric also
+  returns tables. It keeps workspace-specific addresses and adds Livy and GraphQL
+  endpoints so you can use `FabricLakehouse` and `FabricGraphQLApi` results directly.
 
 * `fabric_sql_connection_info()` and KQL functions such as `fabric_kql_query()`
 and `fabric_kql_ingest()` point to `$details()` or `fabric_item(detail = TRUE)`

@@ -63,6 +63,7 @@ Lakehouse and GraphQL API records also include their derived workload
 endpoints.
 Workspace entries returned by unfiltered browsing become \link{FabricWorkspace}
 objects, or \code{fabric_catalog_entry} records inheriting \code{fabric_workspace}.
+Catalog objects inside items, such as tables, are omitted from the results.
 }
 \description{
 Searches Fabric item metadata across every workspace visible to the caller.

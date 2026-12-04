@@ -27,6 +27,7 @@
 #'   endpoints.
 #'   Workspace entries returned by unfiltered browsing become [FabricWorkspace]
 #'   objects, or `fabric_catalog_entry` records inheriting `fabric_workspace`.
+#'   Catalog objects inside items, such as tables, are omitted from the results.
 #' @details
 #' Catalog search is a preview Fabric API. It is for metadata discovery only
 #' and does not grant access to item contents. The caller needs
@@ -121,6 +122,12 @@ fabric_catalog_search <- function(
     filter = filter,
     page_size = page_size,
     credential = credential
+  )
+  records <- Filter(
+    function(entry) {
+      !identical(entry$catalogEntryType, "Object")
+    },
+    records
   )
   lapply(records, function(entry) {
     .fabric_catalog_entry(entry, output, credential, api_base = base)

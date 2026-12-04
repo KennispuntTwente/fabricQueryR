@@ -84,15 +84,22 @@ test_that("catalog Lakehouses can start Livy without workload detail requests", 
   }
 })
 
-test_that("unfiltered catalog browsing handles workspace and item records", {
+test_that("unfiltered catalog browsing returns workspaces and items from mixed results", {
   workspace <- list(
     id = catalog_test_workspace_id,
     displayName = "Sales Analytics",
     type = "Workspace"
   )
+  table <- list(
+    id = paste0(catalog_test_entry()$id, "_table-id"),
+    displayName = "Orders",
+    type = "Table",
+    catalogEntryType = "Object",
+    hierarchy = list(workspace = list(id = catalog_test_workspace_id))
+  )
   httr2::local_mocked_responses(function(req) {
     catalog_test_response(
-      list(value = list(workspace, catalog_test_entry())),
+      list(value = list(workspace, table, catalog_test_entry())),
       req$url
     )
   })
@@ -102,6 +109,7 @@ test_that("unfiltered catalog browsing handles workspace and item records", {
   expect_identical(result[[1L]]$id, catalog_test_workspace_id)
   expect_s3_class(result[[2L]], "FabricLakehouse")
   records <- fabric_catalog_search(token = "test-token", output = "list")
+  expect_length(records, 2L)
   expect_s3_class(records[[1L]], "fabric_workspace")
   expect_s3_class(records[[1L]], "fabric_catalog_entry")
   expect_identical(records[[2L]]$workspaceId, records[[1L]]$id)
