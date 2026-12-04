@@ -219,6 +219,9 @@ tests or cleanup fail. Cancellation/runner loss is also covered by the separate
 deadline job and the default-branch watchdog, which runs every six hours.
 Azure/GitHub delays can postpone shutdown; the watchdog is a fallback, not a
 precise cost ceiling.
+Fixture preparation and Spark-heavy test jobs queue on F2 to avoid Spark
+capacity throttling. Use separate `lane=core` and `lane=preview` runs when both
+lanes need more time than a single lease allows.
 The existing narrow [F2 controller role](shiny-capacity-role.json) applies to
 integration sessions too.
 
