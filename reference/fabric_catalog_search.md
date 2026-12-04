@@ -90,7 +90,8 @@ include their derived workload endpoints. Workspace entries returned by
 unfiltered browsing become
 [FabricWorkspace](https://kennispunttwente.github.io/fabricQueryR/reference/FabricItem.md)
 objects, or `fabric_catalog_entry` records inheriting
-`fabric_workspace`.
+`fabric_workspace`. Catalog objects inside items, such as tables, are
+omitted from the results.
 
 ## Details
 
