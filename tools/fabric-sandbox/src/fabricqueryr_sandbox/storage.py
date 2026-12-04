@@ -12,9 +12,11 @@ DEFAULT_MAX_BYTES = 1024**3
 DEFAULT_MAX_ENTRIES = 20_000
 
 
-def relative_path(path):
-    """Reject paths that could escape a selected item or follow encoded separators."""
-    if not isinstance(path, str) or any(c in path for c in ("\\", "%", "?", "#")):
+def relative_path(path, *, allow_percent=False):
+    """Reject paths that could escape a selected item or directory."""
+    if not isinstance(path, str) or any(c in path for c in ("\\", "?", "#")):
+        raise ValueError("Unexpected OneLake path")
+    if not allow_percent and "%" in path:
         raise ValueError("Unexpected OneLake path")
     if any(part in {"", ".", ".."} for part in path.split("/")):
         raise ValueError("Unexpected OneLake path")
@@ -25,12 +27,12 @@ def inside(path, parent):
     return path == parent or path.startswith(parent + "/")
 
 
-def children(filesystem, parent):
+def children(filesystem, parent, *, allow_percent=False):
     """List only immediate children; validate service paths before using them."""
-    relative_path(parent)
+    relative_path(parent, allow_percent=allow_percent)
     try:
         for entry in filesystem.get_paths(path=parent, recursive=False):
-            path = relative_path(entry.name)
+            path = relative_path(entry.name, allow_percent=allow_percent)
             if path.rsplit("/", 1)[0] != parent:
                 raise ValueError("OneLake listing escaped its requested directory")
             yield entry
@@ -85,7 +87,9 @@ def check_storage(api, service, workspace_id):
             if any(inside(parent, link) for link in links):
                 skipped += 1
                 continue
-            for entry in children(filesystem, parent):
+            # Spark partition directories can contain literal percent escapes.
+            # The SDK encodes the directory query parameter, preserving these names.
+            for entry in children(filesystem, parent, allow_percent=True):
                 entries += 1
                 if entries > max_entries:
                     exceeded = True

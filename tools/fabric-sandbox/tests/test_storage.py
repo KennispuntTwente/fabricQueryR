@@ -192,6 +192,18 @@ def test_entry_budget_stops_listing_before_unbounded_scan(tmp_path, monkeypatch)
     assert "no-schema/Files" not in service.listed
 
 
+def test_storage_counts_spark_partitions_with_literal_percent_escapes(tmp_path):
+    service, api = LocalOneLake(tmp_path), fabric()
+    table = "lakehouse/Tables/dbo/fabricqueryr_typed_partitions"
+    partition = f"{table}/timestamp_part=2026-01-01 12%3A34%3A56/binary_part=%01%02%03"
+    file(tmp_path, f"{partition}/data.parquet", b"12345")
+
+    assert storage.check_storage(api, service, "workspace")["bytes"] == 5
+    assert partition in service.listed
+    with pytest.raises(ValueError, match="Unexpected OneLake path"):
+        list(storage.children(service, table))
+
+
 @pytest.mark.parametrize(
     "path",
     [
