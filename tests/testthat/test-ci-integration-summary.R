@@ -7,12 +7,20 @@ test_that("CI runner exit status enforces required execution", {
   directory <- withr::local_tempdir()
   test_file <- file.path(directory, "test-lane.R")
   script <- withr::local_tempfile(fileext = ".R")
-  for (scenario in c("required", "optional", "configured", "pass", "failure")) {
+  for (scenario in c(
+    "required",
+    "optional",
+    "configured",
+    "pass",
+    "failure",
+    "redacted"
+  )) {
     writeLines(
       switch(
         scenario,
         pass = 'testthat::test_that("live", testthat::expect_equal(1, 1))',
         failure = 'testthat::test_that("live", testthat::expect_equal(1, 2))',
+        redacted = 'testthat::test_that("live", rlang::abort("Fabric error details", trace = FALSE))',
         'testthat::test_that("unavailable", testthat::skip("fixture absent"))'
       ),
       test_file
@@ -37,9 +45,9 @@ test_that("CI runner exit status enforces required execution", {
           ","
         ),
         paste0(
-          ".test = function(...) testthat::test_dir(",
+          ".test = function(filter, ...) testthat::test_dir(",
           deparse(normalizePath(directory, winslash = "/")),
-          ", stop_on_failure = FALSE))"
+          ", ...))"
         )
       ),
       script
@@ -61,6 +69,14 @@ test_that("CI runner exit status enforces required execution", {
       expect_match(
         result$stdout,
         "Optional Fabric integration lane unavailable",
+        fixed = TRUE
+      )
+    }
+    if (scenario == "redacted") {
+      expect_match(result$stdout, "Fabric error details", fixed = TRUE)
+      expect_match(
+        result$stderr,
+        "Fabric integration tests failed",
         fixed = TRUE
       )
     }

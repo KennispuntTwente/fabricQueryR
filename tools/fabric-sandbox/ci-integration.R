@@ -99,8 +99,34 @@ run_fabric_ci_integration <- function(
     )
     on.exit(options(old), add = TRUE)
   }
-  results <- .test(filter = filter, stop_on_failure = FALSE)
+  # A redacted error can carry trace = FALSE, which testthat's progress
+  # reporter cannot format. Keep the results and report each condition safely.
+  results <- .test(
+    filter = filter,
+    reporter = "minimal",
+    stop_on_failure = FALSE
+  )
   summary <- fabric_ci_integration_summary(results, filter)
+  cat(summary$markdown, sep = "\n")
+  for (test in results) {
+    for (condition in test$results) {
+      if (
+        inherits(
+          condition,
+          c(
+            "expectation_error",
+            "expectation_failure",
+            "expectation_warning"
+          )
+        )
+      ) {
+        detail <- tryCatch(format(condition), error = function(e) {
+          conditionMessage(condition)
+        })
+        cat(test$file, " - ", test$test, "\n", detail, "\n", sep = "")
+      }
+    }
+  }
   path <- Sys.getenv("GITHUB_STEP_SUMMARY")
   if (nzchar(path)) {
     cat(summary$markdown, file = path, sep = "\n", append = TRUE)
