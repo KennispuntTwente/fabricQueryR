@@ -88,6 +88,34 @@ fabric_ci_lane_required <- function(filter) {
     ))))
 }
 
+fabric_ci_reporter <- function() {
+  R6::R6Class(
+    "FabricCiReporter",
+    inherit = testthat::Reporter,
+    public = list(
+      start_test = function(context, test) {
+        self$cat_line(context, " - ", test)
+        flush(stdout())
+      },
+      add_result = function(context, test, result) {
+        condition_types <- c(
+          "expectation_error",
+          "expectation_failure",
+          "expectation_warning"
+        )
+        if (inherits(result, condition_types)) {
+          # testthat cannot format an error whose backtrace was redacted.
+          detail <- tryCatch(format(result), error = function(e) {
+            conditionMessage(result)
+          })
+          self$cat_line(detail)
+          flush(stdout())
+        }
+      }
+    )
+  )$new()
+}
+
 run_fabric_ci_integration <- function(
   filter = Sys.getenv("FABRIC_TEST_FILTER"),
   required = fabric_ci_lane_required(filter),
@@ -99,34 +127,13 @@ run_fabric_ci_integration <- function(
     )
     on.exit(options(old), add = TRUE)
   }
-  # A redacted error can carry trace = FALSE, which testthat's progress
-  # reporter cannot format. Keep the results and report each condition safely.
   results <- .test(
     filter = filter,
-    reporter = "minimal",
+    reporter = fabric_ci_reporter(),
     stop_on_failure = FALSE
   )
   summary <- fabric_ci_integration_summary(results, filter)
   cat(summary$markdown, sep = "\n")
-  for (test in results) {
-    for (condition in test$results) {
-      if (
-        inherits(
-          condition,
-          c(
-            "expectation_error",
-            "expectation_failure",
-            "expectation_warning"
-          )
-        )
-      ) {
-        detail <- tryCatch(format(condition), error = function(e) {
-          conditionMessage(condition)
-        })
-        cat(test$file, " - ", test$test, "\n", detail, "\n", sep = "")
-      }
-    }
-  }
   path <- Sys.getenv("GITHUB_STEP_SUMMARY")
   if (nzchar(path)) {
     cat(summary$markdown, file = path, sep = "\n", append = TRUE)
