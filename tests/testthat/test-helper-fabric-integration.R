@@ -408,3 +408,45 @@ test_that("manifest lookup can skip cleanly outside a source checkout", {
     expected
   )
 })
+test_that("disposable loads retry admission rejections within a fixed budget", {
+  rejected <- rlang::error_cnd(
+    "fabric_operation_failed",
+    operation_error = list(error = list(
+      message = "[TooManyRequestsForCapacity] HTTP Response code 430"
+    ))
+  )
+  wrapped <- rlang::error_cnd("fabric_lakehouse_write_error", parent = rejected)
+  attempts <- 0L
+  load <- function() {
+    attempts <<- attempts + 1L
+    if (attempts == 1L) stop(wrapped)
+    "completed"
+  }
+  expect_identical(
+    suppressMessages(fabric_test_retry_capacity_rejection(load, delays = 0)),
+    "completed"
+  )
+  expect_identical(attempts, 2L)
+
+  attempts <- 0L
+  failed <- function() {
+    attempts <<- attempts + 1L
+    stop(rejected)
+  }
+  expect_error(
+    suppressMessages(fabric_test_retry_capacity_rejection(failed, delays = c(0, 0))),
+    class = "fabric_operation_failed"
+  )
+  expect_identical(attempts, 3L)
+})
+
+test_that("disposable loads do not retry an uncertain accepted operation", {
+  timeout <- rlang::error_cnd("fabric_operation_timeout")
+  load <- function() {
+    stop(rlang::error_cnd("fabric_lakehouse_write_error", parent = timeout))
+  }
+  expect_no_message(expect_error(
+    fabric_test_retry_capacity_rejection(load, delays = 0),
+    class = "fabric_lakehouse_write_error"
+  ))
+})

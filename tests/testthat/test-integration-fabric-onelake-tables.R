@@ -190,17 +190,19 @@ test_that("Lakehouse tables list and load CSV and Parquet end to end", {
 
   # The staged CSV fixture covers both overwrite and append through the direct
   # file-loading API
-  csv_overwrite <- fabric_lakehouse_load_table(
-    target,
-    table = csv_table,
-    path = "Files/fixtures/basic.csv",
-    format = "Csv",
-    mode = "Overwrite",
-    header = TRUE,
-    delimiter = ",",
-    token = token
-  )
-  csv_overwrite_state <- fabric_operation_wait(csv_overwrite, timeout = 900)
+  csv_overwrite_state <- fabric_test_retry_capacity_rejection(function() {
+    operation <- fabric_lakehouse_load_table(
+      target,
+      table = csv_table,
+      path = "Files/fixtures/basic.csv",
+      format = "Csv",
+      mode = "Overwrite",
+      header = TRUE,
+      delimiter = ",",
+      token = token
+    )
+    fabric_operation_wait(operation, timeout = 900)
+  })
   expect_equal(csv_overwrite_state$status, "Succeeded")
   csv_overwrite_result <- fabric_operation_result(
     csv_overwrite_state,
@@ -531,14 +533,17 @@ test_that("Lakehouse writer retains a recoverable staging path on failure", {
   token <- fabric_test_token_provider()
   failed_table <- "fabricqueryr_expected_failure"
 
-  seeded <- fabric_lakehouse_write_table(
-    target,
-    table = failed_table,
-    data = data.frame(id = 1L),
-    mode = "Overwrite",
-    timeout = 900,
-    token = token
-  )
+  seeded <- fabric_test_retry_capacity_rejection(function() {
+    fabric_lakehouse_write_table(
+      target,
+      table = failed_table,
+      data = data.frame(id = 1L),
+      mode = "Overwrite",
+      timeout = 900,
+      keep_staging_on_failure = FALSE,
+      token = token
+    )
+  })
   expect_equal(seeded$operation_status$status, "Succeeded")
 
   failure <- tryCatch(

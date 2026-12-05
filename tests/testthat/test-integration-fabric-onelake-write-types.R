@@ -21,13 +21,16 @@ test_that("Lakehouse writes retain decimals and nested Arrow values with and wit
     fixture <- fabric_test_manifest_item(manifest, name)
     target <- fabric_item(manifest$workspace_id, fixture$id, token = token)
     table <- "fabricqueryr_complex_arrow_load"
-    result <- fabric_lakehouse_write_table(
-      target,
-      table,
-      expected,
-      max_rows_per_file = 2L,
-      token = token
-    )
+    result <- fabric_test_retry_capacity_rejection(function() {
+      fabric_lakehouse_write_table(
+        target,
+        table,
+        expected,
+        max_rows_per_file = 2L,
+        keep_staging_on_failure = FALSE,
+        token = token
+      )
+    })
     expect_identical(result$operation_status$status, "Succeeded", info = name)
     expect_equal(result$rows, 3)
     expect_identical(result$file_count, 2L)
@@ -71,13 +74,16 @@ test_that("Lakehouse writes retain decimals and nested Arrow values with and wit
     # schema. An empty append must then leave that valid zero-row table intact.
     empty <- expected$Slice(0L, 0L)
     for (mode in c("Overwrite", "Append")) {
-      written <- fabric_lakehouse_write_table(
-        target,
-        table,
-        empty,
-        mode = mode,
-        token = token
-      )
+      written <- fabric_test_retry_capacity_rejection(function() {
+        fabric_lakehouse_write_table(
+          target,
+          table,
+          empty,
+          mode = mode,
+          keep_staging_on_failure = FALSE,
+          token = token
+        )
+      })
       expect_equal(written$rows, 0)
       expect_false(written$staging_retained)
       stream <- fabric_lakehouse_read_table(
