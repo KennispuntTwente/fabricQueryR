@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import yaml
+from fabricqueryr_sandbox.integration_matrix import select_groups
 
 
 def integration_workflow():
@@ -54,19 +55,23 @@ def test_live_suite_is_split_into_feature_files():
 def test_live_workflow_reuses_both_runtime_workspaces_and_keeps_all_test_groups():
     workflow = integration_workflow()
     jobs = workflow["jobs"]
+    matrices = select_groups("all", "")
     filters = {
         entry["filter"].removeprefix("integration-fabric-")
-        for lane in ("core", "preview")
-        for entry in jobs[f"integration_{lane}"]["strategy"]["matrix"]["include"]
+        for matrix in matrices.values()
+        for entry in matrix["include"]
     }
     assert filters == INTEGRATION_GROUPS
     for lane in ("core", "preview"):
         tests = jobs[f"integration_{lane}"]
         assert f"provision_{lane}" in tests["needs"]
         assert "activate" in tests["needs"]
+        assert "tooling" in tests["needs"]
         assert tests["strategy"]["fail-fast"] == "false"
+        assert tests["strategy"]["matrix"] == f"${{{{ fromJSON(needs.tooling.outputs.{lane}) }}}}"
         provision = jobs[f"provision_{lane}"]
-        assert provision["needs"] == "activate"
+        assert set(provision["needs"]) == {"activate", "tooling"}
+        assert provision["if"] == f"needs.tooling.outputs.{lane}_selected == 'true'"
         assert any(
             "persistent_ci prepare" in step.get("run", "")
             for step in provision["steps"]
@@ -139,6 +144,7 @@ def test_pause_survives_failure_skips_and_cleanup_timeout():
     pause = jobs["pause"]
     assert pause["if"] == "always() && needs.activate.outputs.lease_id != ''"
     assert set(pause["needs"]) == {
+        "tooling",
         "activate",
         "provision_core",
         "provision_preview",

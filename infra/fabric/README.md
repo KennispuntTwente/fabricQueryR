@@ -220,8 +220,15 @@ deadline job and the default-branch watchdog, which runs every six hours.
 Azure/GitHub delays can postpone shutdown; the watchdog is a fallback, not a
 precise cost ceiling.
 Fixture preparation and Spark-heavy test jobs queue on F2 to avoid Spark
-capacity throttling. Use separate `lane=core` and `lane=preview` runs when both
-lanes need more time than a single lease allows.
+capacity throttling. Use `groups` to give slow workloads separate leases or to
+rerun a failing group without repeating the rest of the suite. For example,
+`lane=core, groups=discovery,sql` runs the two selected core groups. A blank
+`groups` runs all the groups in `lane`.
+
+- Core groups are `discovery`, `functions`, `kql-graphql`, `sql`, `livy`,
+  `jobs`, `power-bi`, and `core-delta`.
+- Preview groups are `onelake` and `preview-livy`.
+
 The existing narrow [F2 controller role](shiny-capacity-role.json) applies to
 integration sessions too.
 
