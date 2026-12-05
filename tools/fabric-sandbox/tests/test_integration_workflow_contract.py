@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import yaml
@@ -57,11 +58,16 @@ def test_live_workflow_reuses_both_runtime_workspaces_and_keeps_all_test_groups(
     jobs = workflow["jobs"]
     matrices = select_groups("all", "")
     filters = {
-        entry["filter"].removeprefix("integration-fabric-")
-        for matrix in matrices.values()
-        for entry in matrix["include"]
+        entry["filter"] for matrix in matrices.values() for entry in matrix["include"]
     }
-    assert filters == INTEGRATION_GROUPS
+    test_directory = Path(__file__).parents[3] / "tests/testthat"
+    matched = {pattern: [] for pattern in filters}
+    for path in test_directory.glob("test-integration-fabric-*.R"):
+        test_name = path.stem.removeprefix("test-")
+        applicable = [pattern for pattern in filters if re.search(pattern, test_name)]
+        assert len(applicable) == 1, (path, applicable)
+        matched[applicable[0]].append(path)
+    assert all(matched.values())
     for lane in ("core", "preview"):
         tests = jobs[f"integration_{lane}"]
         assert f"provision_{lane}" in tests["needs"]

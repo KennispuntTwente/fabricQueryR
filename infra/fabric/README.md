@@ -226,7 +226,7 @@ rerun a failing group without repeating the rest of the suite. For example,
 `groups` runs all the groups in `lane`.
 
 - Core groups are `discovery`, `functions`, `kql-graphql`, `sql`, `livy`,
-  `jobs`, `power-bi`, and `core-delta`.
+  `jobs`, `job-schedules`, `job-options`, `power-bi`, and `core-delta`.
 - Preview groups are `onelake` and `preview-livy`.
 
 The existing narrow [F2 controller role](shiny-capacity-role.json) applies to

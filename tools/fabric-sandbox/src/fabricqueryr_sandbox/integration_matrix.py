@@ -11,7 +11,12 @@ CORE = (
     ("kql-graphql", "KQL and GraphQL", "kql-graphql", ("odbc",), False),
     ("sql", "SQL", "sql", ("odbc", "adbc"), False),
     ("livy", "Livy", "livy", (), True),
-    ("jobs", "item jobs", "jobs", (), True),
+    ("jobs", "item jobs", "jobs$", (), True),
+    ("job-schedules", "item job schedules", "jobs-schedule", (), True),
+    (
+        "job-options", "item job execution options",
+        "jobs-(dependencies|overrides|r6-credentials)$", (), True,
+    ),
     ("power-bi", "Power BI", "power-bi", (), False),
     ("core-delta", "Delta on core runtime", "runtime-compatibility", ("delta",), False),
 )
