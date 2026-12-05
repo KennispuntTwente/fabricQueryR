@@ -1539,6 +1539,16 @@ fabric_test_expect_delta_matches_reference <- function(
 
 
 # test-integration-fabric-sql.R additional fixtures
+fabric_test_sql_table_exists <- function(connection, database, table, backend) {
+  # ADBC can search other catalogs when the identifier omits the database.
+  id <- if (identical(backend, "adbc")) {
+    DBI::Id(catalog = database, schema = "dbo", table = table)
+  } else {
+    DBI::Id(schema = "dbo", table = table)
+  }
+  DBI::dbExistsTable(connection, id)
+}
+
 fabric_test_sql_item <- function(name, backend) {
   manifest <- fabric_test_manifest()
   api_token <- fabric_test_token("FABRIC_TEST_API_TOKEN")
@@ -1588,10 +1598,7 @@ fabric_test_sql_item <- function(name, backend) {
   )
   expect_true(DBI::dbIsValid(con), info = context)
   expect_true(
-    DBI::dbExistsTable(
-      con,
-      DBI::Id(schema = "dbo", table = table_name)
-    ),
+    fabric_test_sql_table_exists(con, provisioned$database_name, table_name, backend),
     info = context
   )
   catalog <- DBI::dbGetQuery(con, "SELECT DB_NAME() AS database_name")

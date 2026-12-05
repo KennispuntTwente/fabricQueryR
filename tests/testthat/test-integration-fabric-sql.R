@@ -90,9 +90,8 @@ test_that("fabric_sql_connect opens a usable connection and disconnects", {
       info = backend
     )
     expect_true(
-      DBI::dbExistsTable(
-        con,
-        DBI::Id(schema = "dbo", table = "fabricqueryr_basic")
+      fabric_test_sql_table_exists(
+        con, lakehouse$display_name, "fabricqueryr_basic", backend
       ),
       info = backend
     )
