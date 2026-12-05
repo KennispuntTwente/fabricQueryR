@@ -169,13 +169,14 @@ fabric_test_livy_run_idempotent <- function(
   statement$result(refresh = FALSE)
 }
 
-# Use only for disposable test loads that Fabric rejected before Spark ran.
+# Use only where a capacity rejection means the Spark workload never started.
 fabric_test_retry_capacity_rejection <- function(callback, delays = c(30, 60)) {
   for (delay in c(delays, NA_real_)) {
     value <- tryCatch(
       callback(),
       fabric_operation_failed = identity,
-      fabric_lakehouse_write_error = identity
+      fabric_lakehouse_write_error = identity,
+      fabric_livy_session_error = identity
     )
     if (!inherits(value, "error")) return(value)
     operation_error <- if (inherits(value, "fabric_lakehouse_write_error")) {
@@ -183,18 +184,20 @@ fabric_test_retry_capacity_rejection <- function(callback, delays = c(30, 60)) {
     } else {
       value
     }
-    if (
-      is.na(delay) ||
-        !inherits(operation_error, "fabric_operation_failed") ||
-        !grepl(
-          "[TooManyRequestsForCapacity] HTTP Response code 430",
-          .fabric_job_failure_text(operation_error$operation_error),
-          fixed = TRUE
-        )
-    ) {
+    detail <- if (inherits(operation_error, "fabric_operation_failed")) {
+      .fabric_job_failure_text(operation_error$operation_error)
+    } else if (inherits(value, "fabric_livy_session_error")) {
+      conditionMessage(value)
+    } else {
+      ""
+    }
+    rejected <- grepl(
+      "[TooManyRequestsForCapacity] HTTP Response code 430", detail, fixed = TRUE
+    )
+    if (is.na(delay) || !rejected) {
       stop(value)
     }
-    message("Fabric rejected the test load at admission. Retrying in ", delay, " seconds.")
+    message("Fabric rejected the Spark test at admission. Retrying in ", delay, " seconds.")
     Sys.sleep(delay)
   }
 }

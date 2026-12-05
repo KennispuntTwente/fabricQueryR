@@ -450,3 +450,28 @@ test_that("disposable loads do not retry an uncertain accepted operation", {
     class = "fabric_lakehouse_write_error"
   ))
 })
+
+test_that("Livy startup retries only a rejected capacity request", {
+  attempts <- 0L
+  start <- function() {
+    attempts <<- attempts + 1L
+    if (attempts == 1L) {
+      rlang::abort(
+        "[TooManyRequestsForCapacity] HTTP Response code 430",
+        class = "fabric_livy_session_error"
+      )
+    }
+    "ready"
+  }
+  expect_identical(
+    suppressMessages(fabric_test_retry_capacity_rejection(start, delays = 0)),
+    "ready"
+  )
+  expect_identical(attempts, 2L)
+  expect_no_message(expect_error(
+    fabric_test_retry_capacity_rejection(function() {
+      rlang::abort("Lost session", class = "fabric_livy_timeout_error")
+    }, delays = 0),
+    class = "fabric_livy_timeout_error"
+  ))
+})

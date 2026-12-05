@@ -47,6 +47,7 @@ test_that("Livy executes PySpark and reads Lakehouse data on Runtime 2.0", {
     tenant_id = auth$tenant_id,
     client_id = auth$client_id,
     auth_args = auth$auth_args,
+    timeout = 900,
     verbose = FALSE
   )
 
@@ -201,30 +202,32 @@ test_that("high-concurrency Livy executes on Runtime 2.0", {
   lakehouse <- fabric_test_manifest_item(manifest, "TestLakehouse")
   auth <- fabric_test_azure_auth_config()
   tag <- paste0("fabricqueryr-runtime-2-", manifest$workspace_id)
-  session_a <- fabric_livy_session(
-    lakehouse$livy_url,
-    high_concurrency = TRUE,
-    session_tag = tag,
-    artifact_name = lakehouse$display_name,
-    tenant_id = auth$tenant_id,
-    client_id = auth$client_id,
-    auth_args = auth$auth_args,
-    verbose = FALSE
-  )
+  open_session <- function() {
+    fabric_test_retry_capacity_rejection(function() {
+      session <- fabric_livy_session(
+        lakehouse$livy_url,
+        high_concurrency = TRUE,
+        session_tag = tag,
+        artifact_name = lakehouse$display_name,
+        tenant_id = auth$tenant_id,
+        client_id = auth$client_id,
+        auth_args = auth$auth_args,
+        verbose = FALSE
+      )
+      tryCatch(
+        session$wait(timeout = 900, poll_interval = 5),
+        error = function(error) {
+          session$close(deadline = Sys.time() + 30)
+          stop(error)
+        }
+      )
+      session
+    })
+  }
+  session_a <- open_session()
   on.exit(try(session_a$close(), silent = TRUE), add = TRUE)
-  session_a$wait(timeout = 900, poll_interval = 5)
-  session_b <- fabric_livy_session(
-    lakehouse$livy_url,
-    high_concurrency = TRUE,
-    session_tag = tag,
-    artifact_name = lakehouse$display_name,
-    tenant_id = auth$tenant_id,
-    client_id = auth$client_id,
-    auth_args = auth$auth_args,
-    verbose = FALSE
-  )
+  session_b <- open_session()
   on.exit(try(session_b$close(), silent = TRUE), add = TRUE)
-  session_b$wait(timeout = 900, poll_interval = 5)
 
   assignment <- fabric_test_livy_run_idempotent(
     session_a,
