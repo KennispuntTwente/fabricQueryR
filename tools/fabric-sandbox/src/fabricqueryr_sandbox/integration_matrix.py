@@ -26,7 +26,14 @@ PREVIEW = (
         "onelake($|-(download|endpoints|guid|null|shortcut|staging|tables))",
         ("odbc", "delta"), True,
     ),
-    ("onelake-writes", "OneLake exact Arrow writes", "onelake-write-types$", ("delta",), True),
+    (
+        "onelake-writes", "OneLake exact Arrow writes with schemas",
+        "onelake-write-types$", ("delta",), True,
+    ),
+    (
+        "onelake-writes-no-schemas", "OneLake exact Arrow writes without schemas",
+        "onelake-write-types-no-schemas$", ("delta",), True,
+    ),
     ("preview-livy", "Livy on preview runtime", "runtime-compatibility", (), True),
 )
 

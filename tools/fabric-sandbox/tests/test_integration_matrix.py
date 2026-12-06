@@ -5,7 +5,7 @@ from fabricqueryr_sandbox.integration_matrix import select_groups
 def test_default_selection_keeps_all_the_integration_groups():
     matrices = select_groups("all", "")
     assert len(matrices["core"]["include"]) == 10
-    assert len(matrices["preview"]["include"]) == 3
+    assert len(matrices["preview"]["include"]) == 4
     assert select_groups("preview", "")["core"] == {"include": []}
 
 
@@ -20,10 +20,14 @@ def test_focused_selection_sets_drivers_and_skips_unselected_provisioning():
     assert matrices["preview"]["include"][0]["spark"]
 
 
-def test_exact_writes_can_run_alone_with_the_locked_delta_runtime():
-    matrices = select_groups("preview", "onelake-writes")
+@pytest.mark.parametrize("group, suffix", [
+    ("onelake-writes", ""),
+    ("onelake-writes-no-schemas", "-no-schemas"),
+])
+def test_exact_writes_can_run_alone_with_the_locked_delta_runtime(group, suffix):
+    matrices = select_groups("preview", group)
     write_test, = matrices["preview"]["include"]
-    assert write_test["filter"] == "integration-fabric-onelake-write-types$"
+    assert write_test["filter"] == f"integration-fabric-onelake-write-types{suffix}$"
     assert write_test["delta"] and write_test["spark"]
 
 

@@ -227,8 +227,9 @@ rerun a failing group without repeating the rest of the suite. For example,
 
 - Core groups are `discovery`, `functions`, `kql-graphql`, `sql`, `livy`,
   `jobs`, `job-schedules`, `job-options`, `power-bi`, and `core-delta`.
-- Preview groups are `onelake`, `onelake-writes`, and `preview-livy`. Use a
-  dedicated `onelake-writes` run if earlier Spark loads exhaust F2 admission.
+- Preview groups are `onelake`, `onelake-writes` (schemas enabled),
+  `onelake-writes-no-schemas`, and `preview-livy`. Run the write groups in
+  separate leases if successive Spark loads exhaust F2 admission.
 
 The existing narrow [F2 controller role](shiny-capacity-role.json) applies to
 integration sessions too.
