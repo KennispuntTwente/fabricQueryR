@@ -10,7 +10,11 @@ CORE = (
     ("functions", "user data functions", "functions", (), False),
     ("kql-graphql", "KQL and GraphQL", "kql-graphql", ("odbc",), False),
     ("sql", "SQL", "sql", ("odbc", "adbc"), False),
-    ("livy", "Livy", "livy", (), True),
+    (
+        "livy", "Livy", "livy($|-(cancel|delegated|dependencies|empty-schema|languages)$)",
+        (), True,
+    ),
+    ("livy-hc", "High-concurrency Livy", "livy-hc$", (), True),
     ("jobs", "item jobs", "jobs$", (), True),
     ("job-precision", "notebook parameter precision", "jobs-precision$", (), True),
     ("job-schedules", "item job schedules", "jobs-schedule", (), True),

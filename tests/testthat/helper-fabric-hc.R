@@ -1,32 +1,35 @@
+fabric_test_open_hc_session <- function(lakehouse, auth, tag) {
+  fabric_test_retry_capacity_rejection(function() {
+    session <- fabric_livy_session(
+      lakehouse$livy_url,
+      high_concurrency = TRUE,
+      session_tag = tag,
+      artifact_name = lakehouse$display_name,
+      tenant_id = auth$tenant_id,
+      client_id = auth$client_id,
+      auth_args = auth$auth_args,
+      verbose = FALSE
+    )
+    tryCatch(
+      session$wait(timeout = 900, poll_interval = 5),
+      error = function(error) {
+        session$close(deadline = Sys.time() + 30)
+        stop(error)
+      }
+    )
+    session
+  })
+}
+
 fabric_test_hc_lifecycle <- function(require_packed = FALSE) {
   manifest <- fabric_test_manifest()
   lakehouse <- fabric_test_manifest_item(manifest, "TestLakehouse")
   auth <- fabric_test_azure_auth_config()
   tag <- paste0("fabricqueryr-", basename(tempfile()), "-", Sys.getpid())
-  session_a <- fabric_livy_session(
-    lakehouse$livy_url,
-    high_concurrency = TRUE,
-    session_tag = tag,
-    artifact_name = lakehouse$display_name,
-    tenant_id = auth$tenant_id,
-    client_id = auth$client_id,
-    auth_args = auth$auth_args,
-    verbose = FALSE
-  )
+  session_a <- fabric_test_open_hc_session(lakehouse, auth, tag)
   on.exit(try(session_a$close(), silent = TRUE), add = TRUE)
-  session_a$wait(timeout = 900, poll_interval = 5)
-  session_b <- fabric_livy_session(
-    lakehouse$livy_url,
-    high_concurrency = TRUE,
-    session_tag = tag,
-    artifact_name = lakehouse$display_name,
-    tenant_id = auth$tenant_id,
-    client_id = auth$client_id,
-    auth_args = auth$auth_args,
-    verbose = FALSE
-  )
+  session_b <- fabric_test_open_hc_session(lakehouse, auth, tag)
   on.exit(try(session_b$close(), silent = TRUE), add = TRUE)
-  session_b$wait(timeout = 900, poll_interval = 5)
 
   expect_false(identical(session_a$id, session_b$id))
   expect_true(nzchar(session_a$session_id))

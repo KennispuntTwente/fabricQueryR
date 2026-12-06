@@ -4,7 +4,7 @@ from fabricqueryr_sandbox.integration_matrix import select_groups
 
 def test_default_selection_keeps_all_the_integration_groups():
     matrices = select_groups("all", "")
-    assert len(matrices["core"]["include"]) == 11
+    assert len(matrices["core"]["include"]) == 12
     assert len(matrices["preview"]["include"]) == 4
     assert select_groups("preview", "")["core"] == {"include": []}
 
