@@ -12,6 +12,7 @@ CORE = (
     ("sql", "SQL", "sql", ("odbc", "adbc"), False),
     ("livy", "Livy", "livy", (), True),
     ("jobs", "item jobs", "jobs$", (), True),
+    ("job-precision", "notebook parameter precision", "jobs-precision$", (), True),
     ("job-schedules", "item job schedules", "jobs-schedule", (), True),
     (
         "job-options", "item job execution options",
