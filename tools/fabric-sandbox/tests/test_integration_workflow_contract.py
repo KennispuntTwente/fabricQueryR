@@ -249,9 +249,12 @@ def test_delta_matrices_install_the_locked_delta_rs_oracle():
         step for step in steps if step.get("uses") == "astral-sh/setup-uv@v6"
     )
     assert "if" not in setup_uv  # Every lane verifies its capacity lease in Python.
-    assert "|| matrix.delta" in workflow
+    python_environment = next(
+        step for step in steps
+        if step.get("name") == "Select the locked delta-rs Python environment"
+    )
+    assert python_environment["if"] == "matrix.delta"
     assert "Install locked delta-rs runtime environment" in workflow
-    assert "Select the locked delta-rs Python environment" in workflow
     assert "uv --directory tools/fabric-sandbox sync --locked" in workflow
 
 

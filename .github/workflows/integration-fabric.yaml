@@ -416,7 +416,7 @@ jobs:
         run: uv --directory tools/fabric-sandbox sync --locked
 
       - name: Select the locked delta-rs Python environment
-        if: matrix.filter == 'integration-fabric-onelake' || matrix.delta
+        if: matrix.delta
         run: echo "RETICULATE_PYTHON=$GITHUB_WORKSPACE/tools/fabric-sandbox/.venv/bin/python" >> "$GITHUB_ENV"
 
       - name: Sign in to Azure with OIDC

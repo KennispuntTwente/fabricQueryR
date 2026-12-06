@@ -21,7 +21,12 @@ CORE = (
     ("core-delta", "Delta on core runtime", "runtime-compatibility", ("delta",), False),
 )
 PREVIEW = (
-    ("onelake", "OneLake and Delta", "onelake", ("odbc",), True),
+    (
+        "onelake", "OneLake and Delta",
+        "onelake($|-(download|endpoints|guid|null|shortcut|staging|tables))",
+        ("odbc", "delta"), True,
+    ),
+    ("onelake-writes", "OneLake exact Arrow writes", "onelake-write-types$", ("delta",), True),
     ("preview-livy", "Livy on preview runtime", "runtime-compatibility", (), True),
 )
 
