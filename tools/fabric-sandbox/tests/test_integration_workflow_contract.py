@@ -114,6 +114,11 @@ def test_pushes_and_pull_requests_only_run_offline_checks():
     assert "R/**" in triggers["push"]["paths"]
     assert "tests/testthat/test-integration-fabric-*.R" in triggers["push"]["paths"]
     assert "schedule" not in triggers
+    lock = workflow["concurrency"]
+    assert lock["cancel-in-progress"] == "false"
+    assert "github.event_name == 'workflow_dispatch'" in lock["group"]
+    assert "format('fabric-integration-{0}', github.repository)" in lock["group"]
+    assert "format('fabric-integration-tooling-{0}-{1}', github.repository, github.ref)" in lock["group"]
     jobs = workflow["jobs"]
     assert "environment" not in jobs["tooling"]
     assert "github.event_name == 'workflow_dispatch'" in jobs["activate"]["if"]

@@ -51,9 +51,10 @@ permissions:
 env:
   NOT_CRAN: "true"
 
-# Shared with manual sandbox setup. Shutdown jobs use independent groups.
+# Manual runs share the capacity lock with sandbox setup.
+# Offline push and pull request checks have their own queue.
 concurrency:
-  group: fabric-integration-${{ github.repository }}
+  group: ${{ github.event_name == 'workflow_dispatch' && format('fabric-integration-{0}', github.repository) || format('fabric-integration-tooling-{0}-{1}', github.repository, github.ref) }}
   cancel-in-progress: false
 
 jobs:
