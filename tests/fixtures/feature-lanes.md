@@ -100,6 +100,17 @@ This configuration does not grant permissions or create tenant identities.
 Warehouse granular COPY permissions are not asserted: the writer documentation
 now follows Microsoft's Contributor requirement on both workspaces.
 
+## Delegated My Workspace
+
+From the package root, source `tools/fabric-sandbox/local-integration.R` and
+`tools/fabric-sandbox/my-workspace.R`. Call
+`run_fabric_my_workspace_checks(tenant_id, client_id)` with an approved app
+whose delegated grants include workspace discovery, Fabric
+`Item.ReadWrite.All` or `SemanticModel.ReadWrite.All`, and Power BI
+`Dataset.ReadWrite.All`. The runner verifies the signed-in test user, creates
+a disposable model from the checked-in inline data, exercises standard refresh
+and DAX through a discovered model, then deletes the test model.
+
 ## Execution options (`job-options`)
 
 `integration-fabric-jobs-dependencies` creates a temporary Spark notebook and

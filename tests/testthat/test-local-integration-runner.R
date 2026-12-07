@@ -1,3 +1,48 @@
+test_that("the My Workspace runner uses the inline model and rejects app auth", {
+  environment <- fabric_test_local_runner()
+  sys.source(
+    file.path(environment$.fabric_local_repository, "tools/fabric-sandbox/my-workspace.R"),
+    envir = environment
+  )
+  definition <- environment$fabric_personal_model_definition()
+  expect_identical(definition$format, "TMSL")
+  expect_identical(
+    vapply(definition$parts, `[[`, character(1), "path"),
+    c("definition.pbism", "model.bim")
+  )
+  model <- jsonlite::fromJSON(rawToChar(jsonlite::base64_dec(
+    definition$parts[[2L]]$payload
+  )), simplifyVector = FALSE)
+  expect_match(
+    paste(model$model$tables[[1L]]$partitions[[1L]]$source$expression, collapse = "\n"),
+    "#table(",
+    fixed = TRUE
+  )
+  expect_error(
+    environment$run_fabric_my_workspace_checks(
+      "tenant", "app", auth_args = list(auth_type = "client_credentials")
+    ),
+    "delegated user sign-in"
+  )
+
+  environment$fabric_local_auth_context <- function(...) {
+    list(tenant_id = "tenant", client_id = "app")
+  }
+  environment$fabric_local_acquire_tokens <- function(...) list()
+  environment$fabric_local_token_provider <- function(...) {
+    function(audience) "mock-token"
+  }
+  environment$fabric_local_jwt_claims <- function(...) {
+    list(oid = "test-user", scp = "Workspace.Read.All")
+  }
+  expect_error(
+    environment$run_fabric_my_workspace_checks(
+      "tenant", "app", expected_user_id = "test-user"
+    ),
+    "Fabric delegated write scope is required"
+  )
+})
+
 test_that("local client secrets require an explicit application identity", {
   environment <- fabric_test_local_runner()
 
