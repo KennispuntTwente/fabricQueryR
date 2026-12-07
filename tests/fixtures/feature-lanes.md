@@ -41,8 +41,8 @@ HC0046. See [Microsoft's admin setting](https://learn.microsoft.com/en-us/fabric
 The ordinary HC test always executes concurrent statements, attachment, variable
 isolation, cancellation, and sibling survival, even when Fabric allocates separate
 backing sessions. Dispatch the `livy-hc` group with `required_features=packed-livy`
-to require a shared backing session with distinct REPLs. The same group runs a
-one-off high-concurrency query against a supplied Lakehouse Livy URL.
+to require a shared backing session with distinct REPLs. Dispatch `livy-hc-query`
+separately to run a one-off high-concurrency query against a supplied Livy URL.
 
 Run the `integration-fabric-livy-hc$` filter for packed isolation and
 `integration-fabric-livy-delegated$` with a delegated user for activity discovery.

@@ -4,7 +4,7 @@ from fabricqueryr_sandbox.integration_matrix import select_groups
 
 def test_default_selection_keeps_all_the_integration_groups():
     matrices = select_groups("all", "")
-    assert len(matrices["core"]["include"]) == 13
+    assert len(matrices["core"]["include"]) == 14
     assert len(matrices["preview"]["include"]) == 4
     assert select_groups("preview", "")["core"] == {"include": []}
 
@@ -37,6 +37,14 @@ def test_spark_job_definition_can_run_alone_with_the_locked_delta_runtime():
     assert spark_job["filter"] == "integration-fabric-jobs-spark-definition$"
     assert spark_job["delta"] and spark_job["spark"]
     assert matrices["preview"] == {"include": []}
+
+
+@pytest.mark.parametrize("group", ["livy-hc", "livy-hc-query"])
+def test_high_concurrency_livy_groups_select_separate_tests(group):
+    matrices = select_groups("core", group)
+    test, = matrices["core"]["include"]
+    assert test["filter"] == f"integration-fabric-{group}$"
+    assert test["spark"]
 
 
 @pytest.mark.parametrize("groups", ["unknown", "sql,", "preview-livy"])

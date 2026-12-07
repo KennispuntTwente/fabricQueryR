@@ -226,9 +226,10 @@ rerun a failing group without repeating the rest of the suite. For example,
 `groups` runs all the groups in `lane`.
 
 - Core groups are `discovery`, `functions`, `kql-graphql`, `sql`, `livy`,
-  `livy-hc`, `jobs`, `spark-job-definition`, `job-precision`, `job-schedules`,
-  `job-options`, `power-bi`, and `core-delta`. Use `spark-job-definition` on
-  its own to check the Spark job and the Delta table it writes.
+  `livy-hc`, `livy-hc-query`, `jobs`, `spark-job-definition`, `job-precision`,
+  `job-schedules`, `job-options`, `power-bi`, and `core-delta`. Use
+  `spark-job-definition` on its own to check the Spark job and the Delta table it
+  writes. Run `livy-hc` and `livy-hc-query` in separate leases on F2.
 - Preview groups are `onelake`, `onelake-writes` (schemas enabled),
   `onelake-writes-no-schemas`, and `preview-livy`. Run the write groups in
   separate leases if successive Spark loads exhaust F2 admission.

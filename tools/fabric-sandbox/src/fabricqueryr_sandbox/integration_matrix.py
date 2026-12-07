@@ -15,6 +15,7 @@ CORE = (
         (), True,
     ),
     ("livy-hc", "High-concurrency Livy", "livy-hc$", (), True),
+    ("livy-hc-query", "One-off high-concurrency Livy query", "livy-hc-query$", (), True),
     ("jobs", "item jobs", "jobs$", (), True),
     (
         "spark-job-definition", "Spark job definition",
