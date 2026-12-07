@@ -265,7 +265,7 @@ any browser, enter the code, and sign in with the intended account.</p>
 <div class="section level2">
 <h2 id="how-authentication-works">How authentication works<a class="anchor" aria-label="anchor" href="#how-authentication-works"></a>
 </h2>
-<p>‘fabricQueryR’ uses <a href="https://azure.r-universe.dev/AzureAuth/doc/token.html" class="external-link">‘AzureAuth’</a>
+<p>‘fabricQueryR’ uses <a href="https://cran.r-project.org/web/packages/AzureAuth/vignettes/token.html" class="external-link">‘AzureAuth’</a>
 to sign in to Microsoft Entra. Most functions accept the same
 authentication arguments:</p>
 <ul>
@@ -286,7 +286,7 @@ audience for each Fabric service.</p>
 <p>Leave <code>token = NULL</code> for automatic sign-in. When you
 supply <code>token</code>, it becomes responsible for authentication and
 <code>auth_args</code> is not used. See <code><a href="../reference/fabric_workspaces.html">?fabric_workspaces</a></code>
-and the ‘AzureAuth’ <a href="https://azure.r-universe.dev/AzureAuth/doc/scenarios.html" class="external-link">authentication
+and the ‘AzureAuth’ <a href="https://cran.r-project.org/web/packages/AzureAuth/vignettes/scenarios.html" class="external-link">authentication
 scenarios</a> for the complete argument details. Supply the bearer token
 exactly as issued: leading, trailing, or embedded whitespace and control
 characters are rejected rather than trimmed or sent in an HTTP

@@ -38,11 +38,11 @@
 <div class="section level3">
 <h3 id="spark-1-1-0">Spark<a class="anchor" aria-label="anchor" href="#spark-1-1-0"></a></h3>
 <ul><li><p><code><a href="../reference/fabric_livy_query.html">fabric_livy_query()</a></code> and <code>$livy_query()</code> on <code>FabricLakehouse</code> objects accept <code>high_concurrency = TRUE</code> to share Spark compute with other workloads. Use <code>session_tag</code> to help Fabric group related queries.</p></li>
-<li><p><code>FabricLakehouse</code> methods <code>$livy_query()</code>, <code>$livy_session()</code>, and <code>$livy_batch_submit()</code> accept a <code>livy_url</code> copied from Lakehouse settings, so you can override the discovered endpoint and keep the same sign-in.</p></li>
+<li><p><code>FabricLakehouse</code> methods <code>$livy_query()</code>, <code>$livy_session()</code>, and <code>$livy_batch_submit()</code> accept a <code>livy_url</code> copied from Lakehouse settings. This overrides the discovered endpoint and keeps the same sign-in.</p></li>
 </ul></div>
 <div class="section level3">
 <h3 id="discovery-and-connections-1-1-0">Discovery and connections<a class="anchor" aria-label="anchor" href="#discovery-and-connections-1-1-0"></a></h3>
-<ul><li><p><code><a href="../reference/fabric_catalog_search.html">fabric_catalog_search()</a></code> can browse workspaces and items even when Fabric also returns tables. It keeps workspace-specific addresses and adds Livy and GraphQL endpoints so you can use <code>FabricLakehouse</code> and <code>FabricGraphQLApi</code> results directly.</p></li>
+<ul><li><p><code><a href="../reference/fabric_catalog_search.html">fabric_catalog_search()</a></code> skips table entries and returns the workspaces and items it finds. It preserves workspace-specific addresses and adds Livy and GraphQL endpoints so you can use <code>FabricLakehouse</code> and <code>FabricGraphQLApi</code> results directly.</p></li>
 <li><p><code><a href="../reference/fabric_sql_connection_info.html">fabric_sql_connection_info()</a></code> and KQL functions such as <code><a href="../reference/fabric_kql_query.html">fabric_kql_query()</a></code> and <code><a href="../reference/fabric_kql_ingest.html">fabric_kql_ingest()</a></code> point to <code>$details()</code> or <code>fabric_item(detail = TRUE)</code> when a discovered item lacks the endpoint needed to connect.</p></li>
 <li><p><code><a href="../reference/fabric_items.html">fabric_items()</a></code>, <code><a href="../reference/fabric_item.html">fabric_item()</a></code>, and <code>$details()</code> clear stale discovery errors when a retry succeeds and report the latest error when it fails.</p></li>
 <li><p><code><a href="../reference/fabric_pbi_dax_query.html">fabric_pbi_dax_query()</a></code> and <code><a href="../reference/fabric_pbi_refresh.html">fabric_pbi_refresh()</a></code> work with discovered <code>FabricSemanticModel</code> objects in My Workspace. Use <code>my_workspace = TRUE</code> when discovery omits the workspace type.</p></li>
@@ -51,7 +51,7 @@
 </ul></div>
 <div class="section level3">
 <h3 id="authentication-1-1-0">Authentication<a class="anchor" aria-label="anchor" href="#authentication-1-1-0"></a></h3>
-<ul><li><p><code><a href="../reference/fabric_sql_connect.html">fabric_sql_connect()</a></code>, <code><a href="../reference/fabric_sql_query.html">fabric_sql_query()</a></code>, and <code><a href="../reference/fabric_onelake_read_delta_table.html">fabric_onelake_read_delta_table()</a></code> keep automatic sign-in credentials on trusted Microsoft hosts, even when passed in explicitly. For custom hosts, supply an access token or a token callback.</p></li>
+<ul><li><p><code><a href="../reference/fabric_sql_connect.html">fabric_sql_connect()</a></code>, <code><a href="../reference/fabric_sql_query.html">fabric_sql_query()</a></code>, and <code><a href="../reference/fabric_onelake_read_delta_table.html">fabric_onelake_read_delta_table()</a></code> require an explicit token or token callback for custom hosts. Automatic sign-in works for trusted Microsoft hosts.</p></li>
 <li><p><code>$sql_connect()</code>, <code>$sql_query()</code>, and <code>$livy_query()</code> honor an explicit <code>access_token</code> even when the discovered item already has a credential.</p></li>
 <li><p><code>$ingestion_status()</code> and <code>$ingestion_wait()</code> on <code>FabricEventhouse</code> and <code>FabricKqlDatabase</code> reuse the credential from the ingestion request, so monitoring works with the same identity.</p></li>
 </ul></div>

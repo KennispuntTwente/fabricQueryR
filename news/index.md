@@ -11,14 +11,14 @@
 
 - `FabricLakehouse` methods `$livy_query()`, `$livy_session()`, and
   `$livy_batch_submit()` accept a `livy_url` copied from Lakehouse
-  settings, so you can override the discovered endpoint and keep the
-  same sign-in.
+  settings. This overrides the discovered endpoint and keeps the same
+  sign-in.
 
 ### Discovery and connections
 
 - [`fabric_catalog_search()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_catalog_search.md)
-  can browse workspaces and items even when Fabric also returns tables.
-  It keeps workspace-specific addresses and adds Livy and GraphQL
+  skips table entries and returns the workspaces and items it finds. It
+  preserves workspace-specific addresses and adds Livy and GraphQL
   endpoints so you can use `FabricLakehouse` and `FabricGraphQLApi`
   results directly.
 
@@ -55,9 +55,8 @@
   [`fabric_sql_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_sql_query.md),
   and
   [`fabric_onelake_read_delta_table()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_onelake_read_delta_table.md)
-  keep automatic sign-in credentials on trusted Microsoft hosts, even
-  when passed in explicitly. For custom hosts, supply an access token or
-  a token callback.
+  require an explicit token or token callback for custom hosts.
+  Automatic sign-in works for trusted Microsoft hosts.
 
 - `$sql_connect()`, `$sql_query()`, and `$livy_query()` honor an
   explicit `access_token` even when the discovered item already has a
