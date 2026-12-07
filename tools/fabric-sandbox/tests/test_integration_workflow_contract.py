@@ -158,12 +158,11 @@ def test_pause_survives_failure_skips_and_cleanup_timeout():
         "integration_preview",
     }
     steps = {step.get("name"): step for step in pause["steps"]}
+    cleanup = steps["Stop compute and remove disposable test data before pausing"]
     assert (
-        steps["Stop compute and remove disposable test data before pausing"][
-            "timeout-minutes"
-        ]
-        == "2"
+        cleanup["if"] == "inputs.action == 'test' && needs.activate.result == 'success'"
     )
+    assert cleanup["timeout-minutes"] == "2"
     assert steps["Sign in again for pause even if cleanup failed"]["if"] == "always()"
     shutdown = steps["Pause only this integration session"]
     assert shutdown["if"] == "always()"

@@ -4,7 +4,7 @@ from fabricqueryr_sandbox.integration_matrix import select_groups
 
 def test_default_selection_keeps_all_the_integration_groups():
     matrices = select_groups("all", "")
-    assert len(matrices["core"]["include"]) == 12
+    assert len(matrices["core"]["include"]) == 13
     assert len(matrices["preview"]["include"]) == 4
     assert select_groups("preview", "")["core"] == {"include": []}
 
@@ -29,6 +29,14 @@ def test_exact_writes_can_run_alone_with_the_locked_delta_runtime(group, suffix)
     write_test, = matrices["preview"]["include"]
     assert write_test["filter"] == f"integration-fabric-onelake-write-types{suffix}$"
     assert write_test["delta"] and write_test["spark"]
+
+
+def test_spark_job_definition_can_run_alone_with_the_locked_delta_runtime():
+    matrices = select_groups("core", "spark-job-definition")
+    spark_job, = matrices["core"]["include"]
+    assert spark_job["filter"] == "integration-fabric-jobs-spark-definition$"
+    assert spark_job["delta"] and spark_job["spark"]
+    assert matrices["preview"] == {"include": []}
 
 
 @pytest.mark.parametrize("groups", ["unknown", "sql,", "preview-livy"])

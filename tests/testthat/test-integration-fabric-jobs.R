@@ -1,5 +1,5 @@
 # Fabric integration coverage: asynchronous jobs for Fabric items
-# These tests run sandbox notebooks, pipelines, and Spark job definitions, then
+# These tests run sandbox notebooks and pipelines, then
 # check successful runs as well as failure, timeout, and cancellation behavior
 
 test_that("Fabric item jobs complete, fail, time out, and cancel", {
@@ -154,39 +154,20 @@ test_that("Fabric item jobs complete, fail, time out, and cancel", {
   expect_true(nzchar(cancelled$root_activity_id))
 })
 
-test_that("Fabric pipeline and Spark job definition jobs complete", {
+test_that("a Fabric data pipeline completes", {
   manifest <- fabric_test_manifest()
   token <- fabric_test_token_provider()
-  storage_token <- fabric_test_token_provider()
-  fixtures <- c("TestPipeline", "TestSparkJob")
+  fixture <- fabric_test_manifest_item(manifest, "TestPipeline")
+  item <- list(
+    id = fixture$id,
+    workspaceId = manifest$workspace_id,
+    type = fixture$type,
+    displayName = fixture$display_name
+  )
+  job <- fabric_job_run(item, token = token)
+  result <- fabric_job_wait(job, timeout = 1200, cancel_on_timeout = TRUE)
 
-  for (name in fixtures) {
-    fixture <- fabric_test_manifest_item(manifest, name)
-    item <- list(
-      id = fixture$id,
-      workspaceId = manifest$workspace_id,
-      type = fixture$type,
-      displayName = fixture$display_name
-    )
-    job <- fabric_job_run(item, token = token)
-    result <- fabric_job_wait(job, timeout = 1200)
-
-    expect_s3_class(result, "fabric_job_instance")
-    expect_equal(result$status, "Completed", info = name)
-    expect_equal(result$item_id, fixture$id, info = name)
-
-    if (identical(name, "TestSparkJob")) {
-      lakehouse <- fabric_test_manifest_item(manifest, "TestLakehouse")
-      marker <- fabric_onelake_read_delta_table(
-        table_path = lakehouse$tables$spark_job_result,
-        workspace_name = manifest$workspace_id,
-        lakehouse_name = lakehouse$id,
-        schema = lakehouse$schema,
-        token = storage_token,
-        verbose = FALSE
-      )
-      expect_equal(marker$mode, "success")
-      expect_equal(as.numeric(marker$row_count), 3)
-    }
-  }
+  expect_s3_class(result, "fabric_job_instance")
+  expect_equal(result$status, "Completed")
+  expect_equal(result$item_id, fixture$id)
 })

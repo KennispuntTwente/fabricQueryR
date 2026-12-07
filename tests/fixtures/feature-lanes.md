@@ -40,15 +40,15 @@ HC0046. See [Microsoft's admin setting](https://learn.microsoft.com/en-us/fabric
 
 The ordinary HC test always executes concurrent statements, attachment, variable
 isolation, cancellation, and sibling survival, even when Fabric allocates separate
-backing sessions. The `packed-livy` lane repeats that lifecycle and requires a
-shared backing session with distinct REPLs. Packing is a service allocation hint;
-failure to pack means the evidence requirement is unmet, not a client defect.
+backing sessions. Dispatch the `livy-hc` group with `required_features=packed-livy`
+to require a shared backing session with distinct REPLs. The same group runs a
+one-off high-concurrency query against a supplied Lakehouse Livy URL.
 
-Run `integration-fabric-livy` with a delegated user and both features required to
-establish packed isolation and activity discovery. The discovery test creates its
-own session and batch. It reports a distinct skip under service-principal auth,
-and fails under `delegated-livy` if no user identity was supplied. Include this
-filter in both the core and runtime2 periodic delegated runs.
+Run the `integration-fabric-livy-hc$` filter for packed isolation and
+`integration-fabric-livy-delegated$` with a delegated user for activity discovery.
+The discovery test creates its own session and batch. It skips under
+service-principal auth and fails under `delegated-livy` if no user identity was
+supplied. Include the discovery filter in both periodic delegated runtime runs.
 
 On 2026-09-16 the explicit packed HC lifecycle passed in the persistent workspace.
 The follow-up review traced empty discovery pages to Fabric returning only the

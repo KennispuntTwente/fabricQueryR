@@ -512,7 +512,7 @@ jobs:
         uses: azure/login@v3
         with: *azure_login
       - name: Stop compute and remove disposable test data before pausing
-        if: inputs.action == 'test'
+        if: inputs.action == 'test' && needs.activate.result == 'success'
         timeout-minutes: 2
         env:
           CLEAN_CORE: ${{ needs.tooling.outputs.core_selected }}

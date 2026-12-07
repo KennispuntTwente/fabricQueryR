@@ -16,6 +16,10 @@ CORE = (
     ),
     ("livy-hc", "High-concurrency Livy", "livy-hc$", (), True),
     ("jobs", "item jobs", "jobs$", (), True),
+    (
+        "spark-job-definition", "Spark job definition",
+        "jobs-spark-definition$", ("delta",), True,
+    ),
     ("job-precision", "notebook parameter precision", "jobs-precision$", (), True),
     ("job-schedules", "item job schedules", "jobs-schedule", (), True),
     (
