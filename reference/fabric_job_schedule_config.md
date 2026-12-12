@@ -4,8 +4,8 @@ Creates a validated configuration for
 [`fabric_job_schedule_create()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_schedules.md)
 or
 [`fabric_job_schedule_update()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_schedules.md).
-Recurrence clock times use the supplied Windows time-zone identifier,
-while schedule boundaries are sent to Fabric in UTC.
+Fabric interprets the start, end and recurrence times in the schedule's
+Windows time zone.
 
 ## Usage
 
@@ -35,14 +35,15 @@ fabric_job_schedule_config(
 - start_time, end_time:
 
   A scalar `POSIXt` value or RFC 3339 string with an explicit `Z` or
-  numeric offset. These boundaries are converted to UTC. Fractional
-  seconds are rejected; round or truncate explicitly before use.
+  numeric offset. The configuration stores the corresponding local times
+  in `time_zone`. Round or truncate fractional seconds before use.
 
 - time_zone:
 
-  Windows time-zone identifier used to interpret `times`, such as
-  `"UTC"`, `"W. Europe Standard Time"`, or `"Central Standard Time"`.
-  Fabric validates the identifier.
+  Windows time-zone identifier for the schedule, such as `"UTC"`,
+  `"W. Europe Standard Time"`, or `"Central Standard Time"`. Conversion
+  uses the global Windows-to-IANA mapping from Unicode CLDR and the time
+  zone database available to R.
 
 - interval:
 
@@ -89,15 +90,11 @@ Daylight saving behavior is controlled by Fabric using `time_zone`, not
 by the R process's local time zone. Arguments that do not belong to the
 selected documented schedule type are rejected.
 
-Non-UTC firing remains unverified in the package's persistent Fabric
-sandbox: enabled Amsterdam schedules have not produced the expected run
-within the test window. The cause has not been established. Monthly
-recurrence and nonexistent or repeated local times at daylight-saving
-transitions also lack live execution evidence. Verify a scheduled run
-through
+Fabric's local timestamps cannot distinguish the two occurrences of a
+repeated clock time when daylight saving ends. Avoid ambiguous
+boundaries. Check actual runs with
 [`fabric_job_instances()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_instances.md)
-in the target workspace before relying on these configurations;
-successful schedule creation only confirms API acceptance.
+when scheduling across daylight-saving transitions.
 
 ## References
 

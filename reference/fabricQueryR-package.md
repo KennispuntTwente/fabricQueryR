@@ -148,3 +148,6 @@ Authors:
 Other contributors:
 
 - Kennispunt Twente <info@kennispunttwente.nl> \[funder\]
+
+- Unicode, Inc. (Windows time zone mappings from CLDR) \[data
+  contributor, copyright holder\]

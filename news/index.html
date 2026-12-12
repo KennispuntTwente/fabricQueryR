@@ -41,6 +41,11 @@
 <li><p><code>FabricLakehouse</code> methods <code>$livy_query()</code>, <code>$livy_session()</code>, and <code>$livy_batch_submit()</code> accept a <code>livy_url</code> copied from Lakehouse settings. This overrides the discovered endpoint and keeps the same sign-in.</p></li>
 </ul></div>
 <div class="section level3">
+<h3 id="job-schedules-1-1-0">Job schedules<a class="anchor" aria-label="anchor" href="#job-schedules-1-1-0"></a></h3>
+<ul><li>
+<code><a href="../reference/fabric_job_schedule_config.html">fabric_job_schedule_config()</a></code> now sends start and end times in the schedule’s time zone. Previously, a non-UTC schedule could miss its run because Fabric interpreted UTC boundaries as local times.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="discovery-and-connections-1-1-0">Discovery and connections<a class="anchor" aria-label="anchor" href="#discovery-and-connections-1-1-0"></a></h3>
 <ul><li><p><code><a href="../reference/fabric_catalog_search.html">fabric_catalog_search()</a></code> skips table entries and returns the workspaces and items it finds. It preserves workspace-specific addresses and adds Livy and GraphQL endpoints so you can use <code>FabricLakehouse</code> and <code>FabricGraphQLApi</code> results directly.</p></li>
 <li><p><code><a href="../reference/fabric_sql_connection_info.html">fabric_sql_connection_info()</a></code> and KQL functions such as <code><a href="../reference/fabric_kql_query.html">fabric_kql_query()</a></code> and <code><a href="../reference/fabric_kql_ingest.html">fabric_kql_ingest()</a></code> point to <code>$details()</code> or <code>fabric_item(detail = TRUE)</code> when a discovered item lacks the endpoint needed to connect.</p></li>

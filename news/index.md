@@ -14,6 +14,13 @@
   settings. This overrides the discovered endpoint and keeps the same
   sign-in.
 
+### Job schedules
+
+- [`fabric_job_schedule_config()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_schedule_config.md)
+  now sends start and end times in the schedule’s time zone. Previously,
+  a non-UTC schedule could miss its run because Fabric interpreted UTC
+  boundaries as local times.
+
 ### Discovery and connections
 
 - [`fabric_catalog_search()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_catalog_search.md)

@@ -6,6 +6,9 @@
 
 - **Kennispunt Twente**. Funder.
 
+- **Unicode, Inc.**. Data contributor, copyright holder.  
+  Windows time zone mappings from CLDR
+
 ## Citation
 
 Source:
