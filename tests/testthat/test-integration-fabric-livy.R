@@ -2,20 +2,28 @@
 # These tests use the sandbox lakehouse to exercise one-off queries, reusable
 # sessions, concurrent sessions, and batch success, failure, and cancellation
 
+livy_test_lakehouse <- function(manifest, lakehouse, auth) {
+  # Skip endpoint enrichment so these calls depend on the supplied URL.
+  fabric_item(
+    manifest$workspace_id,
+    lakehouse$id,
+    type = "Lakehouse",
+    detail = FALSE,
+    tenant_id = auth$tenant_id,
+    client_id = auth$client_id,
+    auth_args = auth$auth_args
+  )
+}
+
 test_that("Livy SQL timestamps preserve instants in non-UTC sessions", {
   manifest <- fabric_test_manifest()
   lakehouse <- fabric_test_manifest_item(manifest, "TestLakehouse")
   auth <- fabric_test_azure_auth_config()
-  session <- do.call(
-    fabric_livy_session,
-    c(
-      list(
-        livy_url = lakehouse$livy_url,
-        conf = list("spark.sql.session.timeZone" = "Europe/Amsterdam"),
-        verbose = FALSE
-      ),
-      auth
-    )
+  item <- livy_test_lakehouse(manifest, lakehouse, auth)
+  session <- item$livy_session(
+    livy_url = lakehouse$livy_url,
+    conf = list("spark.sql.session.timeZone" = "Europe/Amsterdam"),
+    verbose = FALSE
   )
   on.exit(try(session$close(), silent = TRUE), add = TRUE)
   session$wait(timeout = 900, poll_interval = 5)
@@ -519,15 +527,13 @@ test_that("Livy batches cover success, failure, and cancellation", {
     }
   }
 
-  success <- fabric_livy_batch_submit(
-    lakehouse$livy_url,
+  item <- livy_test_lakehouse(manifest, lakehouse, auth)
+  success <- item$livy_batch_submit(
+    livy_url = lakehouse$livy_url,
     file = lakehouse$livy_batch_file,
     name = "fabricqueryr-batch-success",
     args = c("success", run_id),
     target_lakehouse_id = lakehouse$id,
-    tenant_id = auth$tenant_id,
-    client_id = auth$client_id,
-    auth_args = auth$auth_args,
     verbose = FALSE
   )
   on.exit(try(success$cancel(), silent = TRUE), add = TRUE)
