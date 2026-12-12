@@ -86,6 +86,7 @@ Authors:
 Other contributors:
 \itemize{
   \item Kennispunt Twente \email{info@kennispunttwente.nl} [funder]
+  \item Unicode, Inc. (Windows time zone mappings from CLDR) [data contributor, copyright holder]
 }
 
 }

@@ -106,7 +106,7 @@ test_that("schedule constructors cover every documented configuration", {
   expect_equal(ordinal$occurrence$weekday, "Friday")
 })
 
-test_that("schedule boundaries are UTC and independent of the process time zone", {
+test_that("boundaries use the schedule zone independently of the process time zone", {
   old_timezone <- Sys.getenv("TZ", unset = NA_character_)
   on.exit({
     if (is.na(old_timezone)) {
@@ -125,9 +125,33 @@ test_that("schedule boundaries are UTC and independent of the process time zone"
     times = "02:30"
   )
 
-  expect_equal(configuration$startDateTime, "2026-03-29T00:30:00Z")
-  expect_equal(configuration$endDateTime, "2026-10-25T00:30:00Z")
+  expect_equal(configuration$startDateTime, "2026-03-29T01:30:00")
+  expect_equal(configuration$endDateTime, "2026-10-25T02:30:00")
   expect_equal(configuration$localTimeZoneId, "W. Europe Standard Time")
+})
+
+test_that("legacy instants convert once and local boundaries round trip across DST", {
+  old <- list(
+    type = "Daily", times = "08:00", localTimeZoneId = "W. Europe Standard Time",
+    startDateTime = "2026-01-01T10:00:00Z", endDateTime = "2026-07-01T10:00:00Z"
+  )
+  config <- .fabric_job_schedule_configuration(old)
+  expect_identical(config$startDateTime, "2026-01-01T11:00:00")
+  expect_identical(config$endDateTime, "2026-07-01T12:00:00")
+  expect_identical(.fabric_job_schedule_configuration(config), config)
+  body <- scheduler_test_response(configuration = config)
+  body$configuration$startDateTime <- "2026-01-01T11:00:00Z"
+  fetched <- .fabric_job_schedule_record(body, list())
+  expect_equal(fetched$start_time, as.POSIXct("2026-01-01 10:00:00", tz = "UTC"))
+  expect_equal(fetched$end_time, as.POSIXct("2026-07-01 10:00:00", tz = "UTC"))
+  expect_identical(fetched$configuration, unclass(config))
+  old$localTimeZoneId <- "Pacific Standard Time"
+  expect_identical(
+    .fabric_job_schedule_configuration(old)$startDateTime,
+    "2026-01-01T02:00:00"
+  )
+  old$localTimeZoneId <- "Unknown Time"
+  expect_error(.fabric_job_schedule_configuration(old), "Cannot resolve")
 })
 
 test_that("schedule boundaries reject fractional seconds explicitly", {
@@ -617,7 +641,7 @@ test_that("fetched schedule configurations can be edited and resubmitted", {
       token = "token"
     )
     expect_identical(fetched$raw$configuration, configuration)
-    expect_identical(sent$startDateTime, "2026-10-01T00:00:00Z")
+    expect_identical(sent$startDateTime, "2026-10-01T00:00:00")
     expect_identical(sent$times, unlist(configuration$times))
     expect_identical(updated$time_zone_id, "W. Europe Standard Time")
     if (type == "Weekly") {
@@ -682,7 +706,7 @@ test_that("partial schedule updates preserve service-required fields", {
   expect_equal(calls[[2L]]$payload$configuration$type, "Daily")
   expect_equal(
     calls[[2L]]$payload$configuration$startDateTime,
-    "2026-10-01T00:00:00Z"
+    "2026-10-01T00:00:00"
   )
   expect_equal(calls[[2L]]$payload$configuration$times, "09:30")
   expect_equal(

@@ -8,7 +8,9 @@ Authors@R:
              email = "koningluka@gmail.com"),
       person(given = "Kennispunt Twente",
              role = "fnd",
-             email = "info@kennispunttwente.nl"))
+             email = "info@kennispunttwente.nl"),
+      person("Unicode, Inc.", role = c("dtc", "cph"),
+             comment = "Windows time zone mappings from CLDR"))
 Description: Access 'Microsoft Fabric' workspaces, items, and workload
     endpoints through its web application programming interfaces (APIs).
     Connect to data in 'OneLake', 'Lakehouse', 'Warehouse', semantic model,

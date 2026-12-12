@@ -49,6 +49,8 @@ test_that("a non-UTC Daily schedule fires at the intended instant", {
     fabric_job_schedule_delete(item, schedule, confirm = TRUE, token = token),
     add = TRUE
   )
+  expect_equal(as.numeric(schedule$start_time), as.numeric(start - 120))
+  expect_equal(as.numeric(schedule$end_time), as.numeric(start + 600))
 
   deadline <- Sys.time() + 1200
   matched <- NULL

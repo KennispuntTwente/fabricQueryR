@@ -10,6 +10,12 @@
 `$livy_batch_submit()` accept a `livy_url` copied from Lakehouse settings.
 This overrides the discovered endpoint and keeps the same sign-in.
 
+## Job schedules
+
+* `fabric_job_schedule_config()` now sends start and end times in the
+schedule's time zone. Previously, a non-UTC schedule could miss its run
+because Fabric interpreted UTC boundaries as local times.
+
 ## Discovery and connections
 
 * `fabric_catalog_search()` skips table entries and returns the workspaces and

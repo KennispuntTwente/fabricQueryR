@@ -101,18 +101,18 @@ fabric_job_instances <- function(
 #' Build a Microsoft Fabric job schedule configuration
 #'
 #' Creates a validated configuration for [fabric_job_schedule_create()] or
-#' [fabric_job_schedule_update()]. Recurrence clock times use the supplied
-#' Windows time-zone identifier, while schedule boundaries are sent to Fabric in
-#' UTC.
+#' [fabric_job_schedule_update()]. Fabric interprets the start, end and
+#' recurrence times in the schedule's Windows time zone.
 #'
 #' @param type Schedule type: `"Cron"` for a minute interval, `"Daily"`,
 #'   `"Weekly"`, or `"Monthly"`.
 #' @param start_time,end_time A scalar `POSIXt` value or RFC 3339 string with an
-#'   explicit `Z` or numeric offset. These boundaries are converted to UTC.
-#'   Fractional seconds are rejected; round or truncate explicitly before use.
-#' @param time_zone Windows time-zone identifier used to interpret `times`, such
+#'   explicit `Z` or numeric offset. The configuration stores the corresponding
+#'   local times in `time_zone`. Round or truncate fractional seconds before use.
+#' @param time_zone Windows time-zone identifier for the schedule, such
 #'   as `"UTC"`, `"W. Europe Standard Time"`, or
-#'   `"Central Standard Time"`. Fabric validates the identifier.
+#'   `"Central Standard Time"`. Conversion uses the global Windows-to-IANA
+#'   mapping from Unicode CLDR and the time zone database available to R.
 #' @param interval For a `Cron` schedule, a whole-number interval in minutes
 #'   from 1 through 5,270,400.
 #' @param times For daily, weekly, and monthly schedules, one or more local clock
@@ -135,13 +135,10 @@ fabric_job_instances <- function(
 #' process's local time zone. Arguments that do not belong to the selected
 #' documented schedule type are rejected.
 #'
-#' Non-UTC firing remains unverified in the package's persistent Fabric sandbox:
-#' enabled Amsterdam schedules have not produced the expected run within the
-#' test window. The cause has not been established. Monthly recurrence and
-#' nonexistent or repeated local times at daylight-saving transitions also lack
-#' live execution evidence. Verify a scheduled run through
-#' [fabric_job_instances()] in the target workspace before relying on these
-#' configurations; successful schedule creation only confirms API acceptance.
+#' Fabric's local timestamps cannot distinguish the two occurrences of a
+#' repeated clock time when daylight saving ends. Avoid ambiguous boundaries.
+#' Check actual runs with [fabric_job_instances()] when scheduling across
+#' daylight-saving transitions.
 #' @references
 #' [Create item schedule](https://learn.microsoft.com/en-us/rest/api/fabric/core/job-scheduler/create-item-schedule)
 #'
@@ -969,8 +966,8 @@ print.fabric_job_schedule <- function(x, ...) {
       auto_disabled = auto_disabled,
       state = state,
       type = configuration$type,
-      start_time = .fabric_job_time(configuration$startDateTime),
-      end_time = .fabric_job_time(configuration$endDateTime),
+      start_time = .fabric_schedule_time(configuration$startDateTime, configuration),
+      end_time = .fabric_schedule_time(configuration$endDateTime, configuration),
       time_zone_id = configuration$localTimeZoneId,
       configuration = configuration,
       execution_data = body$executionData,
@@ -1004,19 +1001,11 @@ print.fabric_job_schedule <- function(x, ...) {
       configuration[[field]] <- unlist(value, use.names = FALSE)
     }
   }
-  # Fabric documents UTC boundaries but can omit the suffix in responses.
+  # Fabric interprets even Z-suffixed response fields in localTimeZoneId.
   for (field in c("startDateTime", "endDateTime")) {
     value <- configuration[[field]]
-    if (
-      is.character(value) &&
-        length(value) == 1L &&
-        !is.na(value) &&
-        grepl(
-          "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?$",
-          value
-        )
-    ) {
-      configuration[[field]] <- paste0(value, "Z")
+    if (is.character(value) && length(value) == 1L && !is.na(value)) {
+      configuration[[field]] <- sub("Z$", "", value)
     }
   }
   configuration
@@ -1064,24 +1053,18 @@ print.fabric_job_schedule <- function(x, ...) {
       paste(missing_fields, collapse = ", ")
     ))
   }
-  configuration$startDateTime <- .fabric_schedule_utc(
-    configuration$startDateTime,
-    "configuration$startDateTime"
-  )
-  configuration$endDateTime <- .fabric_schedule_utc(
-    configuration$endDateTime,
-    "configuration$endDateTime"
-  )
+  zone <- .fabric_schedule_zone(configuration$localTimeZoneId)
+  for (field in c("startDateTime", "endDateTime")) {
+    configuration[[field]] <- .fabric_schedule_local(
+      configuration[[field]], paste0("configuration$", field), zone
+    )
+  }
   if (
     .fabric_job_time(configuration$endDateTime) <=
       .fabric_job_time(configuration$startDateTime)
   ) {
     .fabric_abort("The schedule end time must be later than its start time")
   }
-  .fabric_job_nonempty(
-    configuration$localTimeZoneId,
-    "configuration$localTimeZoneId"
-  )
 
   if (identical(configuration$type, "Cron")) {
     .fabric_schedule_integer(configuration$interval, 1L, 5270400L, "interval")
@@ -1184,6 +1167,54 @@ print.fabric_job_schedule <- function(x, ...) {
     )
   }
   invisible(TRUE)
+}
+
+.fabric_schedule_zone <- function(id) {
+  .fabric_job_nonempty(id, "configuration$localTimeZoneId")
+  index <- match(tolower(id), tolower(names(.fabric_windows_zones)))
+  zone <- unname(.fabric_windows_zones[index])
+  if (is.na(zone) || !zone %in% OlsonNames()) {
+    .fabric_abort(
+      paste0("Cannot resolve Windows schedule time zone `", id, "` in R"),
+      class = "fabric_job_validation_error"
+    )
+  }
+  zone
+}
+
+# Fetched configurations contain local clock times. Older configurations
+# with explicit offsets still describe instants.
+.fabric_schedule_local <- function(value, name, zone) {
+  if (
+    is.character(value) && length(value) == 1L && !is.na(value) &&
+      grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.]0+)?$", value)
+  ) {
+    return(sub("[.]0+$", "", value))
+  }
+  instant <- .fabric_job_time(.fabric_schedule_utc(value, name))
+  format(instant, "%Y-%m-%dT%H:%M:%S", tz = zone)
+}
+
+.fabric_schedule_time <- function(value, configuration) {
+  if (is.null(value) || !configuration$type %in% .fabric_schedule_types) {
+    return(.fabric_job_time(value))
+  }
+  zone <- .fabric_schedule_zone(configuration$localTimeZoneId)
+  if (!is.character(value) || length(value) != 1L || is.na(value)) {
+    .fabric_abort(
+      "Fabric returned a malformed schedule timestamp",
+      class = "fabric_job_schedule_protocol_error"
+    )
+  }
+  time <- as.POSIXct(value, format = "%Y-%m-%dT%H:%M:%OS", tz = zone)
+  if (is.na(time)) {
+    .fabric_abort(
+      "Fabric returned an invalid local schedule time",
+      class = "fabric_job_schedule_protocol_error"
+    )
+  }
+  attr(time, "tzone") <- "UTC"
+  time
 }
 
 .fabric_schedule_utc <- function(value, name) {

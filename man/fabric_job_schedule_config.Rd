@@ -23,12 +23,13 @@ fabric_job_schedule_config(
 \code{"Weekly"}, or \code{"Monthly"}.}
 
 \item{start_time, end_time}{A scalar \code{POSIXt} value or RFC 3339 string with an
-explicit \code{Z} or numeric offset. These boundaries are converted to UTC.
-Fractional seconds are rejected; round or truncate explicitly before use.}
+explicit \code{Z} or numeric offset. The configuration stores the corresponding
+local times in \code{time_zone}. Round or truncate fractional seconds before use.}
 
-\item{time_zone}{Windows time-zone identifier used to interpret \code{times}, such
+\item{time_zone}{Windows time-zone identifier for the schedule, such
 as \code{"UTC"}, \code{"W. Europe Standard Time"}, or
-\code{"Central Standard Time"}. Fabric validates the identifier.}
+\code{"Central Standard Time"}. Conversion uses the global Windows-to-IANA
+mapping from Unicode CLDR and the time zone database available to R.}
 
 \item{interval}{For a \code{Cron} schedule, a whole-number interval in minutes
 from 1 through 5,270,400.}
@@ -55,9 +56,8 @@ A named list using the Fabric \code{ScheduleConfig} JSON field names.
 }
 \description{
 Creates a validated configuration for \code{\link[=fabric_job_schedule_create]{fabric_job_schedule_create()}} or
-\code{\link[=fabric_job_schedule_update]{fabric_job_schedule_update()}}. Recurrence clock times use the supplied
-Windows time-zone identifier, while schedule boundaries are sent to Fabric in
-UTC.
+\code{\link[=fabric_job_schedule_update]{fabric_job_schedule_update()}}. Fabric interprets the start, end and
+recurrence times in the schedule's Windows time zone.
 }
 \details{
 A Cron schedule is Fabric's minute-interval schedule; this function does not
@@ -66,13 +66,10 @@ saving behavior is controlled by Fabric using \code{time_zone}, not by the R
 process's local time zone. Arguments that do not belong to the selected
 documented schedule type are rejected.
 
-Non-UTC firing remains unverified in the package's persistent Fabric sandbox:
-enabled Amsterdam schedules have not produced the expected run within the
-test window. The cause has not been established. Monthly recurrence and
-nonexistent or repeated local times at daylight-saving transitions also lack
-live execution evidence. Verify a scheduled run through
-\code{\link[=fabric_job_instances]{fabric_job_instances()}} in the target workspace before relying on these
-configurations; successful schedule creation only confirms API acceptance.
+Fabric's local timestamps cannot distinguish the two occurrences of a
+repeated clock time when daylight saving ends. Avoid ambiguous boundaries.
+Check actual runs with \code{\link[=fabric_job_instances]{fabric_job_instances()}} when scheduling across
+daylight-saving transitions.
 }
 \examples{
 # Describe a schedule in the Windows time zone used by Fabric

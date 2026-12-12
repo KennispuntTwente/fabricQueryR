@@ -4,16 +4,14 @@ Set `FABRIC_TEST_REQUIRED_FEATURES=nonutc-schedules` and run
 `integration-fabric-jobs-schedules-nonutc` to require a Daily notebook schedule to
 fire with a unique marker at the intended UTC instant. The test uses the Windows
 zone `W. Europe Standard Time`, a clock time derived independently using
-`Europe/Amsterdam`, and UTC schedule boundaries. It allows ten minutes of service
+`Europe/Amsterdam`, and schedule boundaries in local time. It allows ten minutes of service
 start delay and twenty minutes for completion, then deletes its schedule.
 The request follows Microsoft's
 [schedule contract](https://learn.microsoft.com/en-us/rest/api/fabric/core/job-scheduler/create-item-schedule).
 
-On 2026-09-16 the persistent development workspace accepted this configuration
-but produced no scheduled execution in either of two twenty-minute attempts.
-Consequently non-UTC firing remains unresolved; passing schedule CRUD is not
-evidence that it fires. The required feature keeps this failure visible when
-selected. No undocumented time-zone offset adjustment was added to the client.
+Earlier attempts sent UTC clock times for the boundaries. Fabric interpreted
+them in the schedule's time zone, placing the requested Amsterdam run outside
+the active window. The test checks the actual run time and notebook result.
 
 The same file checks a disabled Spark job schedule through create, list, update,
 and delete without requiring the timing feature. Existing jobs tests cover
