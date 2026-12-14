@@ -31,9 +31,9 @@ when a discovered item lacks the endpoint needed to connect.
 * `fabric_items()`, `fabric_item()`, and `$details()` clear stale discovery
 errors when a retry succeeds and report the latest error when it fails.
 
-* `fabric_pbi_dax_query()` and `fabric_pbi_refresh()` work with discovered
-`FabricSemanticModel` objects in My Workspace. Use `my_workspace = TRUE` when
-discovery omits the workspace type.
+* `fabric_pbi_dax_query()`, `fabric_pbi_refresh()`, and `$details()` work with
+`FabricSemanticModel` objects in My Workspace. For queries and refreshes, use
+`my_workspace = TRUE` when discovery omits the workspace type.
 
 * `FabricLakehouse`, `FabricWarehouse`, `FabricWarehouseSnapshot`, and
 `FabricMirroredDatabase` objects use the database named in the SQL connection

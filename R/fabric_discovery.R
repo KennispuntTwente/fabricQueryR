@@ -1269,12 +1269,12 @@ fabric_resolve_workspace <- function(
           length(supplied_type) != 1L ||
           is.na(supplied_type) ||
           !tolower(supplied_type) %in%
-            c("workspace", "personal", "adminworkspace"))
+            c("workspace", "personal", "personalgroup", "adminworkspace"))
     ) {
       .fabric_abort(paste0(
         "A supplied workspace record has type '",
         supplied_type,
-        "', not 'Workspace', 'Personal', or 'AdminWorkspace'"
+        "', not 'Workspace', 'Personal', 'PersonalGroup', or 'AdminWorkspace'"
       ))
     }
     return(list(

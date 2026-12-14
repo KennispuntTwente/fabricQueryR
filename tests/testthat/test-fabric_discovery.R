@@ -203,6 +203,20 @@ test_that("name discovery requires an exact or unique match", {
   )
 })
 
+test_that("semantic model details preserve both personal workspace types", {
+  workspace <- "11111111-1111-4111-8111-111111111111"
+  record <- list(
+    id = "22222222-2222-4222-8222-222222222222",
+    workspaceId = workspace, type = "SemanticModel"
+  )
+  local_mocked_bindings(.httr2_json = function(...) record)
+  for (type in c("Personal", "PersonalGroup")) {
+    item <- c(record, list(workspaceType = type))
+    model <- fabric_item(workspace, item, detail = FALSE, token = "token")
+    expect_identical(model$details()$workspaceType, type)
+  }
+})
+
 test_that("supplied workspace records validate identity and type", {
   credential <- fabric_credential(token = "token")
   workspace_id <- "11111111-1111-4111-8111-111111111111"
@@ -240,7 +254,7 @@ test_that("supplied workspace records validate identity and type", {
       credential,
       .fabric_api_base
     ),
-    "not 'Workspace', 'Personal', or 'AdminWorkspace'",
+    "not 'Workspace', 'Personal', 'PersonalGroup', or 'AdminWorkspace'",
     fixed = TRUE
   )
 })
