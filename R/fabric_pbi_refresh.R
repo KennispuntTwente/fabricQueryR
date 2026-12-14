@@ -1760,7 +1760,7 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
     return(NULL)
   }
   tryCatch(
-    jsonlite::parse_json(value, simplifyVector = FALSE),
+    fabric_json_parse(value, simplifyVector = FALSE),
     error = function(error) list(message = value, parse_error = TRUE)
   )
 }

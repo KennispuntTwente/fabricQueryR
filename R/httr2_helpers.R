@@ -417,7 +417,7 @@
   httr2::resp_check_content_type(
     resp, valid_types = "application/json", valid_suffix = "json"
   )
-  jsonlite::parse_json(httr2::resp_body_string(resp, encoding = "UTF-8"), ...)
+  fabric_json_parse(httr2::resp_body_string(resp, encoding = "UTF-8"), ...)
 }
 
 # Read a complete REST collection from `url`. Returns all values after following

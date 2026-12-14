@@ -1682,7 +1682,7 @@ kusto_ingestion_validation_policy <- function(value, format) {
     .fabric_abort("validation_policy must be a named list or JSON object")
   }
   decoded <- try(
-    jsonlite::parse_json(value, simplifyVector = FALSE),
+    fabric_json_parse(value, simplifyVector = FALSE),
     silent = TRUE
   )
   if (

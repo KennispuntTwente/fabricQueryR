@@ -69,6 +69,9 @@ lose digits.
 * File names and URLs in JSON results stay as text. Reading a result no
 longer opens the file or contacts the URL.
 
+* JSON results containing a NUL character now raise an error so you don't
+lose the rest of the text.
+
 ## OneLake
 
 * Lakehouses found by `fabric_catalog_search()` or with `detail = FALSE` now

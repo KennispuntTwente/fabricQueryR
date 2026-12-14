@@ -764,7 +764,11 @@ fabric_livy_json <- function(
     error = function(error) {
       decode_error <- structure(
         list(
-          message = "The Livy response could not be decoded as JSON",
+          message = if (inherits(error, "fabric_json_nul_error")) {
+            conditionMessage(error)
+          } else {
+            "The Livy response could not be decoded as JSON"
+          },
           call = NULL,
           decode_class = class(error)
         ),
@@ -1232,7 +1236,7 @@ fabric_livy_decode_json <- function(
   bigint_as_char = TRUE,
   livy_table = FALSE
 ) {
-  decoded <- jsonlite::parse_json(
+  decoded <- fabric_json_parse(
     value,
     simplifyVector = simplifyVector,
     bigint_as_char = bigint_as_char

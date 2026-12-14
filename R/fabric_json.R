@@ -1,3 +1,21 @@
+# R strings cannot contain NUL. jsonlite would silently drop everything
+# after it, including in object keys. Mask pairs of escaped backslashes so
+# the literal text "\\u0000" survives, but an odd final backslash is checked.
+fabric_json_parse <- function(text, ...) {
+  if (
+    grepl("\\u0000", text, fixed = TRUE) &&
+      grepl("\\u0000", gsub("\\\\", " ", text, fixed = TRUE), fixed = TRUE)
+  ) {
+    .fabric_abort(
+      "A JSON string contains a NUL character that R cannot represent",
+      class = "fabric_json_nul_error",
+      call = NULL,
+      .trace = FALSE
+    )
+  }
+  jsonlite::parse_json(text, ...)
+}
+
 # Match runs of ordinary characters or escapes without backtracking through
 # every character in a long string. All passes must agree on token boundaries.
 .fabric_json_string_pattern <- '"(?:[^"\\\\]++|(?:\\\\.)++)*+"'

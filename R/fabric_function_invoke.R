@@ -465,7 +465,7 @@ function_parse_response <- function(
       max_response_bytes = max_response_bytes
     )
   }
-  payload <- try(
+  payload <- tryCatch(
     {
       decoded <- .httr2_body_json(
         response,
@@ -478,16 +478,19 @@ function_parse_response <- function(
       )
       fabric_json_restore_unsafe_integer_tokens(decoded, lexical)
     },
-    silent = TRUE
+    error = identity
   )
   execution_status_codes <- c(200L, 400L, 403L, 408L, 409L, 422L, 500L)
   valid <- status_code %in%
     execution_status_codes &&
-    !inherits(payload, "try-error") &&
+    !inherits(payload, "error") &&
     function_is_result_envelope(payload)
   if (!valid) {
     if (status_code >= 400L) {
       .httr2_stop_http(response)
+    }
+    if (inherits(payload, "fabric_json_nul_error")) {
+      .fabric_rethrow(payload)
     }
     .fabric_abort(
       "The Fabric function endpoint returned a malformed response envelope",

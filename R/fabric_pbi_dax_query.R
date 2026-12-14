@@ -744,7 +744,7 @@ pbi_execute_dax <- function(
 # Preserve the distinction between an exact JSON integer and literal text until
 # the column type is known. Never infer a number from the contents of a string.
 pbi_decode_dax_json <- function(text) {
-  value <- jsonlite::parse_json(text, simplifyVector = FALSE)
+  value <- fabric_json_parse(text, simplifyVector = FALSE)
   lexical <- jsonlite::parse_json(
     fabric_json_quote_numbers(text),
     simplifyVector = FALSE

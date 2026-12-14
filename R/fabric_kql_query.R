@@ -256,7 +256,7 @@ kusto_table_schema_metadata <- function(value, error_class) {
     .fabric_abort("Kusto returned an empty table schema", class = error_class)
   }
   tryCatch(
-    jsonlite::parse_json(value, simplifyVector = FALSE),
+    fabric_json_parse(value, simplifyVector = FALSE),
     error = function(error) {
       .fabric_abort(
         "Kusto returned invalid table schema JSON",

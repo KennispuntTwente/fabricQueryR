@@ -17,6 +17,46 @@ test_that("JSON text cannot open a file named in a response", {
   expect_error(graphql_decode_response(response, "exact"))
 })
 
+test_that("JSON decoding rejects embedded NUL without rejecting literal escapes", {
+  for (n in 1:6) {
+    text <- paste0('"before', strrep("\\", n), 'u0000after"')
+    if (n %% 2L == 1L) {
+      expect_error(fabric_json_parse(text), "NUL", class = "fabric_json_nul_error")
+    } else {
+      expected <- paste0("before", strrep("\\", n / 2L), "u0000after")
+      expect_identical(fabric_json_parse(text), expected)
+    }
+  }
+  expect_error(fabric_json_parse('{"key\\u0000suffix":1}'), class = "fabric_json_nul_error")
+  expect_identical(fabric_json_parse('[null,"\\u0041"]'), list(NULL, "A"))
+})
+
+test_that("response readers cannot return a truncated JSON string", {
+  data <- '{"data":{"value":"before\\u0000after"}}'
+  response <- function_test_response(charToRaw(data))
+  expect_error(graphql_decode_response(response, "exact"), class = "fabric_json_nul_error")
+  expect_error(pbi_decode_dax_json(data), class = "fabric_json_nul_error")
+  expect_error(fabric_livy_decode_json(data), class = "fabric_json_nul_error")
+  local_mocked_bindings(.httr2_perform = function(...) response)
+  expect_error(
+    fabric_livy_json("GET", "https://api.fabric.microsoft.com", fabric_credential(token = "mock")),
+    "NUL", class = "fabric_livy_protocol_error"
+  )
+
+  body <- charToRaw(paste0(
+    '{"functionName":"fn","invocationId":"test","status":"Succeeded",',
+    '"output":', data, ',"errors":[]}'
+  ))
+  expect_error(
+    function_parse_response(function_test_response(body)),
+    "NUL", class = "fabric_json_nul_error"
+  )
+  expect_error(
+    function_parse_response(function_test_response(body, status = 403L)),
+    class = "fabric_http_error"
+  )
+})
+
 test_that("a long JSON string cannot hide later numbers", {
   text <- paste0(strrep("a", 5100000L), ' "123" \\ -0')
   encoded <- as.character(jsonlite::toJSON(text, auto_unbox = TRUE))
