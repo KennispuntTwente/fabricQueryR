@@ -201,10 +201,9 @@ browser, enter the code, and sign in with the intended account.
 
 ## How authentication works
 
-'fabricQueryR' uses
-['AzureAuth'](https://cran.r-project.org/web/packages/AzureAuth/vignettes/token.html)
-to sign in to Microsoft Entra. Most functions accept the same authentication
-arguments:
+'fabricQueryR' uses 'AzureAuth' to sign in to Microsoft Entra. See
+`vignette("token", package = "AzureAuth")` for details on acquiring a token.
+Most functions accept the same authentication arguments.
 
 - `tenant_id` identifies the organization;
 - `client_id` identifies the application;
@@ -218,9 +217,8 @@ service.
 
 Leave `token = NULL` for automatic sign-in. When you supply `token`, it becomes
 responsible for authentication and `auth_args` is not used. See
-`?fabric_workspaces` and the 'AzureAuth'
-[authentication scenarios](https://cran.r-project.org/web/packages/AzureAuth/vignettes/scenarios.html)
-for the complete argument details.
+`?fabric_workspaces` for the argument details and
+`vignette("scenarios", package = "AzureAuth")` for authentication examples.
 Supply the bearer token exactly as issued: leading, trailing, or embedded
 whitespace and control characters are rejected rather than trimmed or sent in
 an HTTP header.
