@@ -1243,7 +1243,10 @@ fabric_livy_decode_json <- function(
   )
   # Only the Livy table MIME type uses headers as a schema. Ordinary JSON
   # output can contain user fields called "headers" and "data" at any depth.
-  if (is.list(decoded) && is.list(decoded$output) && is.list(decoded$output$data)) {
+  if (
+    is.list(decoded) && is.list(decoded[["output"]]) &&
+      is.list(decoded[["output"]][["data"]])
+  ) {
     data <- decoded$output$data
     for (mime in names(data)) {
       data[mime] <- list(fabric_livy_restore_decimal_tokens(
@@ -1258,6 +1261,16 @@ fabric_livy_decode_json <- function(
   fabric_json_restore_unsafe_integer_tokens(decoded, lexical)
 }
 
+# Match the same exact keys during decimal restoration and table conversion.
+# Ordinary JSON can contain longer names such as schemaVersion and database.
+fabric_livy_is_sql_result <- function(value) {
+  if (!is.list(value) || !is.list(value[["schema"]]) || is.null(value[["data"]])) {
+    return(FALSE)
+  }
+  type <- value[["schema"]][["type"]]
+  is.character(type) && identical(tolower(type), "struct")
+}
+
 # Restore DECIMAL columns of a single Livy table or Spark SQL result.
 fabric_livy_restore_decimal_tokens <- function(value, lexical, livy_table) {
   if (!is.list(value) || !is.list(lexical)) {
@@ -1266,14 +1279,11 @@ fabric_livy_restore_decimal_tokens <- function(value, lexical, livy_table) {
 
   headers <- NULL
   if (livy_table) {
-    headers <- value$headers
-  } else if (
-    is.list(value$schema) &&
-      identical(tolower(value$schema$type %||% ""), "struct")
-  ) {
-    headers <- value$schema$fields
+    headers <- value[["headers"]]
+  } else if (fabric_livy_is_sql_result(value)) {
+    headers <- value[["schema"]][["fields"]]
   }
-  if (is.list(headers) && is.list(value$data) && is.list(lexical$data)) {
+  if (is.list(headers) && is.list(value[["data"]]) && is.list(lexical[["data"]])) {
     for (row_index in seq_along(value$data)) {
       if (
         !is.list(value$data[[row_index]]) ||
@@ -1291,7 +1301,7 @@ fabric_livy_restore_decimal_tokens <- function(value, lexical, livy_table) {
             fabric_livy_restore_decimal_cell(
               value$data[[row_index]][[column_index]],
               lexical$data[[row_index]][[column_index]],
-              headers[[column_index]]$type
+              headers[[column_index]][["type"]]
             )
           )
         }
@@ -1316,9 +1326,9 @@ fabric_livy_restore_decimal_cell <- function(value, lexical, type) {
   }
   if (
     identical(kind, "struct") &&
-      is.list(value$schema) &&
-      is.list(value$values) &&
-      is.list(lexical$values)
+      is.list(value[["schema"]]) &&
+      is.list(value[["values"]]) &&
+      is.list(lexical[["values"]])
   ) {
     value["values"] <- list(fabric_livy_restore_decimal_cell(
       value$values,
@@ -1371,16 +1381,10 @@ fabric_livy_parse_sql_json <- function(value) {
     )
   }
 
-  if (
-    inherits(value, "try-error") ||
-      !is.list(value) ||
-      !is.list(value$schema) ||
-      !identical(tolower(value$schema$type %||% ""), "struct") ||
-      is.null(value$data)
-  ) {
+  if (!fabric_livy_is_sql_result(value)) {
     return(NULL)
   }
-  fields <- value$schema$fields
+  fields <- value[["schema"]][["fields"]]
   if (!is.list(fields)) {
     .fabric_abort(
       "Livy returned malformed Spark SQL output: schema fields must be an array",
@@ -1389,12 +1393,12 @@ fabric_livy_parse_sql_json <- function(value) {
   }
   headers <- lapply(fields, function(field) {
     list(
-      name = if (is.list(field)) field$name else NULL,
-      type = if (is.list(field)) field$type else NULL
+      name = if (is.list(field)) field[["name"]] else NULL,
+      type = if (is.list(field)) field[["type"]] else NULL
     )
   })
   out <- fabric_livy_parse_table(list(headers = headers, data = value$data))
-  if (isTRUE(value$truncated)) {
+  if (isTRUE(value[["truncated"]])) {
     .fabric_abort(
       "Livy truncated the Spark SQL result. Use a bounded query or export the data to OneLake for a complete extraction.",
       class = "fabric_livy_partial_error",
@@ -1433,15 +1437,15 @@ fabric_livy_parse_table <- function(value) {
   if (inherits(value, "try-error") || !is.list(value)) {
     malformed("the MIME value must be a JSON object")
   }
-  headers <- value$headers
-  rows <- value$data
+  headers <- value[["headers"]]
+  rows <- value[["data"]]
   if (!is.list(headers) || !is.list(rows)) {
     malformed("headers and data must be arrays")
   }
   column_names <- vapply(
     headers,
     function(header) {
-      name <- if (is.list(header)) header$name else NULL
+      name <- if (is.list(header)) header[["name"]] else NULL
       if (
         !is.character(name) ||
           length(name) != 1L ||
@@ -1472,7 +1476,7 @@ fabric_livy_parse_table <- function(value) {
 
   columns <- lapply(seq_len(column_count), function(column) {
     values <- lapply(rows, function(row) row[[column]])
-    type <- if (is.list(headers[[column]])) headers[[column]]$type else NULL
+    type <- if (is.list(headers[[column]])) headers[[column]][["type"]] else NULL
     fabric_livy_convert_column(values, type)
   })
 

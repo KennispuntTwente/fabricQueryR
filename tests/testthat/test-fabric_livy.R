@@ -1167,6 +1167,25 @@ test_that("Livy JSON numbers preserve exact BIGINT and DOUBLE values", {
   )
 })
 
+test_that("Spark result detection requires exact JSON keys", {
+  payload <- paste0(
+    '{"schema":{"type":"struct","fields":[{"name":"amount","type":"decimal(6,3)"}]},',
+    '"data":[[1.230]],"note":"keep me","truncatedRows":true}'
+  )
+  decode <- function(json) {
+    wire <- paste0('{"output":{"data":{"application/json":', json, '}}}')
+    fabric_livy_parse_output_data(fabric_livy_decode_json(wire)$output$data)
+  }
+  expect_identical(decode(payload)$amount, "1.230")
+  for (key in c("schema", "type", "data")) {
+    ordinary <- sub(paste0('"', key, '"'), paste0('"', key, 'Version"'), payload)
+    result <- decode(ordinary)
+    expect_identical(result$note, "keep me")
+    rows <- if (key == "data") result$dataVersion else result$data
+    expect_identical(rows[[1L]], 1.23)
+  }
+})
+
 test_that("Livy distinguishes user JSON fields from typed table headers", {
   for (headers in c('["id"]', '[{"name":"id","type":"decimal(6,3)"}]')) {
     payload <- paste0('{"headers":', headers, ',"data":[[1.230]]}')

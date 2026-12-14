@@ -10,8 +10,8 @@
 `$livy_batch_submit()` accept a `livy_url` copied from Lakehouse settings.
 This overrides the discovered endpoint and keeps the same sign-in.
 
-* `fabric_livy_query()` keeps ordinary JSON results with `headers` and `data`
-fields intact, even when they resemble a Spark table.
+* `fabric_livy_query()` keeps ordinary JSON results intact, even when fields
+such as `headers`, `data`, or `schemaVersion` resemble a Spark table.
 
 ## Jobs and schedules
 
