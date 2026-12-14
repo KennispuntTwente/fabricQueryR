@@ -1013,13 +1013,15 @@ test_that("deletion-vector scans preserve source row order", {
   )
 })
 
-test_that("Delta runtime requirements are declared without forcing initialization", {
-  requirements <- reticulate::py_require()
+test_that("Delta inspection reports requirements without registering them", {
+  before <- reticulate::py_require()
+  config <- fabric_delta_config(initialize = FALSE)
+  expect_identical(reticulate::py_require(), before)
+  requirements <- config$requirements
   expect_true("deltalake==1.6.2" %in% requirements$packages)
   expect_true("nanoarrow==0.8.0" %in% requirements$packages)
   expect_identical(requirements$python_version, ">=3.10")
 
-  config <- fabric_delta_config(initialize = FALSE)
   expect_type(config, "list")
   expect_named(
     config,
@@ -1038,9 +1040,7 @@ test_that("Delta runtime requirements are declared without forcing initializatio
 test_that("Delta configuration avoids interpreter discovery when uninitialized", {
   config_calls <- 0L
   local_mocked_bindings(
-    py_require = function(...) {
-      list(python_version = ">=3.10", packages = "deltalake==1.6.2")
-    },
+    py_require = function(...) stop("must not register requirements"),
     py_available = function(initialize = FALSE) FALSE,
     py_config = function(...) {
       config_calls <<- config_calls + 1L
@@ -1059,12 +1059,7 @@ test_that("Delta configuration avoids interpreter discovery when uninitialized",
 
 test_that("Delta runtime inspection reports missing modules without failing", {
   local_mocked_bindings(
-    py_require = function(...) {
-      list(
-        python_version = ">=3.10",
-        packages = c("deltalake==1.6.2", "nanoarrow==0.8.0")
-      )
-    },
+    py_require = function(...) stop("must not register requirements"),
     py_available = function(initialize = FALSE) TRUE,
     py_config = function(...) {
       list(
@@ -1086,6 +1081,30 @@ test_that("Delta runtime inspection reports missing modules without failing", {
     c(deltalake = FALSE, nanoarrow = FALSE)
   )
   expect_null(config$versions)
+})
+
+test_that("Delta setup registers requirements only when requested", {
+  requested <- NULL
+  started <- FALSE
+  local_mocked_bindings(
+    py_available = function(initialize = FALSE) started,
+    py_require = function(...) requested <<- list(...),
+    py_config = function() {
+      started <<- TRUE
+      list(python = "python", version = numeric_version("3.12"))
+    },
+    py_module_available = function(module) FALSE,
+    .package = "reticulate"
+  )
+
+  requirements <- fabric_delta_config()$requirements
+  expect_null(requested)
+  expect_error(
+    fabric_delta_config(initialize = TRUE),
+    class = "fabric_delta_environment_error"
+  )
+  expect_identical(requested$python_version, requirements$python_version)
+  expect_identical(requested$packages, requirements$packages)
 })
 
 test_that("Delta setup explains how to replace an unsupported Python", {
@@ -1150,6 +1169,7 @@ test_that("Delta setup accepts the minimum Python with importable modules", {
 test_that("Python initialization failures include setup guidance", {
   local_mocked_bindings(
     py_available = function(initialize = FALSE) FALSE,
+    py_require = function(...) invisible(NULL),
     py_config = function(...) stop("Python installation not found."),
     .package = "reticulate"
   )

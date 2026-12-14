@@ -34,9 +34,9 @@ fabric_delta_config(initialize = TRUE)
 
 \code{"managed"} is a special setting, not an environment name or a Python path.
 The first line tells 'reticulate' to create or reuse a suitable environment.
-Loading 'fabricQueryR' declares the required Python version and packages
-through \code{\link[reticulate:py_require]{reticulate::py_require()}}. The final line starts Python, triggering
-'uv' to download the runtime and dependencies if needed, and checks setup.
+The final line declares the requirements through \code{\link[reticulate:py_require]{reticulate::py_require()}},
+starts Python and checks setup. The first Delta read does the same if needed.
+'uv' downloads the runtime and dependencies on demand.
 'reticulate' also downloads 'uv' if needed; no separate \code{py_install()} call
 is necessary
 

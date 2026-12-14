@@ -56,6 +56,10 @@ replace an existing file.
 * `fabric_onelake_read_file()` reads Arrow IPC files without deprecation
 warnings from newer versions of Arrow.
 
+* Loading 'fabricQueryR' leaves your Python environment unchanged. Python
+setup now waits until you read a Delta table or call
+`fabric_delta_config(initialize = TRUE)`.
+
 ## Authentication
 
 * `fabric_sql_connect()`, `fabric_sql_query()`, and

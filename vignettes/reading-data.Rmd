@@ -164,9 +164,9 @@ fabric_delta_config(initialize = TRUE)
 ```
 
 `"managed"` tells 'reticulate' to create or reuse an environment that satisfies
-the package's requirements. Loading 'fabricQueryR' declares them with
-`reticulate::py_require()`, and initialization uses 'uv' to download Python and
-the dependencies if needed. 'reticulate' also downloads 'uv' if needed. No
+the package's requirements. The final line or your first Delta read declares
+them with `reticulate::py_require()` and uses 'uv' to download Python and
+its dependencies if needed. 'reticulate' also downloads 'uv' if needed. No
 separate `py_install()` call is necessary. Both entries in `available` should
 then be `TRUE`, with installed package versions in `versions`.
 

@@ -1,3 +1,6 @@
+.delta_python <- new.env(parent = emptyenv())
+.fabric_delta_min_python <- "3.10"
+.fabric_delta_python_packages <- c("deltalake==1.6.2", "nanoarrow==0.8.0")
 .fabric_delta_max_exact_version <- 2^53
 .fabric_delta_result_types <- c("tibble", "arrow_stream")
 .fabric_delta_unsupported_reader_features <- c(
@@ -323,9 +326,9 @@ fabric_onelake_read_delta_table <- function(
 #' ```
 #' `"managed"` is a special setting, not an environment name or a Python path.
 #' The first line tells 'reticulate' to create or reuse a suitable environment.
-#' Loading 'fabricQueryR' declares the required Python version and packages
-#' through [reticulate::py_require()]. The final line starts Python, triggering
-#' 'uv' to download the runtime and dependencies if needed, and checks setup.
+#' The final line declares the requirements through [reticulate::py_require()],
+#' starts Python and checks setup. The first Delta read does the same if needed.
+#' 'uv' downloads the runtime and dependencies on demand.
 #' 'reticulate' also downloads 'uv' if needed; no separate `py_install()` call
 #' is necessary
 #'
@@ -445,10 +448,25 @@ fabric_delta_config <- function(initialize = FALSE) {
     .fabric_abort("initialize must be TRUE or FALSE")
   }
 
-  requirements <- reticulate::py_require()
+  requirements <- list(
+    python_version = paste0(">=", .fabric_delta_min_python),
+    packages = .fabric_delta_python_packages
+  )
   initialized <- reticulate::py_available(initialize = FALSE)
   discovered <- if (isTRUE(initialize)) {
-    tryCatch(reticulate::py_config(), error = identity)
+    tryCatch({
+      if (!initialized) {
+        reticulate::py_require(
+          packages = requirements$packages,
+          python_version = requirements$python_version
+        )
+      } else if (isTRUE(reticulate::py_config()$ephemeral)) {
+        # An active managed session can add packages but cannot switch Python.
+        missing <- setdiff(requirements$packages, reticulate::py_require()$packages)
+        if (length(missing)) reticulate::py_require(packages = missing)
+      }
+      reticulate::py_config()
+    }, error = identity)
   } else if (initialized) {
     reticulate::py_config()
   } else {
@@ -473,6 +491,11 @@ fabric_delta_config <- function(initialize = FALSE) {
     )
 
     if (all(available)) {
+      if (is.null(.delta_python$deltalake)) {
+        .delta_python$deltalake <- reticulate::import("deltalake", convert = FALSE)
+        .delta_python$nanoarrow <- reticulate::import("nanoarrow", convert = FALSE)
+        .delta_python$builtins <- reticulate::import_builtins(convert = FALSE)
+      }
       versions <- list(
         deltalake = reticulate::py_to_r(
           .delta_python$deltalake$`__version__`
@@ -496,10 +519,7 @@ fabric_delta_config <- function(initialize = FALSE) {
     } else {
       as.character(discovered$version)
     },
-    requirements = list(
-      python_version = requirements$python_version,
-      packages = requirements$packages
-    ),
+    requirements = requirements,
     available = available,
     versions = versions
   )
