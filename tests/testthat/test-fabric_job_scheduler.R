@@ -120,14 +120,34 @@ test_that("boundaries use the schedule zone independently of the process time zo
   configuration <- fabric_job_schedule_config(
     "Daily",
     start_time = "2026-03-29T01:30:00+01:00",
-    end_time = "2026-10-25T02:30:00+02:00",
+    end_time = "2026-10-25T03:30:00+01:00",
     time_zone = "W. Europe Standard Time",
     times = "02:30"
   )
 
   expect_equal(configuration$startDateTime, "2026-03-29T01:30:00")
-  expect_equal(configuration$endDateTime, "2026-10-25T02:30:00")
+  expect_equal(configuration$endDateTime, "2026-10-25T03:30:00")
   expect_equal(configuration$localTimeZoneId, "W. Europe Standard Time")
+})
+
+test_that("schedule boundaries must identify exactly one instant", {
+  zone <- "W. Europe Standard Time"
+  expect_error(
+    fabric_job_schedule_config(
+      "Cron", "2026-10-25T02:15:00+01:00", "2026-10-25T02:45:00+02:00",
+      zone, interval = 1L
+    ),
+    "ambiguous"
+  )
+  config <- list(
+    type = "Cron", interval = 1L, localTimeZoneId = zone,
+    startDateTime = "2026-03-29T02:05:00", endDateTime = "2026-10-25T02:30:00"
+  )
+  expect_error(.fabric_job_schedule_configuration(config), "nonexistent")
+  config$startDateTime <- "2026-03-29T03:00:00"
+  expect_error(.fabric_job_schedule_configuration(config), "ambiguous")
+  config$endDateTime <- "2026-10-25T03:00:00"
+  expect_identical(.fabric_job_schedule_configuration(config)$interval, 1L)
 })
 
 test_that("legacy instants convert once and local boundaries round trip across DST", {

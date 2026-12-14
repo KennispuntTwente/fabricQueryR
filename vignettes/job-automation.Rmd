@@ -110,8 +110,9 @@ zone such as `"W. Europe Standard Time"`, not an IANA name such as
 `"Europe/Amsterdam"`.
 
 In this example, midnight UTC on October 1 falls at 02:00 in Amsterdam.
-The daily run stays at 08:30 local time when daylight saving ends. Avoid
-boundaries in a repeated hour because Fabric stores only the local clock time.
+The daily run stays at 08:30 local time when daylight saving ends. Choose
+start and end times outside the repeated or skipped hour. The package rejects
+these boundaries because Fabric stores only the local clock time.
 Verify the scheduled run with `$instances()` and `$status()`.
 
 ```{r, eval = FALSE}

@@ -14,7 +14,8 @@ This overrides the discovered endpoint and keeps the same sign-in.
 
 * `fabric_job_schedule_config()` now sends start and end times in the
 schedule's time zone. Previously, a non-UTC schedule could miss its run
-because Fabric interpreted UTC boundaries as local times.
+because Fabric interpreted UTC boundaries as local times. Start and end times
+that occur twice or are skipped during a clock change are now rejected.
 
 ## Discovery and connections
 

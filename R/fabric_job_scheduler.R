@@ -135,8 +135,8 @@ fabric_job_instances <- function(
 #' process's local time zone. Arguments that do not belong to the selected
 #' documented schedule type are rejected.
 #'
-#' Fabric's local timestamps cannot distinguish the two occurrences of a
-#' repeated clock time when daylight saving ends. Avoid ambiguous boundaries.
+#' Start and end times must occur exactly once in the schedule's time zone.
+#' Fabric stores local times, so repeated or skipped times are rejected.
 #' Check actual runs with [fabric_job_instances()] when scheduling across
 #' daylight-saving transitions.
 #' @references
@@ -1054,17 +1054,18 @@ print.fabric_job_schedule <- function(x, ...) {
     ))
   }
   zone <- .fabric_schedule_zone(configuration$localTimeZoneId)
-  for (field in c("startDateTime", "endDateTime")) {
-    configuration[[field]] <- .fabric_schedule_local(
+  fields <- c("startDateTime", "endDateTime")
+  boundaries <- lapply(fields, function(field) {
+    .fabric_schedule_boundary(
       configuration[[field]], paste0("configuration$", field), zone
     )
-  }
-  if (
-    .fabric_job_time(configuration$endDateTime) <=
-      .fabric_job_time(configuration$startDateTime)
-  ) {
+  })
+  if (boundaries[[2L]] <= boundaries[[1L]]) {
     .fabric_abort("The schedule end time must be later than its start time")
   }
+  configuration[fields] <- lapply(
+    boundaries, format, format = "%Y-%m-%dT%H:%M:%S", tz = zone
+  )
 
   if (identical(configuration$type, "Cron")) {
     .fabric_schedule_integer(configuration$interval, 1L, 5270400L, "interval")
@@ -1184,15 +1185,38 @@ print.fabric_job_schedule <- function(x, ...) {
 
 # Fetched configurations contain local clock times. Older configurations
 # with explicit offsets still describe instants.
-.fabric_schedule_local <- function(value, name, zone) {
+.fabric_schedule_boundary <- function(value, name, zone) {
+  pattern <- "%Y-%m-%dT%H:%M:%S"
   if (
     is.character(value) && length(value) == 1L && !is.na(value) &&
       grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.]0+)?$", value)
   ) {
-    return(sub("[.]0+$", "", value))
+    local <- sub("[.]0+$", "", value)
+  } else {
+    instant <- .fabric_job_time(.fabric_schedule_utc(value, name))
+    local <- format(instant, pattern, tz = zone)
   }
-  instant <- .fabric_job_time(.fabric_schedule_utc(value, name))
-  format(instant, "%Y-%m-%dT%H:%M:%S", tz = zone)
+
+  # Try the offsets on either side of a possible clock change. Parsing a
+  # local time directly can silently choose one occurrence or skip a gap.
+  wall <- .fabric_job_time(local)
+  probes <- wall + c(-86400, 0, 86400)
+  clocks <- as.POSIXct(
+    format(probes, pattern, tz = zone), format = pattern, tz = "UTC"
+  )
+  offsets <- unique(as.numeric(clocks) - as.numeric(probes))
+  candidates <- wall - offsets
+  matches <- candidates[format(candidates, pattern, tz = zone) == local]
+  if (length(matches) != 1L) {
+    .fabric_abort(
+      sprintf(
+        "`%s` is %s in %s. Choose a time outside the clock change.",
+        name, if (length(matches)) "ambiguous" else "nonexistent", zone
+      ),
+      class = "fabric_job_validation_error"
+    )
+  }
+  matches
 }
 
 .fabric_schedule_time <- function(value, configuration) {
