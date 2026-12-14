@@ -1,3 +1,33 @@
+test_that("a job handle must belong to the requested workspace and item", {
+  job <- job_test_handle()
+  other <- job_test_item()
+  other$id <- "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+  notebook <- FabricJobItem$new(other, credential = fabric_credential(token = "mock"))
+  instance <- structure(list(job = job), class = "fabric_job_instance")
+  calls <- 0L
+  local_mocked_bindings(
+    .fabric_job_request = function(...) {
+      calls <<- calls + 1L
+      list(status_code = 202L)
+    },
+    .httr2_collection = function(...) list(other)
+  )
+
+  for (handle in list(job, instance)) {
+    expect_error(notebook$cancel(handle), class = "fabric_job_context_error")
+    expect_error(notebook$status(handle), "different item")
+    expect_error(notebook$wait(handle, cancel_on_timeout = TRUE), "different item")
+  }
+  expect_error(fabric_job_cancel(job, item = other$id), "different item")
+  expect_error(fabric_job_cancel(job, item = other$displayName), "different item")
+  expect_error(fabric_job_cancel(job, workspace = other$id), "different workspace")
+  expect_identical(calls, 0L)
+
+  job$item_id <- toupper(other$id)
+  expect_true(notebook$cancel(job))
+  expect_identical(calls, 1L)
+})
+
 test_that("job submission rejects a contradictory explicit workspace", {
   expect_error(
     fabric_job_run(

@@ -785,6 +785,39 @@ test_that("schedule updates preserve execution data for omitted and null input",
   )
 })
 
+test_that("schedule owners are checked before reading, updating or deleting", {
+  item <- scheduler_test_item()
+  schedule <- .fabric_job_schedule_record(scheduler_test_response(), job_test_handle())
+  calls <- 0L
+  local_mocked_bindings(
+    .fabric_job_request = function(...) {
+      calls <<- calls + 1L
+      list(status_code = 404L)
+    }
+  )
+  for (field in c("workspace_id", "item_id", "job_type")) {
+    other <- schedule
+    other[[field]] <- if (field == "job_type") {
+      "OtherJob"
+    } else {
+      "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+    }
+    expect_error(
+      fabric_job_schedule_update(item, other, job_type = "RunNotebook", token = "mock"),
+      class = "fabric_job_context_error"
+    )
+    expect_error(
+      fabric_job_schedule_delete(
+        item, other, confirm = TRUE, job_type = "RunNotebook", token = "mock"
+      ),
+      class = "fabric_job_context_error"
+    )
+  }
+  expect_identical(calls, 0L)
+  expect_true(fabric_job_schedule_delete(item, schedule, confirm = TRUE, token = "mock"))
+  expect_identical(calls, 1L)
+})
+
 test_that("schedule deletion requires confirmation and uses the exact route", {
   schedule_id <- "33333333-3333-3333-3333-333333333333"
   expect_error(

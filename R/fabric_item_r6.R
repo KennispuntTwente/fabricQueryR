@@ -1369,6 +1369,17 @@ FabricJobItem <- R6::R6Class(
     #' @param ... Arguments forwarded to [fabric_job_wait()].
     #' @returns A terminal `fabric_job_instance` record.
     wait = function(job, ...) {
+      # Waiting can also cancel the job on timeout.
+      handle <- if (inherits(job, "fabric_job_instance")) job$job else job
+      if (inherits(handle, "fabric_job")) {
+        .fabric_job_validate_owner(
+          handle,
+          list(
+            item_id = private$value("id"),
+            workspace_id = private$value("workspaceId", "workspace_id")
+          )
+        )
+      }
       private$invoke(
         fabric_job_wait,
         args = list(job = job),

@@ -13,7 +13,10 @@ This overrides the discovered endpoint and keeps the same sign-in.
 * `fabric_livy_query()` keeps ordinary JSON results with `headers` and `data`
 fields intact, even when they resemble a Spark table.
 
-## Job schedules
+## Jobs and schedules
+
+* Job and schedule functions now catch item and workspace mix-ups before
+you cancel a job or change a schedule.
 
 * `fabric_job_schedule_config()` now sends start and end times in the
 schedule's time zone. Previously, a non-UTC schedule could miss its run

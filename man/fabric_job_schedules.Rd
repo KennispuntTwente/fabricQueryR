@@ -126,7 +126,7 @@ execution data. Its schema is defined by the item's job type. The package
 preserves it without assuming that all workloads share one schema.}
 
 \item{schedule_id}{Schedule GUID, or a \code{fabric_job_schedule} record returned
-by a schedule function.}
+by a schedule function for the same workspace, item, and job type.}
 
 \item{confirm}{Must be explicitly set to \code{TRUE} before a schedule is deleted.}
 }

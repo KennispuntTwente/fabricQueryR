@@ -668,6 +668,7 @@ fabric_job_run <- function(
 
 #' @param job A `fabric_job` returned by [fabric_job_run()] or a
 #'   `fabric_job_instance` returned by a status, wait, or history function.
+#'   Any workspace or item you supply must match the handle or record.
 #'   Status and cancellation functions also accept a job instance GUID when
 #'   `workspace`, `item`, and enough type information are supplied
 #' @param job_instance_id Alternative argument for a job instance GUID. Do not
@@ -2888,6 +2889,17 @@ print.fabric_job_instance <- function(x, ...) {
     context$job <- handle
     context$credential <- credential
     context$api_base <- fabric_api_base(job$api_base %||% api_base)
+    if (!is.null(item) || !is.null(workspace)) {
+      target <- .fabric_job_target(
+        item %||% job$item_id,
+        workspace %||% job$workspace_id,
+        item_type %||% job$item_type,
+        credential,
+        context$api_base,
+        use_workspace_endpoint = FALSE
+      )
+      .fabric_job_validate_owner(job, target)
+    }
     return(context)
   }
 
@@ -2947,6 +2959,27 @@ print.fabric_job_instance <- function(x, ...) {
   context$job <- handle
   context$credential <- credential
   context
+}
+
+# Older records can lack owner fields. Check each available identifier
+# before using the handle's route or sending a schedule to another item.
+.fabric_job_validate_owner <- function(handle, target) {
+  labels <- c(workspace_id = "workspace", item_id = "item", job_type = "job type")
+  for (field in names(labels)) {
+    stored <- handle[[field]]
+    supplied <- target[[field]]
+    if (
+      !is.null(stored) && !is.null(supplied) &&
+        !identical(tolower(stored), tolower(supplied))
+    ) {
+      kind <- if (inherits(handle, "fabric_job_schedule")) "schedule" else "job"
+      .fabric_abort(
+        sprintf("This Fabric %s belongs to a different %s", kind, labels[[field]]),
+        class = c("fabric_job_context_error", "fabric_job_error")
+      )
+    }
+  }
+  invisible(TRUE)
 }
 
 # Store a credential behind a weak reference. The key keeps the credential

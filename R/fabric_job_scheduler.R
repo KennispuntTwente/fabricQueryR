@@ -291,7 +291,7 @@ fabric_job_schedule_config <- function(
 #'   execution data. Its schema is defined by the item's job type. The package
 #'   preserves it without assuming that all workloads share one schema.
 #' @param schedule_id Schedule GUID, or a `fabric_job_schedule` record returned
-#'   by a schedule function.
+#'   by a schedule function for the same workspace, item, and job type.
 #' @param confirm Must be explicitly set to `TRUE` before a schedule is deleted.
 #'
 #' @return `fabric_job_schedules()` returns a list of `fabric_job_schedule`
@@ -490,7 +490,7 @@ fabric_job_schedule_update <- function(
     api_base = api_base,
     use_workspace_endpoint = missing(api_base)
   )
-  id <- .fabric_job_schedule_id(schedule_id)
+  id <- .fabric_job_schedule_id(schedule_id, context)
   current <- NULL
   if (!configuration_supplied || is.null(enabled) || !execution_data_supplied) {
     current <- .fabric_job_schedule_get(context, id)
@@ -613,7 +613,7 @@ fabric_job_schedule_delete <- function(
     api_base = api_base,
     use_workspace_endpoint = missing(api_base)
   )
-  id <- .fabric_job_schedule_id(schedule_id)
+  id <- .fabric_job_schedule_id(schedule_id, context)
   result <- .fabric_job_request(
     "DELETE",
     .fabric_job_schedule_url(context, id),
@@ -798,8 +798,9 @@ print.fabric_job_schedule <- function(x, ...) {
   paste0(.fabric_job_schedules_url(context), "/", schedule_id)
 }
 
-.fabric_job_schedule_id <- function(schedule_id) {
+.fabric_job_schedule_id <- function(schedule_id, context) {
   if (inherits(schedule_id, "fabric_job_schedule")) {
+    .fabric_job_validate_owner(schedule_id, context)
     schedule_id <- schedule_id$id
   }
   .fabric_job_guid(schedule_id, "schedule ID")
