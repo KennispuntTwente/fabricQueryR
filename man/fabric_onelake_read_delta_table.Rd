@@ -20,7 +20,8 @@ fabric_onelake_read_delta_table(
   dfs_base = "https://onelake.dfs.fabric.microsoft.com",
   columns = NULL,
   limit = NULL,
-  result = c("tibble", "arrow_stream")
+  result = c("tibble", "arrow_stream"),
+  api_base = NULL
 )
 }
 \arguments{
@@ -34,7 +35,9 @@ Warehouse and mirrored database items are also accepted}
 
 \item{schema}{Schema containing the table, or \code{NULL}. Warehouses and mirrored
 databases default to \code{"dbo"} when discovery provides no default. Use \code{""}
-for a physical table directly below \verb{Tables/} without a schema directory}
+for a physical table directly below \verb{Tables/} without a schema directory.
+Lightweight Lakehouses look up the default through Fabric. With a fixed
+OneLake token, specify the schema or use a detailed Lakehouse.}
 
 \item{item_type}{\code{"Lakehouse"}, \code{"Warehouse"}, \code{"MirroredDatabase"}, or
 \code{NULL}. Usually inferred; specify it only when using an item name without a
@@ -66,6 +69,8 @@ are supported, even when you supply \code{token}.}
 
 \item{result}{\code{"tibble"} (the default) or \code{"arrow_stream"} for batch
 processing}
+
+\item{api_base}{Optional Fabric API address for the default schema lookup.}
 }
 \value{
 A tibble, or a disk-backed, lazy, single-use Arrow stream when

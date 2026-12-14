@@ -178,6 +178,8 @@ test_that("catalog search validates filters before making requests", {
       )
     },
     function() fabric_catalog_search(types = "Bad Type", token = "test-token"),
+    function() fabric_catalog_search(types = strrep("A", 51), token = "test-token"),
+    function() fabric_catalog_search(types = paste0("T", 1:501), token = "test-token"),
     function() {
       fabric_catalog_search(
         types = "Lakehouse",
@@ -193,6 +195,9 @@ test_that("catalog search validates filters before making requests", {
     expect_s3_class(rlang::catch_cnd(call()), "rlang_error")
   }
   expect_equal(calls, 0L)
+  types <- c(strrep("A", 50), paste0("T", 1:499))
+  expect_length(fabric_catalog_search(types = types, token = "test-token"), 0L)
+  expect_equal(calls, 1L)
 })
 
 test_that("catalog search rejects repeated tokens and malformed records", {

@@ -1139,6 +1139,13 @@ test_that("GraphQL fractional text promotion is independent of row order", {
   )
 })
 
+test_that("GraphQL collects long columns with missing strings and logicals", {
+  for (value in list("apple", TRUE)) {
+    values <- rep(list(NULL, value, NULL), 1000L)
+    expect_identical(graphql_rows_column(values, "field"), rep(c(NA, value, NA), 1000L))
+  }
+})
+
 test_that("GraphQL numeric columns retain numeric types without integer strings", {
   result <- graphql_rows_column(list(pi, 1.25, 2L, NULL), "value")
 

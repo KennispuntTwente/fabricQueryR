@@ -453,7 +453,11 @@ function_parse_response <- function(
     )
   }
 
-  body <- httr2::resp_body_raw(response)
+  body <- if (httr2::resp_has_body(response)) {
+    httr2::resp_body_raw(response)
+  } else {
+    raw()
+  }
   if (length(body) > max_response_bytes) {
     function_stop_response_too_large(
       response,

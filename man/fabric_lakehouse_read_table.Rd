@@ -19,7 +19,8 @@ fabric_lakehouse_read_table(
     "04b07795-8ddb-461a-bbee-02f9e1bf7b46"),
   token = NULL,
   auth_args = list(),
-  dfs_base = "https://onelake.dfs.fabric.microsoft.com"
+  dfs_base = "https://onelake.dfs.fabric.microsoft.com",
+  api_base = NULL
 )
 }
 \arguments{
@@ -32,8 +33,10 @@ because it carries its workspace ID and default schema.}
 \item{workspace}{Workspace GUID, exact display name, or discovered workspace.
 Omit it when \code{lakehouse} is a discovered object containing \code{workspaceId}.}
 
-\item{schema}{Optional schema. A table record supplies its schema when this
-argument is omitted.}
+\item{schema}{Optional schema. A table record supplies the physical location
+or schema. Otherwise, lightweight Lakehouse objects look up the default
+through Fabric. With a fixed OneLake token, supply the schema, use \code{""}
+for a table directly under \verb{Tables/}, or pass a detailed Lakehouse.}
 
 \item{columns}{Optional unique column names to project before collection.}
 
@@ -60,6 +63,8 @@ argument is omitted.}
 
 \item{dfs_base}{OneLake DFS service address. A private or regional endpoint
 on a discovered object is preferred when this argument is omitted.}
+
+\item{api_base}{Optional Fabric API address for the default schema lookup.}
 }
 \value{
 A tibble, or a disk-backed \code{nanoarrow_array_stream} when

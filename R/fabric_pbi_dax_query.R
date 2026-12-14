@@ -1602,7 +1602,7 @@ pbi_parse_dax_response <- function(out) {
       return(values)
     }
     values <- lapply(values, function(value) if (is.null(value)) NA else value)
-    do.call(vctrs::vec_c, unname(values))
+    vctrs::list_unchop(unname(values))
   })
   tibble::as_tibble(stats::setNames(columns, column_names))
 }

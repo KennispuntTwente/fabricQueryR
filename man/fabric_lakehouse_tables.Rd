@@ -79,8 +79,9 @@ Omit it when \code{lakehouse} is a discovered object containing \code{workspaceI
 \item{schema}{Optional Lakehouse schema. When omitted from
 \code{fabric_lakehouse_tables()}, every schema is listed. For loading, a
 discovered schema-enabled Lakehouse supplies its default schema.
-For \code{\link[=fabric_catalog_search]{fabric_catalog_search()}} results, the loader looks up the default
-before staging or loading files. Supply \code{schema} to skip this lookup.
+For \code{\link[=fabric_catalog_search]{fabric_catalog_search()}} results and items discovered with
+\code{detail = FALSE}, the loader looks up the default before staging or
+loading files. Supply \code{schema} to skip this lookup.
 For a Lakehouse name or ID, provide the destination schema explicitly.}
 
 \item{detail}{Whether table discovery should retrieve per-table column

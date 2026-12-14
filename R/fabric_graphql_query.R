@@ -1255,8 +1255,10 @@ graphql_rows_column <- function(values, name) {
     ))
   }
 
-  prototype <- tryCatch(
-    do.call(vctrs::vec_ptype_common, unname(non_null)),
+  # Preserve missing fields without passing each row as a separate argument.
+  pieces <- lapply(values, function(value) if (is.null(value)) NA else value)
+  tryCatch(
+    vctrs::list_unchop(unname(pieces)),
     error = function(error) {
       .fabric_abort(
         sprintf(
@@ -1270,17 +1272,6 @@ graphql_rows_column <- function(values, name) {
       )
     }
   )
-  pieces <- lapply(
-    values,
-    function(value) {
-      if (is.null(value)) {
-        vctrs::vec_init(prototype, 1L)
-      } else {
-        vctrs::vec_cast(value, prototype)
-      }
-    }
-  )
-  do.call(vctrs::vec_c, unname(pieces))
 }
 
 # Detect safe character promotion for finite JSON numbers mixed with exact

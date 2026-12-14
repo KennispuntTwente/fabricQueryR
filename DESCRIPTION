@@ -43,7 +43,7 @@ Imports:
     bit64,
     httr2 (>= 1.2.0),
     R6,
-    vctrs,
+    vctrs (>= 0.5.0),
     tibble,
     jsonlite,
     methods,

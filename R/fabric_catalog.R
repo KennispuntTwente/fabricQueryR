@@ -8,11 +8,12 @@
 #' @param search Optional non-empty text query. Fabric searches display names,
 #'   workspace display names, and descriptions. Leave `NULL` to browse visible
 #'   catalog entries without a text query.
-#' @param types Optional unique vector of Fabric item types. This is converted
-#'   to the catalog API's documented `Type eq ... or Type eq ...` filter.
-#' @param filter Optional raw catalog filter string. Fabric currently supports
-#'   `Type`, `eq`, `ne`, `or`, and parentheses. Supply either `types` or
-#'   `filter`, not both.
+#' @param types Up to 500 unique Fabric item types, each at most 50 characters
+#'   long. These are converted to a `Type eq ... or Type eq ...` filter.
+#' @param filter Optional raw catalog filter string. Combine `Type` and
+#'   `WorkspaceId` conditions using `eq`, `ne`, `and`, `or`, and parentheses.
+#'   Fabric accepts up to 12 workspace GUIDs per filter. Supply either `types`
+#'   or `filter`.
 #' @param page_size Optional number of results requested per page, from 1 to
 #'   1000. Leave `NULL` to use Fabric's service default.
 #' @inheritParams fabric_workspaces
@@ -83,6 +84,9 @@ fabric_catalog_search <- function(
     .fabric_abort("Supply either `types` or `filter`, not both")
   }
   if (!is.null(types)) {
+    if (length(types) > 500L) {
+      .fabric_abort("Supply at most 500 entries in `types`")
+    }
     valid_types <- is.character(types) &&
       length(types) > 0L &&
       !anyNA(types) &&
@@ -92,6 +96,9 @@ fabric_catalog_search <- function(
       .fabric_abort(
         "`types` must be a unique vector of Fabric item type names"
       )
+    }
+    if (any(nchar(types) > 50L)) {
+      .fabric_abort("Each entry in `types` must be at most 50 characters long")
     }
     filter <- paste0("Type eq '", types, "'", collapse = " or ")
   }

@@ -105,7 +105,9 @@
 #'   Warehouse and mirrored database items are also accepted
 #' @param schema Schema containing the table, or `NULL`. Warehouses and mirrored
 #'   databases default to `"dbo"` when discovery provides no default. Use `""`
-#'   for a physical table directly below `Tables/` without a schema directory
+#'   for a physical table directly below `Tables/` without a schema directory.
+#'   Lightweight Lakehouses look up the default through Fabric. With a fixed
+#'   OneLake token, specify the schema or use a detailed Lakehouse.
 #' @param item_type `"Lakehouse"`, `"Warehouse"`, `"MirroredDatabase"`, or
 #'   `NULL`. Usually inferred; specify it only when using an item name without a
 #'   type suffix
@@ -126,6 +128,7 @@
 #' @param limit Maximum number of rows to return, or `NULL` for all rows
 #' @param result `"tibble"` (the default) or `"arrow_stream"` for batch
 #'   processing
+#' @param api_base Optional Fabric API address for the default schema lookup.
 #'
 #' @return A tibble, or a disk-backed, lazy, single-use Arrow stream when
 #'   `result = "arrow_stream"`. Explicitly release that stream, or close an
@@ -183,7 +186,8 @@ fabric_onelake_read_delta_table <- function(
   dfs_base = "https://onelake.dfs.fabric.microsoft.com",
   columns = NULL,
   limit = NULL,
-  result = c("tibble", "arrow_stream")
+  result = c("tibble", "arrow_stream"),
+  api_base = NULL
 ) {
   # 1 Resolve and validate the Delta table ---------------------------------------------------------
 
@@ -192,20 +196,6 @@ fabric_onelake_read_delta_table <- function(
 
   dfs_base_supplied <- !missing(dfs_base)
   result <- rlang::arg_match(result, .fabric_delta_result_types)
-  resolved <- fabric_delta_resolve_public_target(
-    table_path = table_path,
-    workspace_name = workspace_name,
-    lakehouse_name = lakehouse_name,
-    schema = schema,
-    dfs_base = if (dfs_base_supplied) dfs_base else NULL,
-    item_type = item_type
-  )
-  fabric_require_explicit_custom_token(
-    resolved$target$dfs_base,
-    token,
-    "dfs_base",
-    allowed_hosts = .fabric_audience_hosts$storage
-  )
   version <- fabric_delta_validate_whole_number(
     version,
     "version",
@@ -234,6 +224,22 @@ fabric_onelake_read_delta_table <- function(
     client_id = client_id,
     token = token,
     auth_args = auth_args
+  )
+  resolved <- fabric_delta_resolve_public_target(
+    table_path = table_path,
+    workspace_name = workspace_name,
+    lakehouse_name = lakehouse_name,
+    schema = schema,
+    dfs_base = if (dfs_base_supplied) dfs_base else NULL,
+    item_type = item_type,
+    credential = credential,
+    api_base = api_base
+  )
+  fabric_require_explicit_custom_token(
+    resolved$target$dfs_base,
+    token,
+    "dfs_base",
+    allowed_hosts = .fabric_audience_hosts$storage
   )
   table_uri <- fabric_delta_target_uri(resolved$target)
   fabric_require_trusted_credential_endpoint(
@@ -631,7 +637,9 @@ fabric_delta_resolve_public_target <- function(
   lakehouse_name,
   schema,
   dfs_base,
-  item_type = NULL
+  item_type = NULL,
+  credential = NULL,
+  api_base = NULL
 ) {
   # 1 Resolve discovery records and item type ------------------------------------------------------
 
@@ -769,6 +777,28 @@ fabric_delta_resolve_public_target <- function(
     suffix = " or record"
   )
 
+  if (
+    is.null(schema) && identical(item_type, "Lakehouse") &&
+      .fabric_lakehouse_needs_schema(lakehouse_record)
+  ) {
+    # Never send a fixed OneLake token to the Fabric metadata API.
+    if (is.null(credential) || !credential$type %in% c("AzureAuth", "callback")) {
+      .fabric_abort(
+        paste0(
+          "Looking up the Lakehouse schema requires a Fabric credential. ",
+          "Supply `schema` (use `\"\"` for a table directly under Tables/), ",
+          "use $details(), or provide an audience-aware token callback."
+        ),
+        class = c("fabric_multi_audience_auth_error", "fabric_auth_error")
+      )
+    }
+    target <- .fabric_lakehouse_target(
+      lakehouse_record, workspace_target, credential,
+      fabric_api_base(api_base %||% .fabric_api_base),
+      use_workspace_endpoint = is.null(api_base)
+    )
+    schema <- .fabric_lakehouse_default_schema(target, credential)
+  }
   if (identical(schema, "")) {
     schema <- NULL
   }

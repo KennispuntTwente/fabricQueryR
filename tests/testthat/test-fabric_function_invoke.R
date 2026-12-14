@@ -785,6 +785,20 @@ test_that("function invocation validates arguments before authentication", {
   expect_gt(request_error$request_bytes, .fabric_function_request_limit)
 })
 
+test_that("empty function responses preserve HTTP and protocol errors", {
+  for (status in c(401L, 403L, 500L, 200L)) {
+    response <- httr2::response(status, url = function_test_url, body = raw())
+    error <- rlang::catch_cnd(function_parse_response(response))
+    if (status >= 400L) {
+      expect_s3_class(error, "fabric_http_error")
+      expect_identical(error$status, status)
+    } else {
+      expect_s3_class(error, "fabric_function_response_error")
+      expect_identical(error$response_metadata$status, status)
+    }
+  }
+})
+
 test_that("malformed function responses keep standard safe HTTP behavior", {
   httr2::local_mocked_responses(function(req) {
     function_test_response(list(message = "service unavailable"), status = 500L)

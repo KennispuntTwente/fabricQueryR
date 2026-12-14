@@ -23,12 +23,13 @@ fabric_catalog_search(
 workspace display names, and descriptions. Leave \code{NULL} to browse visible
 catalog entries without a text query.}
 
-\item{types}{Optional unique vector of Fabric item types. This is converted
-to the catalog API's documented \verb{Type eq ... or Type eq ...} filter.}
+\item{types}{Up to 500 unique Fabric item types, each at most 50 characters
+long. These are converted to a \verb{Type eq ... or Type eq ...} filter.}
 
-\item{filter}{Optional raw catalog filter string. Fabric currently supports
-\code{Type}, \code{eq}, \code{ne}, \code{or}, and parentheses. Supply either \code{types} or
-\code{filter}, not both.}
+\item{filter}{Optional raw catalog filter string. Combine \code{Type} and
+\code{WorkspaceId} conditions using \code{eq}, \code{ne}, \code{and}, \code{or}, and parentheses.
+Fabric accepts up to 12 workspace GUIDs per filter. Supply either \code{types}
+or \code{filter}.}
 
 \item{page_size}{Optional number of results requested per page, from 1 to
 1000. Leave \code{NULL} to use Fabric's service default.}

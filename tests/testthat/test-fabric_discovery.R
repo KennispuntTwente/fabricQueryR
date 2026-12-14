@@ -795,6 +795,48 @@ test_that("item discovery records partial detail failures", {
   )
 })
 
+test_that("refreshing an item replaces workload arrays and stale SQL routing", {
+  workspace <- "11111111-1111-4111-8111-111111111111"
+  item <- list(
+    id = "22222222-2222-4222-8222-222222222222",
+    workspaceId = workspace, type = "Eventhouse", displayName = "Events",
+    properties = list(databasesItemIds = list("old"), obsolete = TRUE)
+  )
+  properties <- list(databasesItemIds = list("new", "another"))
+  local_mocked_bindings(
+    .httr2_json = function(req, ...) {
+      if (grepl("/connectionString", req$url, fixed = TRUE)) {
+        stop("Private lookup failed")
+      }
+      list(properties = properties)
+    }
+  )
+  refresh <- function(record, base = .fabric_api_base) {
+    fabric_item(
+      workspace, record, detail = TRUE, detail_errors = "record",
+      api_base = base, token = "test-token", output = "list"
+    )
+  }
+  current <- refresh(item)
+  expect_identical(current$properties, properties)
+  properties <- list(databasesItemIds = list())
+  expect_identical(refresh(current)$properties, properties)
+
+  item$type <- "Warehouse"
+  item$properties <- list(connectionString = "private.datawarehouse.fabric.microsoft.com")
+  item$sql_private_link_type <- "Workspace"
+  properties <- list(connectionString = "public.datawarehouse.fabric.microsoft.com")
+  expect_warning(
+    fallback <- refresh(item, "https://workspace.z13.api.fabric.microsoft.com/v1"),
+    "Could not fully enrich"
+  )
+  expect_identical(fallback$detail_error_stage, "private_sql_connection_string")
+  for (result in list(fallback, refresh(item))) {
+    expect_null(result$sql_private_link_type)
+    expect_identical(fabric_sql_connection_info(result)$server, properties$connectionString)
+  }
+})
+
 test_that("private SQL failures retain successful workload details", {
   private_base <- "https://workspace.z13.api.fabric.microsoft.com/v1"
   local_mocked_bindings(

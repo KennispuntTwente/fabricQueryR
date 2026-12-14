@@ -25,8 +25,9 @@
 #' @param schema Optional Lakehouse schema. When omitted from
 #'   `fabric_lakehouse_tables()`, every schema is listed. For loading, a
 #'   discovered schema-enabled Lakehouse supplies its default schema.
-#'   For [fabric_catalog_search()] results, the loader looks up the default
-#'   before staging or loading files. Supply `schema` to skip this lookup.
+#'   For [fabric_catalog_search()] results and items discovered with
+#'   `detail = FALSE`, the loader looks up the default before staging or
+#'   loading files. Supply `schema` to skip this lookup.
 #'   For a Lakehouse name or ID, provide the destination schema explicitly.
 #' @param detail Whether table discovery should retrieve per-table column
 #'   metadata. Detail retrieval enriches the listing snapshot and never removes
@@ -246,8 +247,10 @@ NULL
 #' @param table Table name or one row returned by [fabric_lakehouse_tables()].
 #' @param workspace Workspace GUID, exact display name, or discovered workspace.
 #'   Omit it when `lakehouse` is a discovered object containing `workspaceId`.
-#' @param schema Optional schema. A table record supplies its schema when this
-#'   argument is omitted.
+#' @param schema Optional schema. A table record supplies the physical location
+#'   or schema. Otherwise, lightweight Lakehouse objects look up the default
+#'   through Fabric. With a fixed OneLake token, supply the schema, use `""`
+#'   for a table directly under `Tables/`, or pass a detailed Lakehouse.
 #' @param columns Optional unique column names to project before collection.
 #' @param limit Optional non-negative maximum number of rows to return.
 #' @param version Optional non-negative Delta table version for time travel.
@@ -264,6 +267,7 @@ NULL
 #'   [AzureAuth::get_azure_token()].
 #' @param dfs_base OneLake DFS service address. A private or regional endpoint
 #'   on a discovered object is preferred when this argument is omitted.
+#' @param api_base Optional Fabric API address for the default schema lookup.
 #'
 #' @return A tibble, or a disk-backed `nanoarrow_array_stream` when
 #'   `result = "arrow_stream"`. Explicit release deletes its temporary file.
@@ -319,7 +323,8 @@ fabric_lakehouse_read_table <- function(
   ),
   token = NULL,
   auth_args = list(),
-  dfs_base = "https://onelake.dfs.fabric.microsoft.com"
+  dfs_base = "https://onelake.dfs.fabric.microsoft.com",
+  api_base = NULL
 ) {
   dfs_base_supplied <- !missing(dfs_base)
   schema_supplied <- !is.null(schema)
@@ -364,31 +369,18 @@ fabric_lakehouse_read_table <- function(
     storage_target <- .fabric_onelake_table_storage_target(table_record)
     if (!schema_supplied && !is.null(storage_target)) {
       table <- storage_target$table
-      schema <- storage_target$schema
+      # An explicit empty schema keeps a physical Tables/<name> location.
+      schema <- storage_target$schema %||% ""
     }
   }
   if (schema_supplied || is.null(storage_target)) {
     schema <- schema %||% table_schema %||% default_schema
   }
-  lakehouse_target <- lakehouse
-  if (
-    !is.null(storage_target) &&
-      is.null(schema) &&
-      !is.null(lakehouse_record)
-  ) {
-    lakehouse_target <- lakehouse_record
-    lakehouse_target$default_schema <- NULL
-    lakehouse_target$defaultSchema <- NULL
-    if (is.list(lakehouse_target$properties)) {
-      lakehouse_target$properties$default_schema <- NULL
-      lakehouse_target$properties$defaultSchema <- NULL
-    }
-  }
 
   fabric_onelake_read_delta_table(
     table_path = table,
     workspace_name = workspace,
-    lakehouse_name = lakehouse_target,
+    lakehouse_name = lakehouse,
     schema = schema,
     item_type = "Lakehouse",
     tenant_id = tenant_id,
@@ -398,6 +390,7 @@ fabric_lakehouse_read_table <- function(
     version = version,
     verbose = verbose,
     dfs_base = if (dfs_base_supplied) dfs_base else NULL,
+    api_base = api_base,
     columns = columns,
     limit = limit,
     result = result
@@ -577,7 +570,7 @@ fabric_lakehouse_load_table <- function(
     base,
     use_workspace_endpoint = !api_base_supplied
   )
-  schema <- schema %||% .fabric_lakehouse_load_schema(target, credential)
+  schema <- schema %||% .fabric_lakehouse_default_schema(target, credential)
 
   # 2 Validate and submit one non-idempotent load -------------------------------------------------
 
@@ -699,7 +692,7 @@ fabric_lakehouse_write_table <- function(
     use_workspace_endpoint = !api_base_supplied
   )
   settings$schema <- settings$schema %||%
-    .fabric_lakehouse_load_schema(target, credential)
+    .fabric_lakehouse_default_schema(target, credential)
   if (!is.null(settings$schema)) {
     .fabric_lakehouse_schema_name(settings$schema)
   }
@@ -1374,12 +1367,17 @@ fabric_lakehouse_write_table <- function(
   )
 }
 
-# The catalog omits schema information even for schema-enabled Lakehouses.
-# Resolve it before upload without requesting any SQL connection details.
-.fabric_lakehouse_load_schema <- function(target, credential) {
+# Lightweight discovery omits workload properties. A detailed Lakehouse
+# without a default schema uses the legacy Tables/<name> layout.
+.fabric_lakehouse_needs_schema <- function(record) {
+  inherits(record, "fabric_catalog_entry") ||
+    (inherits(record, "fabric_item") && !length(record$properties))
+}
+
+.fabric_lakehouse_default_schema <- function(target, credential) {
   if (
     !is.null(target$default_schema) ||
-      !inherits(target$lakehouse_record, "fabric_catalog_entry")
+      !.fabric_lakehouse_needs_schema(target$lakehouse_record)
   ) {
     return(target$default_schema)
   }

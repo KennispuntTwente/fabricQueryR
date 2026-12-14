@@ -573,6 +573,12 @@ test_that("DAX client timeout is positive and validated before authentication", 
   }
 })
 
+test_that("JSON DAX collects long scalar columns without losing missing cells", {
+  rows <- rep(list(list(id = 1L), list(id = NULL), list(id = 3L)), 1000L)
+  payload <- list(results = list(list(tables = list(list(rows = rows)))))
+  expect_identical(pbi_parse_dax_response(payload)$id, rep(c(1L, NA_integer_, 3L), 1000L))
+})
+
 test_that("JSON DAX Variant columns preserve heterogeneous scalar values", {
   for (values in list(
     list(TRUE, "two"),

@@ -10,6 +10,9 @@
 `$livy_batch_submit()` accept a `livy_url` copied from Lakehouse settings.
 This overrides the discovered endpoint and keeps the same sign-in.
 
+* `fabric_livy_query()` keeps ordinary JSON results with `headers` and `data`
+fields intact, even when they resemble a Spark table.
+
 ## Job schedules
 
 * `fabric_job_schedule_config()` now sends start and end times in the
@@ -25,12 +28,17 @@ GraphQL endpoints so you can use `FabricLakehouse` and `FabricGraphQLApi`
 results directly. `fabric_item()` keeps private workspace addresses and
 recognizes My Workspace even when you request tags.
 
+* `fabric_catalog_search()` checks the number and length of item types before
+sending a search. The help now explains how to filter by workspace.
+
 * `fabric_sql_connection_info()` and KQL functions such as `fabric_kql_query()`
 and `fabric_kql_ingest()` point to `$details()` or `fabric_item(detail = TRUE)`
 when a discovered item lacks the endpoint needed to connect.
 
 * `fabric_items()`, `fabric_item()`, and `$details()` clear stale discovery
 errors when a retry succeeds and report the latest error when it fails.
+Refreshing an item with `fabric_item()` also updates Eventhouse database
+lists and clears the private connection label when the SQL endpoint changes.
 
 * `fabric_pbi_dax_query()`, `fabric_pbi_refresh()`, and `$details()` work with
 `FabricSemanticModel` objects in My Workspace. For queries and refreshes, use
@@ -44,10 +52,16 @@ when it shares a server with the live Warehouse.
 * `fabric_kql_query()` preserves all digits and trailing zeros in decimal
 columns, even when Fabric returns them as numbers.
 
+* `fabric_pbi_dax_query()` and `fabric_graphql_collect()` convert large JSON
+results to tibbles faster.
+
+* `fabric_function_invoke()` reports the HTTP error even when Fabric sends
+an empty response, so you can identify sign-in and permission problems.
+
 ## OneLake
 
-* You can use `$load_table()` and `$write_table()` on Lakehouses found by
-`fabric_catalog_search()` without specifying the default schema.
+* Lakehouses found by `fabric_catalog_search()` or with `detail = FALSE` now
+look up the default schema so reads, loads, and writes use the same table.
 
 * If a Lakehouse write loses its connection, the error now helps you check
 the outcome before retrying an append, so you can avoid duplicate rows.

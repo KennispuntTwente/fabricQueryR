@@ -1229,7 +1229,8 @@ fabric_livy_parse_json <- function(value) {
 fabric_livy_decode_json <- function(
   value,
   simplifyVector = FALSE,
-  bigint_as_char = TRUE
+  bigint_as_char = TRUE,
+  livy_table = FALSE
 ) {
   decoded <- jsonlite::fromJSON(
     value,
@@ -1240,25 +1241,37 @@ fabric_livy_decode_json <- function(
     fabric_json_quote_numbers(value),
     simplifyVector = FALSE
   )
-  decoded <- fabric_livy_restore_decimal_tokens(decoded, lexical)
+  # Only the Livy table MIME type uses headers as a schema. Ordinary JSON
+  # output can contain user fields called "headers" and "data" at any depth.
+  if (is.list(decoded) && is.list(decoded$output) && is.list(decoded$output$data)) {
+    data <- decoded$output$data
+    for (mime in names(data)) {
+      data[mime] <- list(fabric_livy_restore_decimal_tokens(
+        data[[mime]], lexical$output$data[[mime]],
+        livy_table = identical(mime, "application/vnd.livy.table.v1+json")
+      ))
+    }
+    decoded$output$data <- data
+  } else {
+    decoded <- fabric_livy_restore_decimal_tokens(decoded, lexical, livy_table)
+  }
   fabric_json_restore_unsafe_integer_tokens(decoded, lexical)
 }
 
-# Merge exact numeric spellings into DECIMAL columns of decoded Livy table
-# shapes. Recurses through the outer statement response and MIME containers
-fabric_livy_restore_decimal_tokens <- function(value, lexical) {
+# Restore DECIMAL columns of a single Livy table or Spark SQL result.
+fabric_livy_restore_decimal_tokens <- function(value, lexical, livy_table) {
   if (!is.list(value) || !is.list(lexical)) {
     return(value)
   }
 
   headers <- NULL
-  if (
+  if (livy_table) {
+    headers <- value$headers
+  } else if (
     is.list(value$schema) &&
       identical(tolower(value$schema$type %||% ""), "struct")
   ) {
     headers <- value$schema$fields
-  } else if (is.list(value$headers)) {
-    headers <- value$headers
   }
   if (is.list(headers) && is.list(value$data) && is.list(lexical$data)) {
     for (row_index in seq_along(value$data)) {
@@ -1270,7 +1283,8 @@ fabric_livy_restore_decimal_tokens <- function(value, lexical) {
       }
       for (column_index in seq_along(headers)) {
         if (
-          column_index <= length(lexical$data[[row_index]]) &&
+          is.list(headers[[column_index]]) &&
+            column_index <= length(lexical$data[[row_index]]) &&
             column_index <= length(value$data[[row_index]])
         ) {
           value$data[[row_index]][column_index] <- list(
@@ -1285,23 +1299,6 @@ fabric_livy_restore_decimal_tokens <- function(value, lexical) {
     }
   }
 
-  value_names <- names(value)
-  lexical_names <- names(lexical)
-  if (!is.null(value_names) && !is.null(lexical_names)) {
-    for (name in intersect(value_names, lexical_names)) {
-      value[name] <- list(fabric_livy_restore_decimal_tokens(
-        value[[name]],
-        lexical[[name]]
-      ))
-    }
-  } else if (is.null(value_names) && is.null(lexical_names)) {
-    for (index in seq_len(min(length(value), length(lexical)))) {
-      value[index] <- list(fabric_livy_restore_decimal_tokens(
-        value[[index]],
-        lexical[[index]]
-      ))
-    }
-  }
   value
 }
 
@@ -1419,7 +1416,8 @@ fabric_livy_parse_table <- function(value) {
       fabric_livy_decode_json(
         value,
         simplifyVector = FALSE,
-        bigint_as_char = TRUE
+        bigint_as_char = TRUE,
+        livy_table = TRUE
       ),
       silent = TRUE
     )

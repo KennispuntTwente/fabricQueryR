@@ -1167,6 +1167,25 @@ test_that("Livy JSON numbers preserve exact BIGINT and DOUBLE values", {
   )
 })
 
+test_that("Livy distinguishes user JSON fields from typed table headers", {
+  for (headers in c('["id"]', '[{"name":"id","type":"decimal(6,3)"}]')) {
+    payload <- paste0('{"headers":', headers, ',"data":[[1.230]]}')
+    wire <- paste0(
+      '{"output":{"status":"ok","data":{"application/json":', payload,
+      ',"application/vnd.test+json":{"nested":', payload, '}}}}'
+    )
+    data <- fabric_livy_decode_json(wire)$output$data
+    expect_identical(data[["application/json"]]$data[[1L]][[1L]], 1.23)
+    expect_identical(data[["application/vnd.test+json"]]$nested, data[["application/json"]])
+  }
+  wire <- paste0(
+    '{"output":{"data":{"application/vnd.livy.table.v1+json":', payload, '}}}'
+  )
+  data <- fabric_livy_decode_json(wire)$output$data
+  expect_identical(fabric_livy_parse_output_data(data)$id, "1.230")
+  expect_identical(fabric_livy_parse_table(payload)$id, "1.230")
+})
+
 test_that("Livy HTTP decoding preserves numeric DECIMAL tokens", {
   body <- paste0(
     '{"id":1,"state":"available","output":{"status":"ok","data":{',

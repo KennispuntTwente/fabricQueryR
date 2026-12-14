@@ -303,9 +303,9 @@ test_that("Lakehouse reader honors a schema-disabled table location", {
   fabric_lakehouse_read_table(item, table, token = "storage-token")
 
   expect_identical(captured$table_path, "orders")
-  expect_null(captured$schema)
+  expect_identical(captured$schema, "")
   expect_identical(captured$lakehouse_name$id, item$id)
-  expect_null(captured$lakehouse_name$default_schema)
+  expect_identical(captured$lakehouse_name, item)
   expect_identical(
     onelake_record_dfs_endpoint(captured$lakehouse_name),
     item$workspaceOneLakeDfsEndpoint
@@ -351,7 +351,7 @@ test_that("Lakehouse reader retains text targets for schema-disabled tables", {
   expect_identical(calls[[2L]]$lakehouse_name, lakehouse_id)
   expect_true(all(vapply(
     calls,
-    function(call) is.null(call$schema),
+    function(call) identical(call$schema, ""),
     logical(1)
   )))
 })
@@ -799,6 +799,67 @@ test_that("catalog loads resolve missing schemas on the workspace endpoint", {
     "", "/schemas/curated/tables/orders/load?beta=true",
     "/schemas/custom/tables/orders/load?beta=true", "", "/tables/orders/load"
   )))
+})
+
+test_that("lightweight Lakehouses use the same schema for reads and loads", {
+  api <- "https://workspace.z13.api.fabric.microsoft.com/v1"
+  entry <- list(
+    id = lakehouse_table_test_id, type = "Lakehouse", displayName = "Sales",
+    workspaceId = lakehouse_table_test_workspace
+  )
+  credential <- fabric_credential(token = function(audience) {
+    if (identical(audience, .fabric_audience$fabric)) "fabric" else "storage"
+  })
+  light <- fabric_item_list(list(entry), credential = credential, api_base = api)[[1L]]
+  entry$hierarchy <- list(workspace = list(id = entry$workspaceId, displayName = "Finance"))
+  catalog <- .fabric_catalog_entry(entry, credential = credential, api_base = api)
+  calls <- character()
+  properties <- list(defaultSchema = "dbo")
+  local_mocked_bindings(
+    .httr2_json = function(req, credential, audience, ...) {
+      expect_identical(audience, .fabric_audience$fabric)
+      calls <<- c(calls, req$url)
+      list(properties = properties)
+    },
+    .fabric_operation_submit = function(request, ...) list(url = request$url),
+    fabric_delta_read_uri = function(table_uri, bearer_token, ...) {
+      tibble::tibble(uri = table_uri, token = bearer_token)
+    }
+  )
+  for (item in list(light, catalog)) {
+    load <- item$load_table("orders", "Files/orders.parquet")
+    expect_match(load$url, "/schemas/dbo/tables/orders/load?beta=true", fixed = TRUE)
+    read <- item$read_table("orders", verbose = FALSE)
+    expect_match(read$uri, "/Tables/dbo/orders$")
+    expect_identical(read$token, "storage")
+    direct <- item$read_delta_table("orders", verbose = FALSE)
+    expect_identical(direct, read)
+  }
+  url <- paste0(api, "/workspaces/", entry$workspaceId, "/lakehouses/", entry$id)
+  expect_identical(calls, rep(url, 6L))
+
+  properties <- list(oneLakeTablesPath = "Tables")
+  legacy <- light$read_table("orders", verbose = FALSE)
+  load <- light$load_table("orders", "Files/orders.parquet")
+  expect_match(legacy$uri, "/Tables/orders$")
+  expect_null(load$schema)
+  expect_length(calls, 8L)
+  expect_error(
+    light$read_table("orders", token = "storage", verbose = FALSE),
+    class = "fabric_multi_audience_auth_error"
+  )
+  for (schema in c("custom", "")) {
+    explicit <- light$read_table(
+      "orders", schema = schema, token = "storage", verbose = FALSE
+    )
+    path <- if (nzchar(schema)) "/Tables/custom/orders" else "/Tables/orders"
+    expect_true(endsWith(explicit$uri, path))
+  }
+  entry$properties <- properties
+  detailed <- fabric_item_list(list(entry))[[1L]]
+  legacy <- detailed$read_table("orders", token = "storage", verbose = FALSE)
+  expect_match(legacy$uri, "/Tables/orders$")
+  expect_length(calls, 8L)
 })
 
 test_that("catalog writes check schema information before touching staging", {

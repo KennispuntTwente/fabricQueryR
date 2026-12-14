@@ -1463,7 +1463,11 @@ fabric_enrich_item <- function(
 
     # Preserve workspace context when service details replace record fields
     workspace_name <- record$workspaceDisplayName
-    record <- utils::modifyList(record, detail)
+    # Workload fields are snapshots. A recursive merge would retain old
+    # array entries (such as Eventhouse database IDs) and omitted properties.
+    record$sql_private_link_type <- NULL
+    record$properties <- NULL
+    record[names(detail)] <- detail
     record$workspaceDisplayName <- workspace_name
 
     # Private SQL lookup may be recorded per item instead of stopping the list
