@@ -2,8 +2,8 @@
 
 Shows whether the optional Python tools used for direct Delta reads are
 ready By default this does not start Python. Set `initialize = TRUE` to
-prepare the environment, check the minimum Python version and required
-module imports, and report installed versions. An unusable runtime
+prepare the environment, check the Python version, imports and Delta
+reader capabilities, and report installed versions. An unusable runtime
 raises an error with setup instructions. Use `initialize = FALSE` to
 inspect it without this check
 

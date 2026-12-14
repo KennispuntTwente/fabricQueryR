@@ -30,8 +30,8 @@
   endpoints so you can use `FabricLakehouse` and `FabricGraphQLApi`
   results directly.
   [`fabric_item()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_item.md)
-  keeps the workspace address when you pass a catalog record with a
-  workspace ID.
+  keeps private workspace addresses and recognizes My Workspace even
+  when you request tags.
 
 - [`fabric_sql_connection_info()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_sql_connection_info.md)
   and KQL functions such as
@@ -54,15 +54,27 @@
 
 - `FabricLakehouse`, `FabricWarehouse`, `FabricWarehouseSnapshot`, and
   `FabricMirroredDatabase` objects use the database named in the SQL
-  connection string, which can differ from the item’s display name.
-  Private connections to a snapshot keep its own database even when it
-  shares a server with the live Warehouse.
+  connection string, even over a private connection. A snapshot keeps
+  its own database when it shares a server with the live Warehouse.
 
 - [`fabric_kql_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_kql_query.md)
   preserves all digits and trailing zeros in decimal columns, even when
   Fabric returns them as numbers.
 
 ### OneLake
+
+- You can use `$load_table()` and `$write_table()` on Lakehouses found
+  by
+  [`fabric_catalog_search()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_catalog_search.md)
+  without specifying the default schema.
+
+- If a Lakehouse write loses its connection, the error now helps you
+  check the outcome before retrying an append, so you can avoid
+  duplicate rows.
+
+- Table listings with `detail = TRUE` use the latest column information.
+  OneLake existence checks flag invalid listings that could make a
+  schema or table appear missing.
 
 - [`fabric_onelake_delete()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_onelake_files.md)
   no longer retries a deletion after a lost response, so it won’t delete
@@ -77,7 +89,8 @@
 
 - Loading ‘fabricQueryR’ leaves your Python environment unchanged.
   Python setup now waits until you read a Delta table or call
-  `fabric_delta_config(initialize = TRUE)`.
+  `fabric_delta_config(initialize = TRUE)`. Setup also explains how to
+  update the Python ‘deltalake’ package if it lacks the required reader.
 
 ### Authentication
 

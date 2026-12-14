@@ -157,8 +157,10 @@ Omit it when <code>lakehouse</code> is a discovered object containing <code>work
 <dt id="arg-schema">schema<a class="anchor" aria-label="anchor" href="#arg-schema"></a></dt>
 <dd><p>Optional Lakehouse schema. When omitted from
 <code>fabric_lakehouse_tables()</code>, every schema is listed. For loading, a
-discovered schema-enabled Lakehouse supplies its documented default
-schema; otherwise provide the destination schema explicitly.</p></dd>
+discovered schema-enabled Lakehouse supplies its default schema.
+For <code><a href="fabric_catalog_search.html">fabric_catalog_search()</a></code> results, the loader looks up the default
+before staging or loading files. Supply <code>schema</code> to skip this lookup.
+For a Lakehouse name or ID, provide the destination schema explicitly.</p></dd>
 
 
 <dt id="arg-detail">detail<a class="anchor" aria-label="anchor" href="#arg-detail"></a></dt>
@@ -335,8 +337,8 @@ beta and does not recommend them for production use. Loading requires write
 access to the Lakehouse and the <code>Lakehouse.ReadWrite.All</code> delegated scope.
 Discovery requires <code>Lakehouse.Read.All</code> or <code>Lakehouse.ReadWrite.All</code> for the
 Fabric list plus table read permission for OneLake metadata.</p>
-<p>Fabric currently rejects List Tables for some schema-enabled Lakehouses. In
-that documented-endpoint/service mismatch, discovery still returns OneLake
+<p>Fabric's List Tables route does not support schema-enabled Lakehouses.
+For these Lakehouses, discovery still returns OneLake
 schema, format, location, and column metadata; <code>type</code> can be missing because
 OneLake currently returns a null table type for those records.</p>
 <p>Service principals and managed identities are supported by the Load Table
@@ -385,11 +387,14 @@ folder and starts the managed folder load only after every upload succeeds. A
 successful load is a committed Delta operation. On failure, the destination
 is left to Fabric's transactional load behavior and 'fabricQueryR' never
 edits <code>Tables/</code> files.</p>
-<p>Retained staging paths are included in <code>fabric_lakehouse_write_error</code>
-conditions so the source can be inspected or passed to
-<code>fabric_lakehouse_load_table()</code> again. Cleanup failures after a successful
-load produce a warning and return <code>staging_retained = TRUE</code>; they do not make
-a committed table load appear to have failed. Once Fabric accepts a load,
+<p>A <code>fabric_lakehouse_write_error</code> includes the staging path. Its
+<code>operation_accepted</code> field is <code>FALSE</code> before submission or after rejection,
+<code>NA</code> when acceptance is unknown, and <code>TRUE</code> after acceptance. In the last
+case, pass the error's <code>operation</code> to <code><a href="fabric_operation_status.html">fabric_operation_status()</a></code> to check
+the load. Confirm the outcome before retrying an append to avoid duplicate
+rows. A failed upload can leave an incomplete staging folder.</p>
+<p>If cleanup fails after a successful load, the writer warns and returns
+<code>staging_retained = TRUE</code>. Once Fabric accepts a load,
 staging is retained if status polling loses access or fails ambiguously;
 only a confirmed terminal operation failure permits failure cleanup.</p>
     </div>
