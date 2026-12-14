@@ -329,6 +329,46 @@ test_that("workspace-specific API endpoints route item discovery", {
   expect_match(urls[[2L]], "https://explicit.test/v1/workspaces/", fixed = TRUE)
 })
 
+test_that("plain catalog records keep private routing through item lookups", {
+  api <- "https://workspace.z13.api.fabric.microsoft.com"
+  workspace <- "11111111-1111-4111-8111-111111111111"
+  item <- list(
+    id = "22222222-2222-4222-8222-222222222222",
+    workspaceId = workspace, type = "Lakehouse", workspaceApiEndpoint = api
+  )
+  urls <- character()
+  local_mocked_bindings(
+    .httr2_json = function(req, ...) {
+      urls <<- c(urls, req$url)
+      item[c("id", "workspaceId", "type")]
+    }
+  )
+  light <- fabric_item(workspace, item, detail = FALSE, token = "token")
+  expect_true(startsWith(light$livy_url, paste0(api, "/v1/")))
+  fabric_item(workspace, item, token = "token")
+  fresh <- fabric_item(workspace, item, include = "tags", token = "token")
+  expect_identical(fresh$workspaceApiEndpoint, api)
+  expect_length(urls, 3L)
+  expect_true(all(startsWith(urls, paste0(api, "/v1/"))))
+
+  explicit <- "https://explicit.test/v1"
+  fabric_item(workspace, item, api_base = explicit, token = "token")
+  expect_true(startsWith(urls[[4L]], explicit))
+  expect_error(
+    fabric_item(item$id, item, include = "tags", token = "token"),
+    "different workspace"
+  )
+  item$workspaceApiEndpoint <- "https://untrusted.example"
+  expect_error(fabric_item(workspace, item, token = "token"), "apiEndpoint")
+  expect_length(urls, 4L)
+
+  .fabric_warehouse_resolve_item(
+    item$id, list(id = workspace, apiEndpoint = api), "Lakehouse",
+    fabric_credential(token = "token"), .fabric_api_base, FALSE, FALSE, "item"
+  )
+  expect_true(all(startsWith(urls[5:6], paste0(api, "/v1/"))))
+})
+
 test_that("workspace-private discovery resolves dedicated SQL hostnames", {
   private_base <- "https://workspace.z13.api.fabric.microsoft.com/v1"
   calls <- character()

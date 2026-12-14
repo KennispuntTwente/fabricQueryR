@@ -21,7 +21,8 @@ because Fabric interpreted UTC boundaries as local times.
 * `fabric_catalog_search()` skips table entries and returns the workspaces and
 items it finds. It preserves workspace-specific addresses and adds Livy and
 GraphQL endpoints so you can use `FabricLakehouse` and `FabricGraphQLApi`
-results directly.
+results directly. `fabric_item()` keeps the workspace address when you pass
+a catalog record with a workspace ID.
 
 * `fabric_sql_connection_info()` and KQL functions such as `fabric_kql_query()`
 and `fabric_kql_ingest()` point to `$details()` or `fabric_item(detail = TRUE)`

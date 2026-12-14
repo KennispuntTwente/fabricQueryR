@@ -932,7 +932,11 @@ fabric_warehouse_write_table <- function(
       )
     }
     args <- list(
-      workspace = workspace_value,
+      workspace = if (!is.null(workspace_record$id)) {
+        workspace_record
+      } else {
+        workspace_value
+      },
       item = value,
       type = expected_type,
       token = credential

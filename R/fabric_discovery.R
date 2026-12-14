@@ -510,6 +510,20 @@ fabric_item <- function(
   # paged name search only when the caller supplied a display name
 
   supplied <- fabric_as_record(item)
+  if (!is.null(supplied)) {
+    fabric_validate_item_workspace(supplied, ws$id)
+    # Catalog records carry the workspace endpoint even when the caller
+    # supplies only its ID. Keep it through a fresh Core lookup with include.
+    if (
+      !api_base_supplied && !is.null(supplied$workspaceApiEndpoint) &&
+        is.null(fabric_record_value(
+          ws$raw, "apiEndpoint", "api_endpoint", "workspaceApiEndpoint"
+        ))
+    ) {
+      ws$raw$apiEndpoint <- supplied$workspaceApiEndpoint
+      base <- fabric_workspace_api_base(ws$raw, base)
+    }
+  }
   if (!is.null(supplied) && is.null(include)) {
     record <- supplied
   } else {
