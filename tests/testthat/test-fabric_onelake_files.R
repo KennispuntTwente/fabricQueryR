@@ -2167,7 +2167,30 @@ test_that("OneLake deletion omits directory parameters for files", {
   expect_false(grepl("paginated=", calls[[2L]]$url, fixed = TRUE))
 })
 
-test_that("OneLake deletion reconciles an ambiguous retry with 404", {
+test_that("OneLake deletion never repeats a DELETE after a lost reply", {
+  deletes <- 0L
+  httr2::local_mocked_responses(function(req) {
+    if (identical(req$method, "HEAD")) {
+      return(onelake_test_response(
+        headers = list("x-ms-resource-type" = "file"),
+        url = req$url
+      ))
+    }
+    deletes <<- deletes + 1L
+    stop("Connection lost after deletion")
+  })
+
+  expect_error(
+    fabric_onelake_delete(
+      "Analytics", "Curated.Lakehouse", "Files/a.txt",
+      confirm = TRUE, token = "token"
+    ),
+    class = "fabric_http_transport_error"
+  )
+  expect_identical(deletes, 1L)
+})
+
+test_that("OneLake deletion accepts an already absent path", {
   accepted <- NULL
   local_mocked_bindings(
     .httr2_perform = function(

@@ -2889,10 +2889,12 @@ onelake_delete_target <- function(
       .now = .now,
       error_class = c("fabric_onelake_pagination_error", "fabric_onelake_error")
     )
+    # A lost reply can mean the path is already free for another writer.
     response <- .httr2_perform(
       req,
       credential = credential,
       audience = .fabric_audience$storage,
+      idempotent = FALSE,
       accepted_status = 404L,
       deadline = limits$deadline,
       .now = .now
