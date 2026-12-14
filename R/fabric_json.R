@@ -1,12 +1,31 @@
+# Match runs of ordinary characters or escapes without backtracking through
+# every character in a long string. All passes must agree on token boundaries.
+.fabric_json_string_pattern <- '"(?:[^"\\\\]++|(?:\\\\.)++)*+"'
+.fabric_json_number_pattern <- "-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?"
+
+# PCRE can warn and return a partially processed string. Using that result
+# would let subsequent numbers lose precision during decoding.
+.fabric_json_match_error <- function(warning) {
+  .fabric_abort(
+    "Could not preserve JSON numbers exactly",
+    class = "fabric_json_precision_error",
+    parent = warning
+  )
+}
+
+.fabric_json_rewrite_numbers <- function(value, pattern, replacement) {
+  pattern <- paste0(.fabric_json_string_pattern, "(*SKIP)(*F)|", pattern)
+  tryCatch(
+    gsub(pattern, replacement, value, perl = TRUE),
+    warning = .fabric_json_match_error
+  )
+}
+
 # Quote JSON number tokens without changing quoted strings. Returns valid JSON
 # whose numeric values decode as their exact source text
 fabric_json_quote_numbers <- function(value) {
-  string <- '"(?:\\\\.|[^"\\\\])*"(*SKIP)(*F)'
-  number <- paste0(
-    "(-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?",
-    "(?:[eE][+-]?[0-9]+)?)"
-  )
-  gsub(paste(string, number, sep = "|"), '"\\1"', value, perl = TRUE)
+  number <- paste0("(", .fabric_json_number_pattern, ")")
+  .fabric_json_rewrite_numbers(value, number, '"\\1"')
 }
 
 # Serialize JSON while spelling IEEE-754 negative zero as a floating-point
@@ -19,14 +38,8 @@ fabric_json_serialize <- function(value, ...) {
 # Rewrite only unquoted JSON negative-zero number tokens. Strings containing
 # the same text and nonzero negative numbers remain unchanged.
 fabric_json_preserve_negative_zero <- function(value) {
-  string <- '"(?:\\\\.|[^"\\\\])*"(*SKIP)(*F)'
   negative_zero <- "-0(?=\\s*(?:[,}\\]]|$))"
-  gsub(
-    paste(string, negative_zero, sep = "|"),
-    "-0.0",
-    value,
-    perl = TRUE
-  )
+  .fabric_json_rewrite_numbers(value, negative_zero, "-0.0")
 }
 
 # Restore decimal and exponent JSON leaves from a parallel lexical tree.

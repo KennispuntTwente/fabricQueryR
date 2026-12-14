@@ -63,6 +63,9 @@ an empty response, so you can identify sign-in and permission problems.
 
 ## JSON results
 
+* Long text in a result no longer causes later IDs and decimal values to
+lose digits.
+
 * File names and URLs in JSON results stay as text. Reading a result no
 longer opens the file or contacts the URL.
 

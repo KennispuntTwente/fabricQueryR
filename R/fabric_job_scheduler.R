@@ -853,12 +853,14 @@ print.fabric_job_schedule <- function(x, ...) {
       class = "fabric_job_schedule_protocol_error"
     )
   }
-  pattern <- paste0(
-    '"(?:\\\\.|[^"\\\\])*"|',
-    '-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|',
-    'true|false|null|[{}\\[\\]:,]'
+  pattern <- paste(
+    .fabric_json_string_pattern, .fabric_json_number_pattern,
+    'true|false|null|[{}\\[\\]:,]', sep = "|"
   )
-  positions <- gregexpr(pattern, value, perl = TRUE)[[1L]]
+  positions <- tryCatch(
+    gregexpr(pattern, value, perl = TRUE)[[1L]],
+    warning = .fabric_json_match_error
+  )
   lengths <- attr(positions, "match.length")
   tokens <- regmatches(value, list(positions))[[1L]]
   depth <- 0L

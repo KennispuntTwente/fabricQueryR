@@ -17,6 +17,33 @@ test_that("JSON text cannot open a file named in a response", {
   expect_error(graphql_decode_response(response, "exact"))
 })
 
+test_that("a long JSON string cannot hide later numbers", {
+  text <- paste0(strrep("a", 5100000L), ' "123" \\ -0')
+  encoded <- as.character(jsonlite::toJSON(text, auto_unbox = TRUE))
+  body <- paste0(
+    '{"functionName":"fn","invocationId":"test","status":"Succeeded",',
+    '"output":{"text":', encoded, ',"id":18446744073709551615},"errors":[]}'
+  )
+  result <- function_parse_response(function_test_response(charToRaw(body)))
+  expect_identical(result$output$id, "18446744073709551615")
+  expect_identical(result$output$text, text)
+
+  data <- '{"price":123456789012345.123400,"adjustment":-0}'
+  value <- paste0('{"text":', encoded, ',"executionData":', data, '}')
+  expect_identical(.fabric_job_json_member(value, "executionData"), data)
+  tokens <- jsonlite::parse_json(fabric_json_quote_numbers(value))
+  expect_identical(tokens$executionData$price, "123456789012345.123400")
+  expect_identical(tokens$text, text)
+  expect_match(fabric_json_preserve_negative_zero(value), '"adjustment":-0.0', fixed = TRUE)
+})
+
+test_that("a failed numeric pass cannot return partially rewritten JSON", {
+  expect_error(
+    .fabric_json_rewrite_numbers("123", "(", "x"),
+    class = "fabric_json_precision_error"
+  )
+})
+
 test_that("shared JSON serialization preserves only numeric negative zero", {
   negative_zero <- -0
   value <- list(
