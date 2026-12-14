@@ -1301,6 +1301,46 @@ test_that("OneLake download supports ranges, ETags, and staged destinations", {
   expect_equal(readChar(dest, nchars = 5L, useBytes = TRUE), "alpha")
 })
 
+test_that("incomplete OneLake downloads preserve the previous file", {
+  dest <- tempfile("onelake-incomplete-")
+  on.exit(unlink(dest), add = TRUE)
+  writeBin(charToRaw("original"), dest)
+  local_mocked_bindings(
+    .httr2_perform = function(req, download_path = NULL, ...) {
+      if (!is.null(download_path)) {
+        writeBin(response$body, download_path)
+      }
+      response
+    }
+  )
+  download <- function(path = NULL) {
+    fabric_onelake_download(
+      "Analytics", "Curated.Lakehouse", "Files/a.txt",
+      dest = path, overwrite = TRUE, token = "token"
+    )
+  }
+  for (response in list(
+    onelake_test_response(
+      status = 206L,
+      headers = list(`Content-Range` = "bytes 0-2/999"),
+      body = charToRaw("abc")
+    ),
+    onelake_test_response(
+      headers = list(`Content-Length` = "999"),
+      body = charToRaw("abc")
+    )
+  )) {
+    expect_error(download(), class = "fabric_onelake_download_response_error")
+    expect_error(download(dest), class = "fabric_onelake_download_response_error")
+    expect_identical(readBin(dest, "raw", 20L), charToRaw("original"))
+  }
+
+  response <- onelake_test_response(
+    headers = list(`Content-Length` = "0"), body = raw()
+  )
+  expect_identical(download(), raw())
+})
+
 test_that("OneLake ranged downloads reject invalid partial responses", {
   responses <- list(
     onelake_test_response(status = 200L, body = charToRaw("alpha")),

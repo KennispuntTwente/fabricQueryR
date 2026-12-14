@@ -1836,15 +1836,30 @@ onelake_validate_range <- function(range) {
   )
 }
 
-# Validate that a ranged download returned exactly the requested byte interval.
-# Returns invisibly after checking status, Content-Range, and received byte count.
-onelake_validate_range_response <- function(response, range, observed_length) {
+# Check the response before returning bytes or replacing a local file.
+onelake_validate_download <- function(response, range, observed_length) {
+  status <- httr2::resp_status(response)
+  content_range <- httr2::resp_header(response, "content-range")
   if (is.null(range)) {
+    # Content decoding is disabled, so Content-Length counts the stored bytes.
+    size <- httr2::resp_header(response, "content-length")
+    if (
+      !identical(status, 200L) || !is.null(content_range) ||
+        !isTRUE(is.finite(observed_length)) ||
+        (!is.null(size) && (
+          !grepl("^[0-9]+$", size) || as.numeric(size) != observed_length
+        ))
+    ) {
+      .fabric_abort(
+        "OneLake did not return the complete file",
+        class = "fabric_onelake_download_response_error",
+        status_code = status,
+        observed_length = observed_length
+      )
+    }
     return(invisible(response))
   }
 
-  status <- httr2::resp_status(response)
-  content_range <- httr2::resp_header(response, "content-range")
   match <- if (
     is.character(content_range) &&
       length(content_range) == 1L &&
@@ -1975,7 +1990,7 @@ onelake_download_target <- function(
     } else {
       httr2::resp_body_raw(response)
     }
-    onelake_validate_range_response(response, range, length(bytes))
+    onelake_validate_download(response, range, length(bytes))
     return(bytes)
   }
 
@@ -2009,7 +2024,7 @@ onelake_download_target <- function(
     download_path = temporary
   )
   observed_length <- unname(file.info(temporary, extra_cols = FALSE)$size[[1L]])
-  onelake_validate_range_response(response, range, observed_length)
+  onelake_validate_download(response, range, observed_length)
   onelake_commit_download(temporary, dest, overwrite = overwrite)
   invisible(normalizePath(dest, winslash = "/", mustWork = TRUE))
 }

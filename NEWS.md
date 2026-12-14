@@ -43,6 +43,9 @@ string, which can differ from the item's display name.
 * `fabric_onelake_delete()` no longer retries a deletion after a lost response,
 so it won't delete a new file created at the same path.
 
+* `fabric_onelake_download()` rejects incomplete responses before they can
+replace an existing file.
+
 * `fabric_onelake_read_file()` reads Arrow IPC files without deprecation
 warnings from newer versions of Arrow.
 
