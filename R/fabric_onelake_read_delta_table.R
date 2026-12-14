@@ -119,9 +119,9 @@
 #'   [AzureAuth::get_azure_token()]
 #' @param version Specific table version to read, or `NULL` for the latest
 #' @param verbose Whether to show authentication and read progress
-#' @param dfs_base OneLake service address. Most users should keep the default;
-#'   a workspace-specific address discovered from Fabric is used when available
-#'   Supply `token` explicitly when using a custom host.
+#' @param dfs_base Microsoft Fabric OneLake service address. By default, the
+#'   workspace-specific address is used when available. Only OneLake hosts
+#'   are supported, even when you supply `token`.
 #' @param columns Column names to return, or `NULL` for all columns
 #' @param limit Maximum number of rows to return, or `NULL` for all rows
 #' @param result `"tibble"` (the default) or `"arrow_stream"` for batch

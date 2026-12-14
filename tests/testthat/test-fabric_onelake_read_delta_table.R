@@ -1219,6 +1219,16 @@ test_that("Delta normalization preserves ordinary large buffer types", {
     )
   }
 })
+test_that("explicit tokens cannot redirect Delta reads to a custom host", {
+  expect_error(
+    fabric_onelake_read_delta_table(
+      "table", "workspace", "lakehouse", token = "token",
+      dfs_base = "https://gateway.example"
+    ),
+    "not a Microsoft Fabric OneLake host"
+  )
+})
+
 test_that("generic OneLake Delta endpoints preserve their selected storage route", {
   for (host in c(
     "api.onelake.fabric.microsoft.com",

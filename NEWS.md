@@ -62,9 +62,9 @@ setup now waits until you read a Delta table or call
 
 ## Authentication
 
-* `fabric_sql_connect()`, `fabric_sql_query()`, and
-`fabric_onelake_read_delta_table()` require an explicit token or token callback
-for custom hosts. Automatic sign-in works for trusted Microsoft hosts.
+* `fabric_sql_connect()` and `fabric_sql_query()` require an explicit token or
+token callback for custom hosts. OneLake reads still require a Microsoft
+Fabric OneLake address, even with an explicit token.
 
 * `$sql_connect()`, `$sql_query()`, and `$livy_query()` honor an explicit
 `access_token` even when the discovered item already has a credential.
