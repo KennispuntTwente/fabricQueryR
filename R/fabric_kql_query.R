@@ -1031,6 +1031,11 @@ kusto_execute_query <- function(
   response_headers <- httr2::resp_headers(resp)
   kusto_parse_response(
     frames,
+    # This argument is evaluated once, only if a decimal arrives as a number.
+    lexical_frames = jsonlite::fromJSON(
+      fabric_json_quote_numbers(httr2::resp_body_string(resp, encoding = "UTF-8")),
+      simplifyVector = FALSE
+    ),
     retain_raw_frames = retain_raw_frames,
     metadata = list(
       client_request_id = client_request_id,
@@ -1091,7 +1096,8 @@ kusto_frame_type <- function(frame) {
 kusto_parse_response <- function(
   frames,
   metadata = list(),
-  retain_raw_frames = FALSE
+  retain_raw_frames = FALSE,
+  lexical_frames = frames
 ) {
   # 1 Validate the response envelope ---------------------------------------------------------------
 
@@ -1176,6 +1182,9 @@ kusto_parse_response <- function(
         kusto_abort_malformed(paste0("duplicate table ID ", key))
       }
 
+      frame$Rows <- kusto_restore_decimals(
+        frame$Rows, frame$Columns, lexical_frames[[index]]$Rows[!failures]
+      )
       tables[[key]] <- frame
       table_order <- c(table_order, key)
     } else if (identical(type, "TableHeader")) {
@@ -1234,6 +1243,9 @@ kusto_parse_response <- function(
         kusto_abort_malformed("table fragment without a table header")
       }
 
+      frame$Rows <- kusto_restore_decimals(
+        frame$Rows, tables[[key]]$Columns, lexical_frames[[index]]$Rows[!failures]
+      )
       if (identical(operation, "DataReplace")) {
         tables[[key]]$Rows <- frame$Rows
       } else {
@@ -1453,6 +1465,22 @@ kusto_validate_table_frame <- function(frame, type, require_rows) {
     kusto_validate_rows(frame$Rows, length(columns), type)
   }
   invisible(TRUE)
+}
+
+# Recover the original spelling of unquoted decimal cells without changing
+# numeric values in other columns, including nested dynamic data.
+kusto_restore_decimals <- function(rows, columns, lexical_rows) {
+  decimals <- which(vapply(columns, function(column) {
+    identical(tolower(column$ColumnType), "decimal")
+  }, logical(1)))
+  for (column in decimals) {
+    for (row in seq_along(rows)) {
+      if (is.numeric(rows[[row]][[column]])) {
+        rows[[row]][[column]] <- lexical_rows[[row]][[column]]
+      }
+    }
+  }
+  rows
 }
 
 # Check every row against `field_count`. Returns invisibly and prevents shifted

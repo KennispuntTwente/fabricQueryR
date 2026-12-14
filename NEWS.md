@@ -42,6 +42,9 @@ string, which can differ from the item's display name. Private connections to
 a snapshot keep its own database even when it shares a server with the live
 Warehouse.
 
+* `fabric_kql_query()` preserves all digits and trailing zeros in decimal
+columns, even when Fabric returns them as numbers.
+
 ## OneLake
 
 * `fabric_onelake_delete()` no longer retries a deletion after a lost response,

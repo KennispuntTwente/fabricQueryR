@@ -828,6 +828,37 @@ test_that("Kusto v2 type metadata produces stable R columns", {
   )
 })
 
+test_that("KQL keeps decimal digits and scale in complete and progressive tables", {
+  json <- paste0(
+    '[{"FrameType":"DataSetHeader","Version":"v2.0","IsProgressive":true},',
+    '{"FrameType":"DataTable","TableId":0,"TableKind":"PrimaryResult",',
+    '"TableName":"Sales","Columns":[{"ColumnName":"amount","ColumnType":"decimal"},',
+    '{"ColumnName":"ratio","ColumnType":"real"}],',
+    '"Rows":[[123456789012345.678901234,1.25],["2.00",0.5],[null,0]]},',
+    '{"FrameType":"TableHeader","TableId":1,"TableKind":"PrimaryResult",',
+    '"TableName":"Rates","Columns":[{"ColumnName":"rate","ColumnType":"Decimal"}]},',
+    '{"FrameType":"TableFragment","TableId":1,"TableFragmentType":"DataAppend",',
+    '"Rows":[[1.2300],[1.00e-5]]},',
+    '{"FrameType":"TableCompletion","TableId":1,"RowCount":2},',
+    '{"FrameType":"DataSetCompletion","HasErrors":false,"Cancelled":false}]'
+  )
+  httr2::local_mocked_responses(function(req) {
+    httr2::response(
+      200L, url = req$url,
+      headers = list("content-type" = "application/json"), body = charToRaw(json)
+    )
+  })
+  result <- fabric_kql_query(
+    "https://cluster.kusto.fabric.microsoft.com",
+    query = "Sales; Rates", database = "Events", token = "token"
+  )
+  expect_identical(
+    result$Sales$amount, c("123456789012345.678901234", "2.00", NA_character_)
+  )
+  expect_identical(result$Sales$ratio, c(1.25, 0.5, 0))
+  expect_identical(result$Rates$rate, c("1.2300", "1.00e-5"))
+})
+
 test_that("Kusto decimal columns preserve exact lexical values", {
   values <- list(
     "12345678901234567890.123456789012345",
