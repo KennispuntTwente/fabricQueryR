@@ -119,7 +119,11 @@ test_that("condition rethrows preserve class and custom fields", {
   expect_s3_class(error, "fabric_test_error")
   expect_identical(conditionMessage(error), "original failure")
   expect_identical(error$marker, 42L)
-  expect_false(is.data.frame(error$trace))
+  expect_s3_class(error$trace, "rlang_trace")
+  expect_identical(nrow(error$trace), 0L)
+  wrapped <- tryCatch(.fabric_abort("wrapped", parent = error), error = identity)
+  expect_s3_class(wrapped$parent, "fabric_test_error")
+  expect_identical(wrapped$parent$marker, 42L)
 })
 
 test_that("package code does not bypass the presentation layer", {

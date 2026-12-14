@@ -22,8 +22,8 @@ that occur twice or are skipped during a clock change are now rejected.
 * `fabric_catalog_search()` skips table entries and returns the workspaces and
 items it finds. It preserves workspace-specific addresses and adds Livy and
 GraphQL endpoints so you can use `FabricLakehouse` and `FabricGraphQLApi`
-results directly. `fabric_item()` keeps the workspace address when you pass
-a catalog record with a workspace ID.
+results directly. `fabric_item()` keeps private workspace addresses and
+recognizes My Workspace even when you request tags.
 
 * `fabric_sql_connection_info()` and KQL functions such as `fabric_kql_query()`
 and `fabric_kql_ingest()` point to `$details()` or `fabric_item(detail = TRUE)`
@@ -38,14 +38,23 @@ errors when a retry succeeds and report the latest error when it fails.
 
 * `FabricLakehouse`, `FabricWarehouse`, `FabricWarehouseSnapshot`, and
 `FabricMirroredDatabase` objects use the database named in the SQL connection
-string, which can differ from the item's display name. Private connections to
-a snapshot keep its own database even when it shares a server with the live
-Warehouse.
+string, even over a private connection. A snapshot keeps its own database
+when it shares a server with the live Warehouse.
 
 * `fabric_kql_query()` preserves all digits and trailing zeros in decimal
 columns, even when Fabric returns them as numbers.
 
 ## OneLake
+
+* You can use `$load_table()` and `$write_table()` on Lakehouses found by
+`fabric_catalog_search()` without specifying the default schema.
+
+* If a Lakehouse write loses its connection, the error now helps you check
+the outcome before retrying an append, so you can avoid duplicate rows.
+
+* Table listings with `detail = TRUE` use the latest column information.
+OneLake existence checks flag invalid listings that could make a schema
+or table appear missing.
 
 * `fabric_onelake_delete()` no longer retries a deletion after a lost response,
 so it won't delete a new file created at the same path.
@@ -58,7 +67,8 @@ warnings from newer versions of Arrow.
 
 * Loading 'fabricQueryR' leaves your Python environment unchanged. Python
 setup now waits until you read a Delta table or call
-`fabric_delta_config(initialize = TRUE)`.
+`fabric_delta_config(initialize = TRUE)`. Setup also explains how to update
+the Python 'deltalake' package if it lacks the required reader.
 
 ## Authentication
 

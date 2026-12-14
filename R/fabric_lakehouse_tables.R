@@ -24,8 +24,10 @@
 #'   Omit it when `lakehouse` is a discovered object containing `workspaceId`.
 #' @param schema Optional Lakehouse schema. When omitted from
 #'   `fabric_lakehouse_tables()`, every schema is listed. For loading, a
-#'   discovered schema-enabled Lakehouse supplies its documented default
-#'   schema; otherwise provide the destination schema explicitly.
+#'   discovered schema-enabled Lakehouse supplies its default schema.
+#'   For [fabric_catalog_search()] results, the loader looks up the default
+#'   before staging or loading files. Supply `schema` to skip this lookup.
+#'   For a Lakehouse name or ID, provide the destination schema explicitly.
 #' @param detail Whether table discovery should retrieve per-table column
 #'   metadata. Detail retrieval enriches the listing snapshot and never removes
 #'   a listed row if a table disappears concurrently. Set to `FALSE` to make
@@ -101,8 +103,8 @@
 #' Discovery requires `Lakehouse.Read.All` or `Lakehouse.ReadWrite.All` for the
 #' Fabric list plus table read permission for OneLake metadata.
 #'
-#' Fabric currently rejects List Tables for some schema-enabled Lakehouses. In
-#' that documented-endpoint/service mismatch, discovery still returns OneLake
+#' Fabric's List Tables route does not support schema-enabled Lakehouses.
+#' For these Lakehouses, discovery still returns OneLake
 #' schema, format, location, and column metadata; `type` can be missing because
 #' OneLake currently returns a null table type for those records.
 #'
@@ -147,11 +149,15 @@
 #' is left to Fabric's transactional load behavior and 'fabricQueryR' never
 #' edits `Tables/` files.
 #'
-#' Retained staging paths are included in `fabric_lakehouse_write_error`
-#' conditions so the source can be inspected or passed to
-#' `fabric_lakehouse_load_table()` again. Cleanup failures after a successful
-#' load produce a warning and return `staging_retained = TRUE`; they do not make
-#' a committed table load appear to have failed. Once Fabric accepts a load,
+#' A `fabric_lakehouse_write_error` includes the staging path. Its
+#' `operation_accepted` field is `FALSE` before submission or after rejection,
+#' `NA` when acceptance is unknown, and `TRUE` after acceptance. In the last
+#' case, pass the error's `operation` to [fabric_operation_status()] to check
+#' the load. Confirm the outcome before retrying an append to avoid duplicate
+#' rows. A failed upload can leave an incomplete staging folder.
+#'
+#' If cleanup fails after a successful load, the writer warns and returns
+#' `staging_retained = TRUE`. Once Fabric accepts a load,
 #' staging is retained if status polling loses access or fails ambiguously;
 #' only a confirmed terminal operation failure permits failure cleanup.
 #'
@@ -571,7 +577,7 @@ fabric_lakehouse_load_table <- function(
     base,
     use_workspace_endpoint = !api_base_supplied
   )
-  schema <- schema %||% target$default_schema
+  schema <- schema %||% .fabric_lakehouse_load_schema(target, credential)
 
   # 2 Validate and submit one non-idempotent load -------------------------------------------------
 
@@ -692,7 +698,8 @@ fabric_lakehouse_write_table <- function(
     base,
     use_workspace_endpoint = !api_base_supplied
   )
-  settings$schema <- settings$schema %||% target$default_schema
+  settings$schema <- settings$schema %||%
+    .fabric_lakehouse_load_schema(target, credential)
   if (!is.null(settings$schema)) {
     .fabric_lakehouse_schema_name(settings$schema)
   }
@@ -757,7 +764,8 @@ fabric_lakehouse_write_table <- function(
         storage_target,
         storage_credential,
         staging_path,
-        keep_staging_on_failure
+        keep_staging_on_failure,
+        operation_accepted = NA
       )
     }
   )
@@ -774,7 +782,7 @@ fabric_lakehouse_write_table <- function(
         storage_credential,
         staging_path,
         keep_staging_on_failure,
-        operation_accepted = TRUE
+        operation = operation
       )
     }
   )
@@ -1008,7 +1016,8 @@ fabric_lakehouse_write_table <- function(
           }
         )
         if (!is.null(detail_record)) {
-          record <- utils::modifyList(record, detail_record)
+          # JSON arrays such as columns replace the entire listing value.
+          record[names(detail_record)] <- detail_record
         }
       }
       rows[[length(rows) + 1L]] <- .fabric_onelake_table_row(
@@ -1080,8 +1089,20 @@ fabric_lakehouse_write_table <- function(
       deadline = limits$deadline,
       .now = .now
     )
-    values <- body[[field]] %||% list()
-    if (!is.list(values)) {
+    positions <- which(names(body) == field)
+    if (!is.list(body) || length(positions) != 1L) {
+      .fabric_abort(
+        paste0("OneLake must return exactly one `", field, "` collection"),
+        class = error_class
+      )
+    }
+    values <- body[[positions]]
+    if (
+      !is.list(values) || !is.null(names(values)) ||
+        !all(vapply(values, function(x) {
+          is.list(x) && length(which(names(x) == "name")) == 1L
+        }, logical(1)))
+    ) {
       .fabric_abort(
         paste0("OneLake returned an invalid `", field, "` collection"),
         class = error_class
@@ -1353,19 +1374,47 @@ fabric_lakehouse_write_table <- function(
   )
 }
 
-# Submit the preview load request once and attach useful destination metadata
-.fabric_lakehouse_load_submit <- function(
-  target,
-  settings,
-  credential
-) {
-  base_url <- paste0(
+# The catalog omits schema information even for schema-enabled Lakehouses.
+# Resolve it before upload without requesting any SQL connection details.
+.fabric_lakehouse_load_schema <- function(target, credential) {
+  if (
+    !is.null(target$default_schema) ||
+      !inherits(target$lakehouse_record, "fabric_catalog_entry")
+  ) {
+    return(target$default_schema)
+  }
+  detail <- .httr2_json(
+    httr2::request(.fabric_lakehouse_url(target)),
+    simplifyVector = FALSE,
+    credential = credential,
+    audience = .fabric_audience$fabric
+  )
+  if (!is.list(detail) || !is.list(detail[["properties"]])) {
+    .fabric_abort(
+      "Could not determine the Lakehouse schema. Supply `schema` explicitly.",
+      class = c("fabric_lakehouse_protocol_error", "fabric_lakehouse_error")
+    )
+  }
+  detail$properties[["defaultSchema"]]
+}
+
+.fabric_lakehouse_url <- function(target) {
+  paste0(
     target$api_base,
     "/workspaces/",
     target$workspace_id,
     "/lakehouses/",
     target$lakehouse_id
   )
+}
+
+# Submit the preview load request once and attach useful destination metadata
+.fabric_lakehouse_load_submit <- function(
+  target,
+  settings,
+  credential
+) {
+  base_url <- .fabric_lakehouse_url(target)
   url <- if (is.null(settings$schema)) {
     paste0(base_url, "/tables/", settings$table, "/load")
   } else {
@@ -1469,22 +1518,31 @@ fabric_lakehouse_write_table <- function(
   credential,
   staging_path,
   keep_staging,
-  operation_accepted = FALSE
+  operation = NULL,
+  operation_accepted = !is.null(operation)
 ) {
   retained <- TRUE
-  confirmed_failure <- inherits(error, "fabric_operation_failed") ||
-    (!isTRUE(operation_accepted) &&
-      inherits(error, "fabric_http_error") &&
-      !is.null(error$status) &&
-      error$status >= 400L &&
-      error$status < 500L &&
-      !error$status %in% c(408L, 429L))
+  rejected <- !isTRUE(operation_accepted) &&
+    inherits(error, "fabric_http_error") &&
+    !is.null(error$status) &&
+    error$status >= 400L &&
+    error$status < 500L &&
+    !error$status %in% c(408L, 429L)
+  if (rejected) operation_accepted <- FALSE
+  confirmed_failure <- rejected || inherits(error, "fabric_operation_failed")
   if (!isTRUE(keep_staging) && isTRUE(confirmed_failure)) {
     retained <- !.fabric_lakehouse_remove_staging(storage_target, credential)
   }
+  message <- if (is.na(operation_accepted)) {
+    "Fabric may have accepted the load. Check the destination before retrying."
+  } else if (operation_accepted && !confirmed_failure) {
+    "Could not confirm the load outcome. Check the operation before retrying."
+  } else {
+    "Fabric could not load the staged Parquet files."
+  }
   .fabric_abort(
-    paste0(
-      "Fabric could not load the staged Parquet files. ",
+    paste(
+      message,
       if (retained) {
         paste0("Staging was retained at '", staging_path, "'.")
       } else {
@@ -1495,7 +1553,8 @@ fabric_lakehouse_write_table <- function(
     parent = error,
     staging_path = staging_path,
     staging_retained = retained,
-    operation_accepted = operation_accepted
+    operation_accepted = operation_accepted,
+    operation = operation
   )
 }
 

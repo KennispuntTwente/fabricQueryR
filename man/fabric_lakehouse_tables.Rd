@@ -78,8 +78,10 @@ Omit it when \code{lakehouse} is a discovered object containing \code{workspaceI
 
 \item{schema}{Optional Lakehouse schema. When omitted from
 \code{fabric_lakehouse_tables()}, every schema is listed. For loading, a
-discovered schema-enabled Lakehouse supplies its documented default
-schema; otherwise provide the destination schema explicitly.}
+discovered schema-enabled Lakehouse supplies its default schema.
+For \code{\link[=fabric_catalog_search]{fabric_catalog_search()}} results, the loader looks up the default
+before staging or loading files. Supply \code{schema} to skip this lookup.
+For a Lakehouse name or ID, provide the destination schema explicitly.}
 
 \item{detail}{Whether table discovery should retrieve per-table column
 metadata. Detail retrieval enriches the listing snapshot and never removes
@@ -215,8 +217,8 @@ access to the Lakehouse and the \code{Lakehouse.ReadWrite.All} delegated scope.
 Discovery requires \code{Lakehouse.Read.All} or \code{Lakehouse.ReadWrite.All} for the
 Fabric list plus table read permission for OneLake metadata.
 
-Fabric currently rejects List Tables for some schema-enabled Lakehouses. In
-that documented-endpoint/service mismatch, discovery still returns OneLake
+Fabric's List Tables route does not support schema-enabled Lakehouses.
+For these Lakehouses, discovery still returns OneLake
 schema, format, location, and column metadata; \code{type} can be missing because
 OneLake currently returns a null table type for those records.
 
@@ -267,11 +269,15 @@ successful load is a committed Delta operation. On failure, the destination
 is left to Fabric's transactional load behavior and 'fabricQueryR' never
 edits \verb{Tables/} files.
 
-Retained staging paths are included in \code{fabric_lakehouse_write_error}
-conditions so the source can be inspected or passed to
-\code{fabric_lakehouse_load_table()} again. Cleanup failures after a successful
-load produce a warning and return \code{staging_retained = TRUE}; they do not make
-a committed table load appear to have failed. Once Fabric accepts a load,
+A \code{fabric_lakehouse_write_error} includes the staging path. Its
+\code{operation_accepted} field is \code{FALSE} before submission or after rejection,
+\code{NA} when acceptance is unknown, and \code{TRUE} after acceptance. In the last
+case, pass the error's \code{operation} to \code{\link[=fabric_operation_status]{fabric_operation_status()}} to check
+the load. Confirm the outcome before retrying an append to avoid duplicate
+rows. A failed upload can leave an incomplete staging folder.
+
+If cleanup fails after a successful load, the writer warns and returns
+\code{staging_retained = TRUE}. Once Fabric accepts a load,
 staging is retained if status polling loses access or fails ambiguously;
 only a confirmed terminal operation failure permits failure cleanup.
 }

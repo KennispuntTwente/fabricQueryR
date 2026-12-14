@@ -657,8 +657,11 @@ test_that("Lakehouse detail enrichment retains its listing snapshot", {
         list(
           tables = list(
             list(name = "removed", schema_name = "dbo"),
-            list(name = "current", schema_name = "dbo"),
-            list(name = "after", schema_name = "dbo")
+            list(name = "current", schema_name = "dbo", columns = list()),
+            list(
+              name = "after", schema_name = "dbo",
+              columns = list(list(name = "old")), comment = "from listing"
+            )
           ),
           next_page_token = NULL
         ),
@@ -703,6 +706,8 @@ test_that("Lakehouse detail enrichment retains its listing snapshot", {
   expect_length(tables$columns[[1L]], 0L)
   expect_equal(tables$columns[[2L]][[1L]]$name, "id")
   expect_equal(tables$columns[[3L]][[1L]]$name, "value")
+  expect_identical(tables$raw[[3L]]$columns, tables$columns[[3L]])
+  expect_identical(tables$comment[[3L]], "from listing")
   expect_identical(tables$raw[[1L]]$name, "removed")
   expect_identical(tables$fabric_raw[[1L]]$type, "Managed")
   expect_length(calls, 5L)
@@ -756,6 +761,65 @@ test_that("schema discovery falls back when Fabric rejects List Tables", {
   expect_match(tables$location, "/Tables/sales/orders$")
   expect_length(tables$fabric_raw[[1L]], 0L)
   expect_length(calls, 2L)
+})
+
+test_that("catalog loads resolve missing schemas on the workspace endpoint", {
+  api <- "https://workspace.z13.api.fabric.microsoft.com"
+  item <- .fabric_catalog_entry(
+    list(
+      id = lakehouse_table_test_id, type = "Lakehouse", displayName = "Sales",
+      hierarchy = list(workspace = list(
+        id = lakehouse_table_test_workspace, displayName = "Finance",
+        apiEndpoint = api
+      ))
+    ),
+    output = "r6", credential = fabric_credential(token = "fabric-token")
+  )
+  calls <- character()
+  properties <- list(defaultSchema = "curated")
+  httr2::local_mocked_responses(function(req) {
+    calls <<- c(calls, req$url)
+    if (httr2::req_get_method(req) == "GET") {
+      return(lakehouse_table_test_response(list(properties = properties), url = req$url))
+    }
+    lakehouse_table_test_response(
+      status = 202L, url = req$url,
+      headers = list(`x-ms-operation-id` = lakehouse_table_test_operation)
+    )
+  })
+  source <- "Files/orders.parquet"
+  expect_identical(item$load_table("orders", source)$schema, "curated")
+  expect_identical(item$load_table("orders", source, schema = "custom")$schema, "custom")
+  properties <- list(oneLakeTablesPath = "Tables")
+  plain <- fabric_lakehouse_load_table(item$as_list(), "orders", source, token = "test")
+  expect_null(plain$schema)
+  base <- paste0(api, "/v1/workspaces/", lakehouse_table_test_workspace,
+                 "/lakehouses/", lakehouse_table_test_id)
+  expect_identical(calls, paste0(base, c(
+    "", "/schemas/curated/tables/orders/load?beta=true",
+    "/schemas/custom/tables/orders/load?beta=true", "", "/tables/orders/load"
+  )))
+})
+
+test_that("catalog writes check schema information before touching staging", {
+  skip_if_not_installed("arrow")
+  item <- lakehouse_table_test_item(default_schema = NULL)
+  class(item) <- c("fabric_catalog_entry", "fabric_item", "list")
+  reserved <- FALSE
+  local_mocked_bindings(
+    .httr2_json = function(...) list(),
+    onelake_reserve_staging = function(...) {
+      reserved <<- TRUE
+      stop("Unexpected staging")
+    }
+  )
+  expect_error(
+    fabric_lakehouse_write_table(
+      item, "orders", data.frame(id = 1L), token = "fabric", storage_token = "storage"
+    ),
+    class = "fabric_lakehouse_protocol_error"
+  )
+  expect_false(reserved)
 })
 
 test_that("Lakehouse load builds the documented CSV schema request", {
@@ -1325,6 +1389,7 @@ test_that("Lakehouse writer reports retained staging on load failure", {
     class = "fabric_lakehouse_write_error"
   )
   expect_true(retained$staging_retained)
+  expect_false(retained$operation_accepted)
   expect_match(
     retained$staging_path,
     "Files/fabricqueryr-staging/load-failed",
@@ -1345,6 +1410,34 @@ test_that("Lakehouse writer reports retained staging on load failure", {
   )
   expect_false(removed$staging_retained)
   expect_equal(cleanup_calls, 1L)
+})
+
+test_that("a lost load response preserves staging and leaves acceptance unknown", {
+  skip_if_not_installed("arrow")
+  posts <- 0L
+  local_mocked_bindings(
+    onelake_reserve_staging = function(...) TRUE,
+    onelake_upload_target = function(...) TRUE
+  )
+  httr2::local_mocked_responses(function(req) {
+    posts <<- posts + 1L
+    stop("Connection lost")
+  })
+  error <- expect_error(
+    fabric_lakehouse_write_table(
+      lakehouse_table_test_item(), "orders", data.frame(id = 1L),
+      mode = "Append", token = "fabric", storage_token = "storage",
+      keep_staging_on_failure = FALSE
+    ),
+    class = "fabric_lakehouse_write_error"
+  )
+  expect_identical(posts, 1L)
+  expect_s3_class(error$parent, "fabric_http_transport_error")
+  expect_match(conditionMessage(error), "Connection lost")
+  expect_match(error$staging_path, "Files/fabricqueryr-staging/")
+  expect_true(error$staging_retained)
+  expect_identical(error$operation_accepted, NA)
+  expect_null(error$operation)
 })
 
 test_that("Lakehouse writer never removes staging after an ambiguous timeout", {
@@ -1403,6 +1496,9 @@ test_that("Lakehouse writer retains staging when accepted-load polling fails", {
       operation
     },
     fabric_operation_wait = function(...) {
+      if (is.na(poll_status)) {
+        .httr2_abort_transport(.httr2_transport_error(simpleError("Lost connection")))
+      }
       rlang::abort(
         "status access failed",
         class = "fabric_http_error",
@@ -1415,7 +1511,7 @@ test_that("Lakehouse writer retains staging when accepted-load polling fails", {
     }
   )
 
-  for (status in c(401L, 403L, 404L)) {
+  for (status in c(401L, 403L, 404L, NA_integer_)) {
     poll_status <- status
     error <- rlang::catch_cnd(fabric_lakehouse_write_table(
       lakehouse_table_test_item(),
@@ -1429,6 +1525,8 @@ test_that("Lakehouse writer retains staging when accepted-load polling fails", {
     expect_s3_class(error, "fabric_lakehouse_write_error")
     expect_true(error$staging_retained)
     expect_true(error$operation_accepted)
+    expect_identical(error$operation, operation)
+    if (is.na(status)) expect_s3_class(error$parent, "fabric_http_transport_error")
   }
   expect_equal(cleanup_calls, 0L)
   expect_false(identical(fabric_credential_seen, storage_credential_seen))

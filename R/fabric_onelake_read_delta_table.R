@@ -312,7 +312,7 @@ fabric_onelake_read_delta_table <- function(
 #'
 #' Shows whether the optional Python tools used for direct Delta reads are ready
 #' By default this does not start Python. Set `initialize = TRUE` to prepare the
-#' environment, check the minimum Python version and required module imports,
+#' environment, check the Python version, imports and Delta reader capabilities,
 #' and report installed versions. An unusable runtime raises an error with
 #' setup instructions. Use `initialize = FALSE` to inspect it without this check
 #'
@@ -553,6 +553,19 @@ fabric_delta_check_runtime <- function(config) {
         "."
       )
     )
+  } else {
+    # An existing interpreter may ignore py_require() and have an older API.
+    for (name in c("DeltaTable", "QueryBuilder")) {
+      if (!reticulate::py_has_attr(.delta_python$deltalake, name)) {
+        problems <- c(
+          problems,
+          "x" = paste0(
+            "Installed deltalake ", config$versions$deltalake,
+            " lacks ", name, ", which is required to read Delta tables."
+          )
+        )
+      }
+    }
   }
   if (!length(problems)) {
     return(invisible(NULL))

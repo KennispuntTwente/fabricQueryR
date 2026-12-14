@@ -345,10 +345,13 @@ test_that("workspace-specific API endpoints route item discovery", {
 
 test_that("plain catalog records keep private routing through item lookups", {
   api <- "https://workspace.z13.api.fabric.microsoft.com"
+  dfs <- "https://workspace.z13.dfs.fabric.microsoft.com"
   workspace <- "11111111-1111-4111-8111-111111111111"
   item <- list(
     id = "22222222-2222-4222-8222-222222222222",
-    workspaceId = workspace, type = "Lakehouse", workspaceApiEndpoint = api
+    workspaceId = workspace, type = "Lakehouse", workspaceApiEndpoint = api,
+    workspaceOneLakeEndpoints = list(dfsEndpoint = dfs),
+    workspaceOneLakeDfsEndpoint = dfs, workspaceDisplayName = "Finance"
   )
   urls <- character()
   local_mocked_bindings(
@@ -362,6 +365,10 @@ test_that("plain catalog records keep private routing through item lookups", {
   fabric_item(workspace, item, token = "token")
   fresh <- fabric_item(workspace, item, include = "tags", token = "token")
   expect_identical(fresh$workspaceApiEndpoint, api)
+  expect_identical(fresh$workspaceDisplayName, "Finance")
+  expect_identical(fresh$workspaceOneLakeEndpoints, item$workspaceOneLakeEndpoints)
+  expect_identical(fresh$workspaceOneLakeDfsEndpoint, dfs)
+  expect_identical(onelake_resolve_target(workspace, fresh, "Files/a")$dfs_base, dfs)
   expect_length(urls, 3L)
   expect_true(all(startsWith(urls, paste0(api, "/v1/"))))
 
@@ -381,6 +388,31 @@ test_that("plain catalog records keep private routing through item lookups", {
     fabric_credential(token = "token"), .fabric_api_base, FALSE, FALSE, "item"
   )
   expect_true(all(startsWith(urls[5:6], paste0(api, "/v1/"))))
+})
+
+test_that("refreshing tags keeps personal routing and respects new workspace data", {
+  id <- "11111111-1111-4111-8111-111111111111"
+  core <- list(
+    id = "22222222-2222-4222-8222-222222222222", type = "SemanticModel",
+    workspaceId = id, displayName = "Sales"
+  )
+  item <- c(core, list(
+    workspaceType = "Personal", workspaceTenantId = "tenant",
+    workspaceOwner = "owner", workspaceDisplayName = "My workspace",
+    tags = list(list(id = "old"))
+  ))
+  local_mocked_bindings(.httr2_json = function(...) c(core, list(tags = list())))
+  refresh <- function(ws) {
+    fabric_item(ws, item, include = "tags", detail = FALSE, token = "token", output = "list")
+  }
+  fresh <- refresh(id)
+  expect_identical(fresh$tags, list())
+  expect_identical(fresh$workspaceOwner, "owner")
+  expect_identical(fresh$workspaceTenantId, "tenant")
+  expect_true(.pbi_refresh_target(fresh, NULL, NULL, FALSE, NULL, NULL)$my_workspace)
+  changed <- refresh(list(id = id, type = "Workspace", displayName = "Shared"))
+  expect_identical(changed$workspaceDisplayName, "Shared")
+  expect_identical(changed$workspaceType, "Workspace")
 })
 
 test_that("workspace-private discovery resolves dedicated SQL hostnames", {
@@ -478,6 +510,33 @@ test_that("workspace-private Lakehouses resolve SQL Endpoint hostnames", {
     "/sqlEndpoints/sql-endpoint-id/connectionString"
   )
   expect_match(calls[[2L]], "privateLinkType=Workspace")
+})
+
+test_that("private SQL lookup keeps the item catalog unless the endpoint supplies one", {
+  base <- "https://workspace.z13.api.fabric.microsoft.com/v1"
+  host <- "private.zcf.datawarehouse.fabric.microsoft.com"
+  original <- "Server=public.datawarehouse.fabric.microsoft.com;Database={Sales;FY};"
+  local_mocked_bindings(.httr2_json = function(...) list(connectionString = private))
+  for (type in c("Warehouse", "Lakehouse", "MirroredDatabase")) {
+    properties <- if (type == "Warehouse") {
+      list(connectionString = original)
+    } else {
+      list(sqlEndpointProperties = list(id = "endpoint", connectionString = original))
+    }
+    item <- list(id = "item", workspaceId = "ws", type = type,
+                 displayName = "Friendly", properties = properties)
+    resolve <- function() {
+      record <- fabric_enrich_private_sql_target(item, fabric_credential(token = "test"), base)
+      fabric_sql_connection_info(fabric_add_derived_targets(record, base))
+    }
+    private <- paste0(host, ",1444")
+    target <- resolve()
+    expect_identical(target$server, host)
+    expect_equal(target$port, 1444L)
+    expect_identical(target$database, "Sales;FY")
+    private <- paste0("Server=", host, ";Initial Catalog=PrivateSales;")
+    expect_identical(resolve()$database, "PrivateSales")
+  }
 })
 
 test_that("private snapshots never inherit the live Warehouse catalog", {

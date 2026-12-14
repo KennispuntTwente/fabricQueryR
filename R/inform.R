@@ -36,6 +36,11 @@ inform <- function(verbose, msg, type = c("info", "success")) {
   .envir = rlang::caller_env(),
   .trace = NULL
 ) {
+  # A redacted error may become the parent of another error. Give rlang a
+  # valid empty backtrace so it can chain the two without storing calls.
+  if (identical(.trace, FALSE)) {
+    .trace <- rlang::trace_back(bottom = globalenv())
+  }
   rlang::abort(
     .fabric_condition_message(message, .envir, .format),
     ...,
@@ -45,8 +50,8 @@ inform <- function(verbose, msg, type = c("info", "success")) {
 }
 
 # Re-signal an existing error through the package condition layer while
-# preserving its public class and custom fields. A missing trace stays missing
-# instead of capturing the rethrowing call and its potentially sensitive input.
+# preserving its public class and custom fields. Never capture the rethrowing
+# call and its potentially sensitive input.
 .fabric_rethrow <- function(error) {
   fields <- unclass(error)
   fields[c("message", "call", "trace", "parent", "rlang")] <- NULL

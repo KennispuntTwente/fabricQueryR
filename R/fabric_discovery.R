@@ -580,9 +580,10 @@ fabric_item <- function(
     record,
     ws,
     personal_workspace_tenant_id,
-    personal_workspace_owner
+    personal_workspace_owner,
+    previous = supplied
   )
-  record <- fabric_add_workspace_endpoints(record, ws)
+  record <- fabric_add_workspace_endpoints(record, ws, previous = supplied)
   if (!is.null(type) && !identical(tolower(record$type), tolower(type))) {
     .fabric_abort(
       sprintf(
@@ -921,15 +922,22 @@ fabric_typed_item_list <- function(workspace, .type, .detail, ...) {
 
 # Add workspace-specific API and OneLake endpoints to `record`. Returns the
 # updated item record for the discovery functions
-fabric_add_workspace_endpoints <- function(record, workspace) {
+fabric_add_workspace_endpoints <- function(record, workspace, previous = NULL) {
   record$workspaceApiEndpoint <- record$workspaceApiEndpoint %||%
-    fabric_record_value(workspace$raw, "apiEndpoint", "api_endpoint")
+    fabric_record_value(
+      workspace$raw, "apiEndpoint", "api_endpoint", "workspaceApiEndpoint"
+    )
   onelake <- workspace$raw$oneLakeEndpoints %||%
     workspace$raw$one_lake_endpoints
   if (is.list(onelake)) {
     record$workspaceOneLakeEndpoints <- onelake
     record$workspaceOneLakeDfsEndpoint <- onelake$dfsEndpoint %||%
       onelake$dfs_endpoint
+  } else if (!is.null(previous)) {
+    record$workspaceOneLakeDfsEndpoint <- onelake_record_dfs_endpoint(record) %||%
+      onelake_record_dfs_endpoint(previous)
+    record$workspaceOneLakeEndpoints <- record$workspaceOneLakeEndpoints %||%
+      previous$workspaceOneLakeEndpoints
   }
   record
 }
@@ -1019,15 +1027,20 @@ fabric_add_workspace_context <- function(
   record,
   workspace,
   personal_workspace_tenant_id = NULL,
-  personal_workspace_owner = NULL
+  personal_workspace_owner = NULL,
+  previous = NULL
 ) {
+  # A fresh Core item can omit the workspace details from an earlier lookup.
   record$workspaceId <- record$workspaceId %||% workspace$id
   record$workspaceDisplayName <- record$workspaceDisplayName %||%
-    workspace$displayName
+    fabric_record_value(workspace, "displayName") %||%
+    previous$workspaceDisplayName %||% workspace$displayName
   record$workspaceType <- record$workspaceType %||%
-    fabric_record_value(workspace$raw, "type")
+    fabric_record_value(workspace$raw, "type", "workspaceType") %||%
+    previous$workspaceType
   record$workspaceTenantId <- record$workspaceTenantId %||%
-    fabric_record_value(workspace$raw, "tenantId", "tenant_id")
+    fabric_record_value(workspace$raw, "tenantId", "tenant_id") %||%
+    previous$workspaceTenantId
   record$workspaceOwner <- record$workspaceOwner %||%
     fabric_record_value(
       workspace$raw,
@@ -1035,7 +1048,7 @@ fabric_add_workspace_context <- function(
       "userPrincipalName",
       "ownerId",
       "userId"
-    )
+    ) %||% previous$workspaceOwner
   personal <- tolower(record$workspaceType %||% "") %in%
     c("personal", "personalgroup")
   if (personal) {
@@ -1550,19 +1563,33 @@ fabric_enrich_private_sql_target <- function(record, credential, api_base) {
 
   # 3 Add the private connection target ------------------------------------------------------------
 
-  # A snapshot shares its parent's server, but has its own catalog. Never
-  # inherit the live database name from the parent's connection string.
-  if (type == "warehousesnapshot") {
-    parent <- fabric_parse_sql_connection_string(connection_string)
-    catalog <- fabric_discovery_sql_catalog(record$properties$connectionString, NULL)
-    connection_string <- parent$server
-    if (!is.null(parent$port)) {
-      connection_string <- paste0(connection_string, ",", parent$port)
+  # Private lookup can return just a host. Keep the item's catalog in that
+  # case. A snapshot always uses its own catalog, never its parent's.
+  private <- fabric_parse_sql_connection_string(connection_string)
+  snapshot <- type == "warehousesnapshot"
+  if (snapshot || is.null(private$database)) {
+    original <- if (route == "warehouses") {
+      record$properties$connectionString
+    } else {
+      record$properties$sqlEndpointProperties$connectionString
+    }
+    catalog <- fabric_discovery_sql_catalog(original, NULL)
+    if (snapshot) {
+      connection_string <- private$server
+      if (!is.null(private$port)) {
+        connection_string <- paste0(connection_string, ",", private$port)
+      }
     }
     if (!is.null(catalog)) {
+      connection_string <- sub(";+$", "", trimws(connection_string))
+      if (snapshot || !length(private$fields)) {
+        connection_string <- paste0(
+          "Server=", fabric_quote_connection_value(connection_string)
+        )
+      }
       connection_string <- paste0(
-        "Server=", fabric_quote_connection_value(connection_string),
-        ";Initial Catalog=", fabric_quote_connection_value(catalog), ";"
+        connection_string, ";Initial Catalog=",
+        fabric_quote_connection_value(catalog), ";"
       )
     }
   }

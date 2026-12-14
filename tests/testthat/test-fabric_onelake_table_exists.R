@@ -44,6 +44,26 @@ test_that("Delta existence checks search metadata inventories", {
   )
 })
 
+test_that("invalid OneLake pages cannot report a missing table or schema", {
+  row <- list(name = "orders")
+  local_mocked_bindings(.httr2_json = function(...) page)
+  for (page in list(
+    list(row), list(error = "invalid"), list(tables = NULL),
+    list(tables = list(), tables = list(row)),
+    list(tables = list(first = row)), list(tables = list("orders"))
+  )) {
+    expect_error(
+      fabric_onelake_table_exists(exists_test_item(), "orders", token = "storage"),
+      class = "fabric_onelake_table_protocol_error"
+    )
+  }
+  page <- list(list(name = "dbo"))
+  expect_error(
+    fabric_onelake_schema_exists(exists_test_item(), "dbo", token = "storage"),
+    class = "fabric_onelake_table_protocol_error"
+  )
+})
+
 test_that("Delta schema existence follows pagination", {
   requests <- list()
   httr2::local_mocked_responses(function(req) {

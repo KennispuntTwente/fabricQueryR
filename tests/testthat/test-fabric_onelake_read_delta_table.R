@@ -1146,12 +1146,13 @@ test_that("Delta setup accepts the minimum Python with importable modules", {
       )
     },
     py_module_available = function(module) TRUE,
+    py_has_attr = function(x, name) !is.null(x[[name]]),
     py_to_r = identity,
     .package = "reticulate"
   )
   local_mocked_bindings(
     .delta_python = list(
-      deltalake = list(`__version__` = "1.6.2"),
+      deltalake = list(`__version__` = "1.6.2", DeltaTable = TRUE, QueryBuilder = TRUE),
       nanoarrow = list(`__version__` = "0.8.0")
     )
   )
@@ -1164,6 +1165,30 @@ test_that("Delta setup accepts the minimum Python with importable modules", {
     config$versions,
     list(deltalake = "1.6.2", nanoarrow = "0.8.0")
   )
+})
+
+test_that("Delta setup catches older runtimes before reading a table", {
+  local_mocked_bindings(
+    py_available = function(initialize = FALSE) TRUE,
+    py_config = function(...) list(python = "python", version = numeric_version("3.12")),
+    py_module_available = function(module) TRUE,
+    py_has_attr = function(x, name) !is.null(x[[name]]),
+    py_to_r = identity,
+    .package = "reticulate"
+  )
+  local_mocked_bindings(
+    .delta_python = list(
+      deltalake = list(`__version__` = "0.17.4", DeltaTable = TRUE),
+      nanoarrow = list(`__version__` = "0.8.0")
+    )
+  )
+  expect_identical(fabric_delta_config()$versions$deltalake, "0.17.4")
+  error <- expect_error(
+    fabric_delta_config(initialize = TRUE),
+    class = "fabric_delta_environment_error"
+  )
+  expect_match(conditionMessage(error), "0.17.4 lacks QueryBuilder", fixed = TRUE)
+  expect_match(conditionMessage(error), "RETICULATE_PYTHON", fixed = TRUE)
 })
 
 test_that("Python initialization failures include setup guidance", {
