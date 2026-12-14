@@ -264,13 +264,13 @@ loading the package:</p>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/kennispunttwente/fabricQueryR" class="external-link">fabricQueryR</a></span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/fabric_delta_config.html">fabric_delta_config</a></span><span class="op">(</span>initialize <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <p><code>"managed"</code> tells ‘reticulate’ to create or reuse an
-environment that satisfies the package’s requirements. Loading
-‘fabricQueryR’ declares them with <code><a href="https://rstudio.github.io/reticulate/reference/py_require.html" class="external-link">reticulate::py_require()</a></code>,
-and initialization uses ‘uv’ to download Python and the dependencies if
-needed. ‘reticulate’ also downloads ‘uv’ if needed. No separate
-<code>py_install()</code> call is necessary. Both entries in
-<code>available</code> should then be <code>TRUE</code>, with installed
-package versions in <code>versions</code>.</p>
+environment that satisfies the package’s requirements. The final line or
+your first Delta read declares them with
+<code><a href="https://rstudio.github.io/reticulate/reference/py_require.html" class="external-link">reticulate::py_require()</a></code> and uses ‘uv’ to download Python
+and its dependencies if needed. ‘reticulate’ also downloads ‘uv’ if
+needed. No separate <code>py_install()</code> call is necessary. Both
+entries in <code>available</code> should then be <code>TRUE</code>, with
+installed package versions in <code>versions</code>.</p>
 <p>Without <code>RETICULATE_PYTHON = "managed"</code>, an existing
 Python selected through RStudio, environment variables,
 <code>use_python()</code>, or a project virtualenv can take precedence.

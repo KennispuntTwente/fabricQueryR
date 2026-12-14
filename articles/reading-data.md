@@ -175,13 +175,13 @@ fabric_delta_config(initialize = TRUE)
 ```
 
 `"managed"` tells ‘reticulate’ to create or reuse an environment that
-satisfies the package’s requirements. Loading ‘fabricQueryR’ declares
-them with
-[`reticulate::py_require()`](https://rstudio.github.io/reticulate/reference/py_require.html),
-and initialization uses ‘uv’ to download Python and the dependencies if
-needed. ‘reticulate’ also downloads ‘uv’ if needed. No separate
-`py_install()` call is necessary. Both entries in `available` should
-then be `TRUE`, with installed package versions in `versions`.
+satisfies the package’s requirements. The final line or your first Delta
+read declares them with
+[`reticulate::py_require()`](https://rstudio.github.io/reticulate/reference/py_require.html)
+and uses ‘uv’ to download Python and its dependencies if needed.
+‘reticulate’ also downloads ‘uv’ if needed. No separate `py_install()`
+call is necessary. Both entries in `available` should then be `TRUE`,
+with installed package versions in `versions`.
 
 Without `RETICULATE_PYTHON = "managed"`, an existing Python selected
 through RStudio, environment variables, `use_python()`, or a project

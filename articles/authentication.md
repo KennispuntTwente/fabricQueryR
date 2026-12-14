@@ -209,10 +209,10 @@ any browser, enter the code, and sign in with the intended account.
 
 ## How authentication works
 
-‘fabricQueryR’ uses
-[‘AzureAuth’](https://cran.r-project.org/web/packages/AzureAuth/vignettes/token.html)
-to sign in to Microsoft Entra. Most functions accept the same
-authentication arguments:
+‘fabricQueryR’ uses ‘AzureAuth’ to sign in to Microsoft Entra. See
+[`vignette("token", package = "AzureAuth")`](https://cran.rstudio.com/web/packages/AzureAuth/vignettes/token.html)
+for details on acquiring a token. Most functions accept the same
+authentication arguments.
 
 - `tenant_id` identifies the organization;
 - `client_id` identifies the application;
@@ -227,11 +227,11 @@ audience for each Fabric service.
 Leave `token = NULL` for automatic sign-in. When you supply `token`, it
 becomes responsible for authentication and `auth_args` is not used. See
 [`?fabric_workspaces`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_workspaces.md)
-and the ‘AzureAuth’ [authentication
-scenarios](https://cran.r-project.org/web/packages/AzureAuth/vignettes/scenarios.html)
-for the complete argument details. Supply the bearer token exactly as
-issued: leading, trailing, or embedded whitespace and control characters
-are rejected rather than trimmed or sent in an HTTP header.
+for the argument details and
+[`vignette("scenarios", package = "AzureAuth")`](https://cran.rstudio.com/web/packages/AzureAuth/vignettes/scenarios.html)
+for authentication examples. Supply the bearer token exactly as issued:
+leading, trailing, or embedded whitespace and control characters are
+rejected rather than trimmed or sent in an HTTP header.
 
 A bearer-token string and an
 [`AzureAuth::AzureToken`](https://rdrr.io/pkg/AzureAuth/man/AzureToken.html)
@@ -251,14 +251,16 @@ discovery cannot provide an invocation endpoint, copy the complete URL
 from the Fabric portal. These routes keep both the service address and
 the Fabric item identity visible to the caller.
 
-A custom host, including one fronted by your organization through Azure
-API Management or another gateway, is an explicit opt-in. ‘fabricQueryR’
-refuses to acquire and forward its normal Fabric credential
-automatically; supply `token` as a bearer token or token-provider
-function. Use a custom endpoint only when your organization controls the
-host, and use a token issued for the gateway’s intended audience. Set
-`audience` explicitly when the token provider uses that argument to
-acquire the gateway credential.
+OneLake file and Delta operations require a Microsoft Fabric OneLake
+host, even when you supply a token.
+
+Functions that support custom hosts require an explicit `token`, either
+a bearer token or a token-provider function. This also applies to
+endpoints behind Azure API Management or another gateway. Use a custom
+endpoint only when your organization controls the host. Use a token
+issued for the gateway’s intended audience. Set `audience` explicitly
+when the token provider uses that argument to acquire the gateway
+credential.
 
 HTTPS and URL-shape validation reject malformed endpoint input, but do
 not prove that your organization owns the hostname, that the gateway

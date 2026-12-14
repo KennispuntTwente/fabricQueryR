@@ -19,7 +19,8 @@
 - [`fabric_job_schedule_config()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_schedule_config.md)
   now sends start and end times in the schedule’s time zone. Previously,
   a non-UTC schedule could miss its run because Fabric interpreted UTC
-  boundaries as local times.
+  boundaries as local times. Start and end times that occur twice or are
+  skipped during a clock change are now rejected.
 
 ### Discovery and connections
 
@@ -28,6 +29,9 @@
   preserves workspace-specific addresses and adds Livy and GraphQL
   endpoints so you can use `FabricLakehouse` and `FabricGraphQLApi`
   results directly.
+  [`fabric_item()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_item.md)
+  keeps the workspace address when you pass a catalog record with a
+  workspace ID.
 
 - [`fabric_sql_connection_info()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_sql_connection_info.md)
   and KQL functions such as
@@ -42,28 +46,47 @@
   and `$details()` clear stale discovery errors when a retry succeeds
   and report the latest error when it fails.
 
-- [`fabric_pbi_dax_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_dax_query.md)
-  and
-  [`fabric_pbi_refresh()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_refresh.md)
-  work with discovered `FabricSemanticModel` objects in My Workspace.
-  Use `my_workspace = TRUE` when discovery omits the workspace type.
+- [`fabric_pbi_dax_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_dax_query.md),
+  [`fabric_pbi_refresh()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_refresh.md),
+  and `$details()` work with `FabricSemanticModel` objects in My
+  Workspace. For queries and refreshes, use `my_workspace = TRUE` when
+  discovery omits the workspace type.
 
 - `FabricLakehouse`, `FabricWarehouse`, `FabricWarehouseSnapshot`, and
   `FabricMirroredDatabase` objects use the database named in the SQL
   connection string, which can differ from the item’s display name.
+  Private connections to a snapshot keep its own database even when it
+  shares a server with the live Warehouse.
+
+- [`fabric_kql_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_kql_query.md)
+  preserves all digits and trailing zeros in decimal columns, even when
+  Fabric returns them as numbers.
+
+### OneLake
+
+- [`fabric_onelake_delete()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_onelake_files.md)
+  no longer retries a deletion after a lost response, so it won’t delete
+  a new file created at the same path.
+
+- [`fabric_onelake_download()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_onelake_files.md)
+  rejects incomplete responses before they can replace an existing file.
 
 - [`fabric_onelake_read_file()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_onelake_object_files.md)
   reads Arrow IPC files without deprecation warnings from newer versions
   of Arrow.
 
+- Loading ‘fabricQueryR’ leaves your Python environment unchanged.
+  Python setup now waits until you read a Delta table or call
+  `fabric_delta_config(initialize = TRUE)`.
+
 ### Authentication
 
-- [`fabric_sql_connect()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_sql_connect.md),
-  [`fabric_sql_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_sql_query.md),
+- [`fabric_sql_connect()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_sql_connect.md)
   and
-  [`fabric_onelake_read_delta_table()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_onelake_read_delta_table.md)
-  require an explicit token or token callback for custom hosts.
-  Automatic sign-in works for trusted Microsoft hosts.
+  [`fabric_sql_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_sql_query.md)
+  require an explicit token or token callback for custom hosts. OneLake
+  reads still require a Microsoft Fabric OneLake address, even with an
+  explicit token.
 
 - `$sql_connect()`, `$sql_query()`, and `$livy_query()` honor an
   explicit `access_token` even when the discovered item already has a

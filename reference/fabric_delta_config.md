@@ -38,12 +38,12 @@ run:
 
 `"managed"` is a special setting, not an environment name or a Python
 path. The first line tells 'reticulate' to create or reuse a suitable
-environment. Loading 'fabricQueryR' declares the required Python version
-and packages through
-[`reticulate::py_require()`](https://rstudio.github.io/reticulate/reference/py_require.html).
-The final line starts Python, triggering 'uv' to download the runtime
-and dependencies if needed, and checks setup. 'reticulate' also
-downloads 'uv' if needed; no separate `py_install()` call is necessary
+environment. The final line declares the requirements through
+[`reticulate::py_require()`](https://rstudio.github.io/reticulate/reference/py_require.html),
+starts Python and checks setup. The first Delta read does the same if
+needed. 'uv' downloads the runtime and dependencies on demand.
+'reticulate' also downloads 'uv' if needed; no separate `py_install()`
+call is necessary
 
 The restart is required if Python has already started: setting
 `RETICULATE_PYTHON` cannot switch the interpreter in a running Python
@@ -169,7 +169,7 @@ config[c("initialized", "requirements", "available")]
 #> [1] ">=3.10"
 #> 
 #> $requirements$packages
-#> [1] "numpy"            "deltalake==1.6.2" "nanoarrow==0.8.0"
+#> [1] "deltalake==1.6.2" "nanoarrow==0.8.0"
 #> 
 #> 
 #> $available

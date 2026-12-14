@@ -86,9 +86,9 @@ fabric_onelake_read_delta_table(
 
 - dfs_base:
 
-  OneLake service address. Most users should keep the default; a
-  workspace-specific address discovered from Fabric is used when
-  available Supply `token` explicitly when using a custom host.
+  Microsoft Fabric OneLake service address. By default, the
+  workspace-specific address is used when available. Only OneLake hosts
+  are supported, even when you supply `token`.
 
 - columns:
 

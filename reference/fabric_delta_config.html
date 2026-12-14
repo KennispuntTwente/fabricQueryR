@@ -81,9 +81,9 @@ environment. First restart R (in RStudio: Session &gt; Restart R), then run:</p>
 <span><span class="fu"><a href="../reference/fabric_delta_config.html">fabric_delta_config</a></span><span class="op">(</span>initialize <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre><p></p></div>
 <p><code>"managed"</code> is a special setting, not an environment name or a Python path.
 The first line tells 'reticulate' to create or reuse a suitable environment.
-Loading 'fabricQueryR' declares the required Python version and packages
-through <code><a href="https://rstudio.github.io/reticulate/reference/py_require.html" class="external-link">reticulate::py_require()</a></code>. The final line starts Python, triggering
-'uv' to download the runtime and dependencies if needed, and checks setup.
+The final line declares the requirements through <code><a href="https://rstudio.github.io/reticulate/reference/py_require.html" class="external-link">reticulate::py_require()</a></code>,
+starts Python and checks setup. The first Delta read does the same if needed.
+'uv' downloads the runtime and dependencies on demand.
 'reticulate' also downloads 'uv' if needed; no separate <code>py_install()</code> call
 is necessary</p>
 <p>The restart is required if Python has already started: setting
@@ -188,7 +188,7 @@ Restart R, select that interpreter with <code><a href="https://rstudio.github.io
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "&gt;=3.10"</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $requirements$packages</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "numpy"            "deltalake==1.6.2" "nanoarrow==0.8.0"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "deltalake==1.6.2" "nanoarrow==0.8.0"</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $available</span>

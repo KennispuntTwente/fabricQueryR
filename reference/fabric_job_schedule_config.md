@@ -90,9 +90,9 @@ Daylight saving behavior is controlled by Fabric using `time_zone`, not
 by the R process's local time zone. Arguments that do not belong to the
 selected documented schedule type are rejected.
 
-Fabric's local timestamps cannot distinguish the two occurrences of a
-repeated clock time when daylight saving ends. Avoid ambiguous
-boundaries. Check actual runs with
+Start and end times must occur exactly once in the schedule's time zone.
+Fabric stores local times, so repeated or skipped times are rejected.
+Check actual runs with
 [`fabric_job_instances()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_instances.md)
 when scheduling across daylight-saving transitions.
 
