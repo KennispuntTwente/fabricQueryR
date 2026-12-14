@@ -106,9 +106,10 @@ fabric_lakehouse_write_table(
   `fabric_lakehouse_tables()`, every schema is listed. For loading, a
   discovered schema-enabled Lakehouse supplies its default schema. For
   [`fabric_catalog_search()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_catalog_search.md)
-  results, the loader looks up the default before staging or loading
-  files. Supply `schema` to skip this lookup. For a Lakehouse name or
-  ID, provide the destination schema explicitly.
+  results and items discovered with `detail = FALSE`, the loader looks
+  up the default before staging or loading files. Supply `schema` to
+  skip this lookup. For a Lakehouse name or ID, provide the destination
+  schema explicitly.
 
 - detail:
 

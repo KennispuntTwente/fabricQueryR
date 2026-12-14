@@ -14,6 +14,10 @@
   settings. This overrides the discovered endpoint and keeps the same
   sign-in.
 
+- [`fabric_livy_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_livy_query.md)
+  keeps ordinary JSON results with `headers` and `data` fields intact,
+  even when they resemble a Spark table.
+
 ### Job schedules
 
 - [`fabric_job_schedule_config()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_schedule_config.md)
@@ -33,6 +37,10 @@
   keeps private workspace addresses and recognizes My Workspace even
   when you request tags.
 
+- [`fabric_catalog_search()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_catalog_search.md)
+  checks the number and length of item types before sending a search.
+  The help now explains how to filter by workspace.
+
 - [`fabric_sql_connection_info()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_sql_connection_info.md)
   and KQL functions such as
   [`fabric_kql_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_kql_query.md)
@@ -44,7 +52,10 @@
 - [`fabric_items()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_items.md),
   [`fabric_item()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_item.md),
   and `$details()` clear stale discovery errors when a retry succeeds
-  and report the latest error when it fails.
+  and report the latest error when it fails. Refreshing an item with
+  [`fabric_item()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_item.md)
+  also updates Eventhouse database lists and clears the private
+  connection label when the SQL endpoint changes.
 
 - [`fabric_pbi_dax_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_dax_query.md),
   [`fabric_pbi_refresh()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_refresh.md),
@@ -61,12 +72,21 @@
   preserves all digits and trailing zeros in decimal columns, even when
   Fabric returns them as numbers.
 
+- [`fabric_pbi_dax_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_dax_query.md)
+  and
+  [`fabric_graphql_collect()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_graphql_collect.md)
+  convert large JSON results to tibbles faster.
+
+- [`fabric_function_invoke()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_function_invoke.md)
+  reports the HTTP error even when Fabric sends an empty response, so
+  you can identify sign-in and permission problems.
+
 ### OneLake
 
-- You can use `$load_table()` and `$write_table()` on Lakehouses found
-  by
+- Lakehouses found by
   [`fabric_catalog_search()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_catalog_search.md)
-  without specifying the default schema.
+  or with `detail = FALSE` now look up the default schema so reads,
+  loads, and writes use the same table.
 
 - If a Lakehouse write loses its connection, the error now helps you
   check the outcome before retrying an append, so you can avoid

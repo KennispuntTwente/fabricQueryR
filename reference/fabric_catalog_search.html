@@ -75,14 +75,15 @@ catalog entries without a text query.</p></dd>
 
 
 <dt id="arg-types">types<a class="anchor" aria-label="anchor" href="#arg-types"></a></dt>
-<dd><p>Optional unique vector of Fabric item types. This is converted
-to the catalog API's documented <code>Type eq ... or Type eq ...</code> filter.</p></dd>
+<dd><p>Up to 500 unique Fabric item types, each at most 50 characters
+long. These are converted to a <code>Type eq ... or Type eq ...</code> filter.</p></dd>
 
 
 <dt id="arg-filter">filter<a class="anchor" aria-label="anchor" href="#arg-filter"></a></dt>
-<dd><p>Optional raw catalog filter string. Fabric currently supports
-<code>Type</code>, <code>eq</code>, <code>ne</code>, <code>or</code>, and parentheses. Supply either <code>types</code> or
-<code>filter</code>, not both.</p></dd>
+<dd><p>Optional raw catalog filter string. Combine <code>Type</code> and
+<code>WorkspaceId</code> conditions using <code>eq</code>, <code>ne</code>, <code>and</code>, <code>or</code>, and parentheses.
+Fabric accepts up to 12 workspace GUIDs per filter. Supply either <code>types</code>
+or <code>filter</code>.</p></dd>
 
 
 <dt id="arg-page-size">page_size<a class="anchor" aria-label="anchor" href="#arg-page-size"></a></dt>

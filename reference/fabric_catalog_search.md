@@ -33,14 +33,15 @@ fabric_catalog_search(
 
 - types:
 
-  Optional unique vector of Fabric item types. This is converted to the
-  catalog API's documented `Type eq ... or Type eq ...` filter.
+  Up to 500 unique Fabric item types, each at most 50 characters long.
+  These are converted to a `Type eq ... or Type eq ...` filter.
 
 - filter:
 
-  Optional raw catalog filter string. Fabric currently supports `Type`,
-  `eq`, `ne`, `or`, and parentheses. Supply either `types` or `filter`,
-  not both.
+  Optional raw catalog filter string. Combine `Type` and `WorkspaceId`
+  conditions using `eq`, `ne`, `and`, `or`, and parentheses. Fabric
+  accepts up to 12 workspace GUIDs per filter. Supply either `types` or
+  `filter`.
 
 - page_size:
 

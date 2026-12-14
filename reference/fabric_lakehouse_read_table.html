@@ -64,7 +64,8 @@ larger result out of R memory.</p>
 <span>    <span class="st">"04b07795-8ddb-461a-bbee-02f9e1bf7b46"</span><span class="op">)</span>,</span>
 <span>  token <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  auth_args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
-<span>  dfs_base <span class="op">=</span> <span class="st">"https://onelake.dfs.fabric.microsoft.com"</span></span>
+<span>  dfs_base <span class="op">=</span> <span class="st">"https://onelake.dfs.fabric.microsoft.com"</span>,</span>
+<span>  api_base <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -88,8 +89,10 @@ Omit it when <code>lakehouse</code> is a discovered object containing <code>work
 
 
 <dt id="arg-schema">schema<a class="anchor" aria-label="anchor" href="#arg-schema"></a></dt>
-<dd><p>Optional schema. A table record supplies its schema when this
-argument is omitted.</p></dd>
+<dd><p>Optional schema. A table record supplies the physical location
+or schema. Otherwise, lightweight Lakehouse objects look up the default
+through Fabric. With a fixed OneLake token, supply the schema, use <code>""</code>
+for a table directly under <code>Tables/</code>, or pass a detailed Lakehouse.</p></dd>
 
 
 <dt id="arg-columns">columns<a class="anchor" aria-label="anchor" href="#arg-columns"></a></dt>
@@ -136,6 +139,10 @@ argument is omitted.</p></dd>
 <dt id="arg-dfs-base">dfs_base<a class="anchor" aria-label="anchor" href="#arg-dfs-base"></a></dt>
 <dd><p>OneLake DFS service address. A private or regional endpoint
 on a discovered object is preferred when this argument is omitted.</p></dd>
+
+
+<dt id="arg-api-base">api_base<a class="anchor" aria-label="anchor" href="#arg-api-base"></a></dt>
+<dd><p>Optional Fabric API address for the default schema lookup.</p></dd>
 
 </dl></div>
     <div class="section level2">

@@ -62,7 +62,8 @@ earlier table version, or return an Arrow stream for larger results</p>
 <span>  dfs_base <span class="op">=</span> <span class="st">"https://onelake.dfs.fabric.microsoft.com"</span>,</span>
 <span>  columns <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  limit <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  result <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"tibble"</span>, <span class="st">"arrow_stream"</span><span class="op">)</span></span>
+<span>  result <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"tibble"</span>, <span class="st">"arrow_stream"</span><span class="op">)</span>,</span>
+<span>  api_base <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -87,7 +88,9 @@ Warehouse and mirrored database items are also accepted</p></dd>
 <dt id="arg-schema">schema<a class="anchor" aria-label="anchor" href="#arg-schema"></a></dt>
 <dd><p>Schema containing the table, or <code>NULL</code>. Warehouses and mirrored
 databases default to <code>"dbo"</code> when discovery provides no default. Use <code>""</code>
-for a physical table directly below <code>Tables/</code> without a schema directory</p></dd>
+for a physical table directly below <code>Tables/</code> without a schema directory.
+Lightweight Lakehouses look up the default through Fabric. With a fixed
+OneLake token, specify the schema or use a detailed Lakehouse.</p></dd>
 
 
 <dt id="arg-item-type">item_type<a class="anchor" aria-label="anchor" href="#arg-item-type"></a></dt>
@@ -141,6 +144,10 @@ are supported, even when you supply <code>token</code>.</p></dd>
 <dt id="arg-result">result<a class="anchor" aria-label="anchor" href="#arg-result"></a></dt>
 <dd><p><code>"tibble"</code> (the default) or <code>"arrow_stream"</code> for batch
 processing</p></dd>
+
+
+<dt id="arg-api-base">api_base<a class="anchor" aria-label="anchor" href="#arg-api-base"></a></dt>
+<dd><p>Optional Fabric API address for the default schema lookup.</p></dd>
 
 </dl></div>
     <div class="section level2">

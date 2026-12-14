@@ -158,8 +158,9 @@ Omit it when <code>lakehouse</code> is a discovered object containing <code>work
 <dd><p>Optional Lakehouse schema. When omitted from
 <code>fabric_lakehouse_tables()</code>, every schema is listed. For loading, a
 discovered schema-enabled Lakehouse supplies its default schema.
-For <code><a href="fabric_catalog_search.html">fabric_catalog_search()</a></code> results, the loader looks up the default
-before staging or loading files. Supply <code>schema</code> to skip this lookup.
+For <code><a href="fabric_catalog_search.html">fabric_catalog_search()</a></code> results and items discovered with
+<code>detail = FALSE</code>, the loader looks up the default before staging or
+loading files. Supply <code>schema</code> to skip this lookup.
 For a Lakehouse name or ID, provide the destination schema explicitly.</p></dd>
 
 

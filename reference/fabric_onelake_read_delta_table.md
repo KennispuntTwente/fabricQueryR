@@ -24,7 +24,8 @@ fabric_onelake_read_delta_table(
   dfs_base = "https://onelake.dfs.fabric.microsoft.com",
   columns = NULL,
   limit = NULL,
-  result = c("tibble", "arrow_stream")
+  result = c("tibble", "arrow_stream"),
+  api_base = NULL
 )
 ```
 
@@ -49,7 +50,9 @@ fabric_onelake_read_delta_table(
   Schema containing the table, or `NULL`. Warehouses and mirrored
   databases default to `"dbo"` when discovery provides no default. Use
   `""` for a physical table directly below `Tables/` without a schema
-  directory
+  directory. Lightweight Lakehouses look up the default through Fabric.
+  With a fixed OneLake token, specify the schema or use a detailed
+  Lakehouse.
 
 - item_type:
 
@@ -101,6 +104,10 @@ fabric_onelake_read_delta_table(
 - result:
 
   `"tibble"` (the default) or `"arrow_stream"` for batch processing
+
+- api_base:
+
+  Optional Fabric API address for the default schema lookup.
 
 ## Value
 

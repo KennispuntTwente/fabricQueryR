@@ -24,7 +24,8 @@ fabric_lakehouse_read_table(
     "04b07795-8ddb-461a-bbee-02f9e1bf7b46"),
   token = NULL,
   auth_args = list(),
-  dfs_base = "https://onelake.dfs.fabric.microsoft.com"
+  dfs_base = "https://onelake.dfs.fabric.microsoft.com",
+  api_base = NULL
 )
 ```
 
@@ -50,8 +51,11 @@ fabric_lakehouse_read_table(
 
 - schema:
 
-  Optional schema. A table record supplies its schema when this argument
-  is omitted.
+  Optional schema. A table record supplies the physical location or
+  schema. Otherwise, lightweight Lakehouse objects look up the default
+  through Fabric. With a fixed OneLake token, supply the schema, use
+  `""` for a table directly under `Tables/`, or pass a detailed
+  Lakehouse.
 
 - columns:
 
@@ -97,6 +101,10 @@ fabric_lakehouse_read_table(
 
   OneLake DFS service address. A private or regional endpoint on a
   discovered object is preferred when this argument is omitted.
+
+- api_base:
+
+  Optional Fabric API address for the default schema lookup.
 
 ## Value
 
