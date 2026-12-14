@@ -869,7 +869,7 @@ print.fabric_job_schedule <- function(x, ...) {
         startsWith(token, '"') &&
         index < length(tokens) &&
         identical(tokens[[index + 1L]], ":") &&
-        identical(jsonlite::fromJSON(token), name)
+        identical(jsonlite::parse_json(token), name)
     ) {
       matches <- c(matches, index + 2L)
     }

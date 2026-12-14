@@ -1493,7 +1493,7 @@ onelake_list_target <- function(
       .now = .now
     )
     body <- tryCatch(
-      httr2::resp_body_json(response, simplifyVector = FALSE),
+      .httr2_body_json(response, simplifyVector = FALSE),
       error = function(error) {
         .fabric_abort(
           "OneLake returned invalid directory-list JSON",

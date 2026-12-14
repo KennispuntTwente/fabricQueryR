@@ -966,7 +966,7 @@ graphql_execute <- function(
 # Decode one GraphQL HTTP response according to the selected numeric policy.
 # Returns the normal response object with exact data tokens restored as needed
 graphql_decode_response <- function(response, numeric_policy) {
-  decoded <- httr2::resp_body_json(
+  decoded <- .httr2_body_json(
     response,
     simplifyVector = FALSE,
     bigint_as_char = TRUE
@@ -974,7 +974,7 @@ graphql_decode_response <- function(response, numeric_policy) {
   if (is.null(decoded$data)) {
     return(decoded)
   }
-  lexical <- jsonlite::fromJSON(
+  lexical <- jsonlite::parse_json(
     fabric_json_quote_numbers(
       httr2::resp_body_string(response, encoding = "UTF-8")
     ),

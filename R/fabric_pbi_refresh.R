@@ -1161,7 +1161,7 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
       httr2::resp_header(response, "requestid"),
     retry_after = .httr2_retry_after(response),
     body = if (nzchar(text)) {
-      httr2::resp_body_json(response, simplifyVector = FALSE)
+      .httr2_body_json(response, simplifyVector = FALSE)
     } else {
       list()
     }
@@ -1760,7 +1760,7 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
     return(NULL)
   }
   tryCatch(
-    jsonlite::fromJSON(value, simplifyVector = FALSE),
+    jsonlite::parse_json(value, simplifyVector = FALSE),
     error = function(error) list(message = value, parse_error = TRUE)
   )
 }

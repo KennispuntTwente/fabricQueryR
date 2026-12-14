@@ -1322,7 +1322,7 @@ print.fabric_job_instance <- function(x, ...) {
     },
     body = if (isTRUE(parse_json) && status != 204L) {
       if (httr2::resp_has_body(response)) {
-        httr2::resp_body_json(
+        .httr2_body_json(
           response,
           simplifyVector = FALSE,
           bigint_as_char = TRUE
@@ -2697,7 +2697,7 @@ print.fabric_job_instance <- function(x, ...) {
   restored <- if (is.null(decimal)) {
     NA_real_
   } else {
-    as.double(jsonlite::fromJSON(decimal))
+    as.double(jsonlite::parse_json(decimal))
   }
   if (
     !identical(

@@ -1135,7 +1135,7 @@ fabric_delta_check_protocol <- function(
 fabric_delta_variant_columns <- function(schema) {
   schema_json <- reticulate::py_to_r(schema$to_json())
   decoded <- try(
-    jsonlite::fromJSON(schema_json, simplifyVector = FALSE),
+    jsonlite::parse_json(schema_json, simplifyVector = FALSE),
     silent = TRUE
   )
   fields <- if (inherits(decoded, "try-error")) NULL else decoded$fields

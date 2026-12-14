@@ -1190,7 +1190,7 @@ fabric_operation_result <- function(
 # Returns the named list required by state normalization
 .fabric_operation_json_body <- function(response, purpose) {
   body <- try(
-    httr2::resp_body_json(
+    .httr2_body_json(
       response,
       simplifyVector = FALSE,
       bigint_as_char = TRUE
@@ -1221,7 +1221,7 @@ fabric_operation_result <- function(
     !is.null(content_type) && grepl("json", content_type, ignore.case = TRUE)
   ) {
     parsed <- try(
-      httr2::resp_body_json(
+      .httr2_body_json(
         response,
         simplifyVector = FALSE,
         bigint_as_char = TRUE

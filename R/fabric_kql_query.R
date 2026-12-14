@@ -256,7 +256,7 @@ kusto_table_schema_metadata <- function(value, error_class) {
     .fabric_abort("Kusto returned an empty table schema", class = error_class)
   }
   tryCatch(
-    jsonlite::fromJSON(value, simplifyVector = FALSE),
+    jsonlite::parse_json(value, simplifyVector = FALSE),
     error = function(error) {
       .fabric_abort(
         "Kusto returned invalid table schema JSON",
@@ -1023,7 +1023,7 @@ kusto_execute_query <- function(
 
   # Decode the response into frames before validating their order and content
 
-  frames <- httr2::resp_body_json(
+  frames <- .httr2_body_json(
     resp,
     simplifyVector = FALSE,
     bigint_as_char = TRUE
@@ -1032,7 +1032,7 @@ kusto_execute_query <- function(
   kusto_parse_response(
     frames,
     # This argument is evaluated once, only if a decimal arrives as a number.
-    lexical_frames = jsonlite::fromJSON(
+    lexical_frames = jsonlite::parse_json(
       fabric_json_quote_numbers(httr2::resp_body_string(resp, encoding = "UTF-8")),
       simplifyVector = FALSE
     ),

@@ -1232,12 +1232,12 @@ fabric_livy_decode_json <- function(
   bigint_as_char = TRUE,
   livy_table = FALSE
 ) {
-  decoded <- jsonlite::fromJSON(
+  decoded <- jsonlite::parse_json(
     value,
     simplifyVector = simplifyVector,
     bigint_as_char = bigint_as_char
   )
-  lexical <- jsonlite::fromJSON(
+  lexical <- jsonlite::parse_json(
     fabric_json_quote_numbers(value),
     simplifyVector = FALSE
   )

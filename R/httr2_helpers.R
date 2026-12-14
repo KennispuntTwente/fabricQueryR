@@ -404,11 +404,20 @@
   if (!is.null(decode)) {
     return(decode(httr2::resp_body_string(resp)))
   }
-  httr2::resp_body_json(
+  .httr2_body_json(
     resp,
     simplifyVector = simplifyVector,
     bigint_as_char = bigint_as_char
   )
+}
+
+# Some httr2 versions use fromJSON(), which can open a path or URL if the
+# body is malformed. Keep the MIME check and parse only the response text.
+.httr2_body_json <- function(resp, ...) {
+  httr2::resp_check_content_type(
+    resp, valid_types = "application/json", valid_suffix = "json"
+  )
+  jsonlite::parse_json(httr2::resp_body_string(resp, encoding = "UTF-8"), ...)
 }
 
 # Read a complete REST collection from `url`. Returns all values after following
@@ -654,7 +663,7 @@
   txt <- if (grepl("json", ctype, ignore.case = TRUE)) {
     out <- try(
       {
-        obj <- httr2::resp_body_json(resp, simplifyVector = FALSE)
+        obj <- .httr2_body_json(resp, simplifyVector = FALSE)
         jsonlite::toJSON(
           .httr2_redact_object(obj),
           auto_unbox = TRUE,
@@ -698,7 +707,7 @@
 
   # Decode structured errors when possible but keep text-only responses valid
   payload <- try(
-    httr2::resp_body_json(
+    .httr2_body_json(
       resp,
       simplifyVector = FALSE,
       bigint_as_char = TRUE
@@ -780,7 +789,7 @@
 # conditions. The authenticated httr2 request object is intentionally omitted
 .httr2_response_metadata <- function(resp) {
   payload <- try(
-    httr2::resp_body_json(
+    .httr2_body_json(
       resp,
       simplifyVector = FALSE,
       bigint_as_char = TRUE
@@ -843,7 +852,7 @@
 # Returns NULL when the service did not provide a valid logical value
 .httr2_response_is_retriable <- function(resp) {
   payload <- try(
-    httr2::resp_body_json(resp, simplifyVector = FALSE),
+    .httr2_body_json(resp, simplifyVector = FALSE),
     silent = TRUE
   )
   if (inherits(payload, "try-error") || !is.list(payload)) {

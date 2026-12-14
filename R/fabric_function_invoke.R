@@ -467,12 +467,12 @@ function_parse_response <- function(
   }
   payload <- try(
     {
-      decoded <- httr2::resp_body_json(
+      decoded <- .httr2_body_json(
         response,
         simplifyVector = FALSE,
         bigint_as_char = TRUE
       )
-      lexical <- jsonlite::fromJSON(
+      lexical <- jsonlite::parse_json(
         fabric_json_quote_numbers(rawToChar(body)),
         simplifyVector = FALSE
       )

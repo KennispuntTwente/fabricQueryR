@@ -898,7 +898,7 @@ kusto_ingestion_submit <- function(
     }
   )
   payload <- tryCatch(
-    httr2::resp_body_json(
+    .httr2_body_json(
       response,
       simplifyVector = FALSE,
       bigint_as_char = TRUE
@@ -1108,7 +1108,7 @@ kusto_ingestion_get_status <- function(
     .now = .now
   )
   payload <- tryCatch(
-    httr2::resp_body_json(
+    .httr2_body_json(
       response,
       simplifyVector = FALSE,
       bigint_as_char = TRUE
@@ -1682,7 +1682,7 @@ kusto_ingestion_validation_policy <- function(value, format) {
     .fabric_abort("validation_policy must be a named list or JSON object")
   }
   decoded <- try(
-    jsonlite::fromJSON(value, simplifyVector = FALSE),
+    jsonlite::parse_json(value, simplifyVector = FALSE),
     silent = TRUE
   )
   if (
@@ -3114,7 +3114,7 @@ kusto_ingestion_configuration <- function(
     idempotent = TRUE
   )
   payload <- tryCatch(
-    httr2::resp_body_json(
+    .httr2_body_json(
       response,
       simplifyVector = FALSE,
       bigint_as_char = TRUE
@@ -4802,7 +4802,7 @@ kusto_execute_management <- function(
     deadline = deadline
   )
   payload <- tryCatch(
-    httr2::resp_body_json(
+    .httr2_body_json(
       response,
       simplifyVector = FALSE,
       bigint_as_char = TRUE

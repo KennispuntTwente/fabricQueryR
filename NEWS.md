@@ -58,6 +58,11 @@ results to tibbles faster.
 * `fabric_function_invoke()` reports the HTTP error even when Fabric sends
 an empty response, so you can identify sign-in and permission problems.
 
+## JSON results
+
+* File names and URLs in JSON results stay as text. Reading a result no
+longer opens the file or contacts the URL.
+
 ## OneLake
 
 * Lakehouses found by `fabric_catalog_search()` or with `detail = FALSE` now
