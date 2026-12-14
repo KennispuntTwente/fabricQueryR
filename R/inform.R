@@ -39,7 +39,8 @@ inform <- function(verbose, msg, type = c("info", "success")) {
   # A redacted error may become the parent of another error. Give rlang a
   # valid empty backtrace so it can chain the two without storing calls.
   if (identical(.trace, FALSE)) {
-    .trace <- rlang::trace_back(bottom = globalenv())
+    # source() can leave caller frames above the global environment.
+    .trace <- rlang::trace_back(bottom = globalenv())[0L, , drop = FALSE]
   }
   rlang::abort(
     .fabric_condition_message(message, .envir, .format),

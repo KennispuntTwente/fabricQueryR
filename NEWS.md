@@ -105,6 +105,9 @@ Fabric OneLake address, even with an explicit token.
 `FabricKqlDatabase` reuse the credential from the ingestion request, so
 monitoring works with the same identity.
 
+* Redacted errors also omit calls from the script that ran them, keeping
+sensitive arguments out of error reports.
+
 # fabricQueryR 1.0.1
 
 * Fix a GraphQL numeric round-trip test on R builds without long-double support
