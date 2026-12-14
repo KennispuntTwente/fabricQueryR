@@ -1126,6 +1126,8 @@ test_that("Warehouse targets validate destination and staging workspace names", 
     expect_identical(resolve("Production")$workspace_id, record$workspaceId)
   }
   expect_identical(looked_up, rep(c("Development", "Production"), 2L))
+
+  skip_if_not_installed("arrow")
   for (selector in c("workspace", "staging_workspace")) {
     args <- list(
       warehouse = warehouse_write_test_warehouse(),

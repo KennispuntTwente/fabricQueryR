@@ -1528,6 +1528,7 @@ test_that("Lakehouse writer streams a lazy Arrow Dataset", {
   expect_equal(uploaded$label, letters[1:5])
 })
 test_that("Lakehouse writes reject case-only duplicate columns before staging", {
+  skip_if_not_installed("arrow")
   data <- data.frame(Foo = 1L, foo = 2L)
   calls <- 0L
   local_mocked_bindings(fabric_onelake_upload = function(...) {

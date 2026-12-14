@@ -15,7 +15,7 @@ integration, Python runtime fixtures, and repository/development-tool tests.
 Ordinary unit tests remain selected, including SQL parsing and binding, numeric
 conversion, request construction, and polling with simulated clocks.
 
-Individual tests use `skip_on_cran()` when they require the non-CRAN `adbi`
+Individual tests use `skip_on_cran()` when they require the optional `adbi`
 package, perform real retry or polling delays, assert short wall-clock deadlines,
 start a local HTTP subprocess, or stress-test thousands of random inputs. Keep
 these guards before package loading or other setup. Mocked ADBC tests that do

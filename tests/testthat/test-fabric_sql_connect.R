@@ -239,6 +239,7 @@ test_that("SQL targets allow Fabric master and validate malformed inputs", {
   captured <- NULL
   connection <- structure(list(), class = "test_connection")
   local_mocked_bindings(
+    fabric_sql_require_backend = function(...) invisible(TRUE),
     .fabric_sql_db_connect = function(...) {
       captured <<- list(...)
       connection
@@ -271,6 +272,7 @@ test_that("SQL connections enforce Fabric ODBC options", {
   captured <- NULL
   connection <- structure(list(), class = "test_connection")
   local_mocked_bindings(
+    fabric_sql_require_backend = function(...) invisible(TRUE),
     .fabric_sql_db_connect = function(...) {
       captured <<- list(...)
       connection
@@ -305,6 +307,7 @@ test_that("ODBC passthrough attributes merge without token override", {
   captured <- NULL
   connection <- structure(list(), class = "test_connection")
   local_mocked_bindings(
+    fabric_sql_require_backend = function(...) invisible(TRUE),
     .fabric_sql_db_connect = function(...) {
       captured <<- list(...)
       connection
@@ -351,6 +354,9 @@ test_that("ODBC passthrough attributes merge without token override", {
 })
 
 test_that("ODBC access tokens reject conflicting authentication options", {
+  local_mocked_bindings(
+    fabric_sql_require_backend = function(...) invisible(TRUE)
+  )
   conflicting <- list(
     list(UID = "user@example.com"),
     list(pwd = "secret"),
@@ -395,6 +401,9 @@ test_that("ODBC access tokens reject conflicting authentication options", {
 })
 
 test_that("ODBC access tokens reject target and TLS overrides", {
+  local_mocked_bindings(
+    fabric_sql_require_backend = function(...) invisible(TRUE)
+  )
   conflicting <- list(
     list(.connection_string = "DSN=untrusted"),
     list(Address = "tcp:attacker.example,1433"),
@@ -441,6 +450,9 @@ test_that("ODBC access tokens reject target and TLS overrides", {
 })
 
 test_that("ODBC option security checks normalize punctuation and case", {
+  local_mocked_bindings(
+    fabric_sql_require_backend = function(...) invisible(TRUE)
+  )
   error <- rlang::catch_cnd(fabric_sql_connect(
     "server.datawarehouse.fabric.microsoft.com",
     token = "sql-token",
@@ -737,6 +749,7 @@ test_that("SQL connections retry transient Fabric failures with fresh tokens", {
   delays <- numeric()
   connection <- structure(list(), class = "test_connection")
   local_mocked_bindings(
+    fabric_sql_require_backend = function(...) invisible(TRUE),
     .fabric_sql_db_connect = function(...) {
       attempts <<- attempts + 1L
       if (attempts < 3L) {
@@ -816,6 +829,7 @@ test_that("fabric_sql_query passes bound parameters unchanged", {
     NULL
   )
   local_mocked_bindings(
+    fabric_sql_require_backend = function(...) invisible(TRUE),
     fabric_sql_connect = function(...) connection,
     .fabric_sql_db_get_query = function(
       con,
@@ -1682,6 +1696,7 @@ test_that("Arrow streams convert directly to arrow RecordBatchReader objects", {
   cleared <- 0L
   disconnected <- 0L
   local_mocked_bindings(
+    fabric_sql_require_backend = function(...) invisible(TRUE),
     fabric_sql_connect = function(...) connection,
     .fabric_sql_db_get_query = function(...) {
       .fabric_sql_own_arrow_stream(stream, query_result, connection)
@@ -1728,6 +1743,7 @@ test_that("failed Arrow queries force connection cleanup", {
   connection <- structure(list(), class = "test_connection")
   disconnect_force <- NULL
   local_mocked_bindings(
+    fabric_sql_require_backend = function(...) invisible(TRUE),
     fabric_sql_connect = function(...) connection,
     .fabric_sql_db_get_query = function(...) {
       rlang::abort("stream failed")
@@ -1758,6 +1774,7 @@ test_that("SQL query retries require idempotency and use fresh connections", {
   delays <- numeric()
   refreshes <- logical()
   local_mocked_bindings(
+    fabric_sql_require_backend = function(...) invisible(TRUE),
     fabric_sql_connect = function(token, ...) {
       token(.fabric_audience$sql, force_refresh = FALSE)
       connections <<- connections + 1L

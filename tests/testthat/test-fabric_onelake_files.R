@@ -578,6 +578,10 @@ test_that("OneLake object file formats are explicit and validated", {
     "Could not infer format",
     class = "fabric_onelake_object_format_error"
   )
+})
+
+test_that("OneLake CSV writes validate the header flag", {
+  skip_if_not_installed("arrow")
   expect_error(
     fabric_onelake_write_file(
       "workspace",

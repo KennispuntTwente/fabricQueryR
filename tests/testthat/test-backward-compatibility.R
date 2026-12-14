@@ -91,6 +91,7 @@ test_that("SQL helpers consume named access_token from dots", {
   query_connect_args <- NULL
   disconnected <- FALSE
   local_mocked_bindings(
+    fabric_sql_require_backend = function(...) invisible(TRUE),
     .fabric_sql_db_connect = function(...) {
       connect_args <<- list(...)
       connection
@@ -163,6 +164,7 @@ test_that("R6 SQL methods honor access_token over discovery credentials", {
   used <- NULL
   connection <- structure(list(), class = "test_connection")
   local_mocked_bindings(
+    fabric_sql_require_backend = function(...) invisible(TRUE),
     .fabric_sql_db_connect = function(...) {
       used <<- list(...)$attributes$azure_token
       connection
