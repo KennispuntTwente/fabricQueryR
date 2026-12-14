@@ -1550,7 +1550,22 @@ fabric_enrich_private_sql_target <- function(record, credential, api_base) {
 
   # 3 Add the private connection target ------------------------------------------------------------
 
-  # Add the private connection target while the source context is still available
+  # A snapshot shares its parent's server, but has its own catalog. Never
+  # inherit the live database name from the parent's connection string.
+  if (type == "warehousesnapshot") {
+    parent <- fabric_parse_sql_connection_string(connection_string)
+    catalog <- fabric_discovery_sql_catalog(record$properties$connectionString, NULL)
+    connection_string <- parent$server
+    if (!is.null(parent$port)) {
+      connection_string <- paste0(connection_string, ",", parent$port)
+    }
+    if (!is.null(catalog)) {
+      connection_string <- paste0(
+        "Server=", fabric_quote_connection_value(connection_string),
+        ";Initial Catalog=", fabric_quote_connection_value(catalog), ";"
+      )
+    }
+  }
 
   if (type %in% c("warehouse", "warehousesnapshot")) {
     record$properties$connectionString <- connection_string

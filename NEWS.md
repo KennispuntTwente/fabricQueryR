@@ -37,7 +37,9 @@ discovery omits the workspace type.
 
 * `FabricLakehouse`, `FabricWarehouse`, `FabricWarehouseSnapshot`, and
 `FabricMirroredDatabase` objects use the database named in the SQL connection
-string, which can differ from the item's display name.
+string, which can differ from the item's display name. Private connections to
+a snapshot keep its own database even when it shares a server with the live
+Warehouse.
 
 ## OneLake
 

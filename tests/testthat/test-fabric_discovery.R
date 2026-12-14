@@ -466,6 +466,40 @@ test_that("workspace-private Lakehouses resolve SQL Endpoint hostnames", {
   expect_match(calls[[2L]], "privateLinkType=Workspace")
 })
 
+test_that("private snapshots never inherit the live Warehouse catalog", {
+  parent <- "private.datawarehouse.fabric.microsoft.com"
+  local_mocked_bindings(
+    .httr2_json = function(req, ...) {
+      list(connectionString = parent_connection)
+    }
+  )
+  snapshot <- list(
+    id = "snapshot-id", type = "WarehouseSnapshot", workspaceId = "workspace-id",
+    displayName = "January", properties = list(parentWarehouseId = "parent-id")
+  )
+  base <- "https://workspace.z13.api.fabric.microsoft.com/v1"
+  resolve <- function() {
+    record <- fabric_enrich_private_sql_target(
+      snapshot, fabric_credential(token = "token"), base
+    )
+    fabric_sql_connection_info(fabric_add_derived_targets(record, base))
+  }
+  for (parent_connection in c(
+    parent, paste0("Server=", parent, ",1444;Initial Catalog=LiveSales;")
+  )) {
+    snapshot$properties$connectionString <- "public.datawarehouse.fabric.microsoft.com"
+    expect_identical(resolve()$database, "January")
+    snapshot$properties$connectionString <- paste0(
+      "Server=public.datawarehouse.fabric.microsoft.com;",
+      "Initial Catalog={Sales;Snapshot};"
+    )
+    target <- resolve()
+    expect_identical(target$server, parent)
+    expect_identical(target$database, "Sales;Snapshot")
+  }
+  expect_equal(target$port, 1444L)
+})
+
 test_that("workspace-private snapshots use their parent Warehouse hostname", {
   calls <- character()
   local_mocked_bindings(
