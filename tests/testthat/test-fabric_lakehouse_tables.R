@@ -799,6 +799,25 @@ test_that("catalog loads resolve missing schemas on the workspace endpoint", {
     "", "/schemas/curated/tables/orders/load?beta=true",
     "/schemas/custom/tables/orders/load?beta=true", "", "/tables/orders/load"
   )))
+
+  # A separate workspace record can lack the private endpoint in the catalog.
+  workspace <- list(id = lakehouse_table_test_workspace, type = "Workspace")
+  properties <- list(defaultSchema = "dbo")
+  load_hosts <- function(workspace, ...) {
+    calls <<- character()
+    fabric_lakehouse_load_table(
+      item, "orders", source, workspace = workspace, token = "test", ...
+    )
+    sub("/v1/.*", "", calls)
+  }
+  expect_identical(load_hosts(workspace$id), rep(api, 2L))
+  expect_identical(load_hosts(workspace), rep(api, 2L))
+  workspace$apiEndpoint <- "https://updated.z13.w.api.fabric.microsoft.com"
+  expect_identical(load_hosts(workspace), rep(workspace$apiEndpoint, 2L))
+  expect_identical(
+    load_hosts(workspace, api_base = .fabric_api_base),
+    rep("https://api.fabric.microsoft.com", 2L)
+  )
 })
 
 test_that("lightweight Lakehouses use the same schema for reads and loads", {

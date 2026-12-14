@@ -74,6 +74,9 @@ longer opens the file or contacts the URL.
 * Lakehouses found by `fabric_catalog_search()` or with `detail = FALSE` now
 look up the default schema so reads, loads, and writes use the same table.
 
+* Lakehouse loads and jobs keep the item's private address when the
+workspace you supply has no address of its own.
+
 * If a Lakehouse write loses its connection, the error now helps you check
 the outcome before retrying an append, so you can avoid duplicate rows.
 
