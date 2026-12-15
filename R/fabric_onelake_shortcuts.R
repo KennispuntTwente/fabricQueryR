@@ -234,12 +234,7 @@ fabric_onelake_shortcut_create <- function(
   target_workspace = NULL,
   target_path = NULL,
   target_item_type = NULL,
-  conflict_policy = c(
-    "Abort",
-    "GenerateUniqueName",
-    "CreateOrOverwrite",
-    "OverwriteOnly"
-  ),
+  conflict_policy = "Abort",
   tenant_id = Sys.getenv("FABRICQUERYR_TENANT_ID"),
   client_id = Sys.getenv(
     "FABRICQUERYR_CLIENT_ID",
@@ -310,12 +305,7 @@ fabric_onelake_shortcuts_bulk_create <- function(
   shortcuts,
   workspace = NULL,
   item_type = NULL,
-  conflict_policy = c(
-    "Abort",
-    "GenerateUniqueName",
-    "CreateOrOverwrite",
-    "OverwriteOnly"
-  ),
+  conflict_policy = "Abort",
   tenant_id = Sys.getenv("FABRICQUERYR_TENANT_ID"),
   client_id = Sys.getenv(
     "FABRICQUERYR_CLIENT_ID",
@@ -1208,9 +1198,6 @@ fabric_onelake_shortcut_delete <- function(
 }
 
 .fabric_shortcut_choice <- function(value, choices, name) {
-  if (length(value) > 1L) {
-    value <- value[[1L]]
-  }
   if (
     !is.character(value) ||
       length(value) != 1L ||

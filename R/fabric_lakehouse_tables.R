@@ -537,9 +537,9 @@ fabric_lakehouse_load_table <- function(
   path,
   workspace = NULL,
   schema = NULL,
-  path_type = c("File", "Folder"),
+  path_type = "File",
   format = NULL,
-  mode = c("Overwrite", "Append"),
+  mode = "Overwrite",
   recursive = FALSE,
   header = TRUE,
   delimiter = ",",
@@ -553,7 +553,22 @@ fabric_lakehouse_load_table <- function(
   auth_args = list(),
   api_base = .fabric_api_base
 ) {
-  # 1 Resolve the destination and authentication --------------------------------------------------
+  # 1 Validate load options before looking up the destination -------------------------------------
+
+  settings <- .fabric_lakehouse_load_settings(
+    table = table,
+    path = path,
+    schema = schema,
+    path_type = path_type,
+    format = format,
+    mode = mode,
+    recursive = recursive,
+    header = header,
+    delimiter = delimiter,
+    file_extension = file_extension
+  )
+
+  # 2 Resolve the destination and submit one non-idempotent load ----------------------------------
 
   api_base_supplied <- !missing(api_base)
   base <- fabric_api_base(api_base)
@@ -570,22 +585,7 @@ fabric_lakehouse_load_table <- function(
     base,
     use_workspace_endpoint = !api_base_supplied
   )
-  schema <- schema %||% .fabric_lakehouse_default_schema(target, credential)
-
-  # 2 Validate and submit one non-idempotent load -------------------------------------------------
-
-  settings <- .fabric_lakehouse_load_settings(
-    table = table,
-    path = path,
-    schema = schema,
-    path_type = path_type,
-    format = format,
-    mode = mode,
-    recursive = recursive,
-    header = header,
-    delimiter = delimiter,
-    file_extension = file_extension
-  )
+  settings$schema <- schema %||% .fabric_lakehouse_load_schema(target, credential)
   .fabric_lakehouse_load_submit(
     target,
     settings,
@@ -601,7 +601,7 @@ fabric_lakehouse_write_table <- function(
   data,
   workspace = NULL,
   schema = NULL,
-  mode = c("Overwrite", "Append"),
+  mode = "Overwrite",
   staging_root = "Files/fabricqueryr-staging",
   cleanup = TRUE,
   keep_staging_on_failure = TRUE,
@@ -691,11 +691,7 @@ fabric_lakehouse_write_table <- function(
     base,
     use_workspace_endpoint = !api_base_supplied
   )
-  settings$schema <- settings$schema %||%
-    .fabric_lakehouse_default_schema(target, credential)
-  if (!is.null(settings$schema)) {
-    .fabric_lakehouse_schema_name(settings$schema)
-  }
+  settings$schema <- schema %||% .fabric_lakehouse_load_schema(target, credential)
   staging_path <- paste(
     staging_root,
     .fabric_lakehouse_staging_id(),
@@ -1374,6 +1370,14 @@ fabric_lakehouse_write_table <- function(
     (inherits(record, "fabric_item") && !length(record$properties))
 }
 
+.fabric_lakehouse_load_schema <- function(target, credential) {
+  schema <- .fabric_lakehouse_default_schema(target, credential)
+  if (!is.null(schema)) {
+    .fabric_lakehouse_schema_name(schema)
+  }
+  schema
+}
+
 .fabric_lakehouse_default_schema <- function(target, credential) {
   if (
     !is.null(target$default_schema) ||
@@ -1626,9 +1630,6 @@ fabric_lakehouse_write_table <- function(
 
 # Match public choices case-insensitively while returning service casing
 .fabric_lakehouse_choice <- function(value, choices, name) {
-  if (length(value) > 1L) {
-    value <- value[[1L]]
-  }
   .fabric_lakehouse_nonempty(value, name)
   index <- match(tolower(value), tolower(choices))
   if (is.na(index)) {

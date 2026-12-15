@@ -85,6 +85,9 @@ lose the rest of the text.
 
 ## OneLake
 
+* To prevent accidental overwrites, Lakehouse and Warehouse writes now
+require a single write mode. Shortcuts also require a single conflict policy.
+
 * Lakehouses found by `fabric_catalog_search()` or with `detail = FALSE` now
 look up the default schema so reads, loads, and writes use the same table.
 

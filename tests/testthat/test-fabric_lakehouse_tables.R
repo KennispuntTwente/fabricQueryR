@@ -1090,6 +1090,10 @@ test_that("Lakehouse table inputs fail before requests are sent", {
   }
 
   expect_error(invoke(table = "123"), "table must contain")
+  expect_error(invoke(mode = c("Overwrite", "typo")), "mode.*one non-empty string")
+  expect_error(invoke(mode = c("Overwrite", "Append")), "mode.*one non-empty string")
+  expect_error(invoke(path_type = c("File", "Folder")), "path_type.*one non-empty string")
+  expect_error(invoke(format = c("Csv", "Parquet")), "format.*one non-empty string")
   expect_error(invoke(table = "orders-bad"), "table must contain")
   expect_error(invoke(path = "Tables/orders.csv"), "must be Files or begin")
   expect_error(invoke(path = "files/orders.csv"), "relativePath syntax")

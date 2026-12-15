@@ -469,8 +469,8 @@ fabric_warehouse_write_table <- function(
   workspace = NULL,
   staging_workspace = NULL,
   schema = "dbo",
-  mode = c("Append", "Overwrite"),
-  overwrite_method = c("Truncate", "Drop"),
+  mode = "Append",
+  overwrite_method = "Truncate",
   create_if_missing = FALSE,
   staging_root = "Files/fabricqueryr-staging",
   cleanup = TRUE,
@@ -1188,9 +1188,6 @@ fabric_warehouse_write_table <- function(
 }
 
 .fabric_warehouse_choice <- function(value, choices, name) {
-  if (length(value) > 1L) {
-    value <- value[[1L]]
-  }
   .fabric_warehouse_nonempty(value, name)
   index <- match(tolower(value), tolower(choices))
   if (is.na(index)) {

@@ -325,6 +325,17 @@ test_that("Warehouse table reader resolves and safely quotes its query", {
   )
 })
 
+test_that("Warehouse writes reject conflicting overwrite options before staging", {
+  write <- function(...) {
+    fabric_warehouse_write_table("wh", "orders", data.frame(id = 1L), "staging", ...)
+  }
+  expect_error(write(mode = c("Overwrite", "Append")), "mode.*one non-empty string")
+  expect_error(
+    write(mode = "Overwrite", overwrite_method = c("Drop", "Truncate")),
+    "overwrite_method.*one non-empty string"
+  )
+})
+
 test_that("Warehouse schema and table names reject unsupported spellings", {
   expect_error(
     .fabric_warehouse_identifier("sales/archive", "table"),

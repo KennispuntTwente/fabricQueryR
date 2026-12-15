@@ -581,6 +581,12 @@ test_that("shortcut validation stops unsafe requests locally", {
     )
   }
   expect_error(invoke(conflict_policy = "replace"), "must be one of")
+  policies <- c("CreateOrOverwrite", "Abort")
+  expect_error(invoke(conflict_policy = policies), "conflict_policy.*one non-empty string")
+  expect_error(
+    fabric_onelake_shortcuts_bulk_create(shortcut_test_item(), list(), conflict_policy = policies),
+    "conflict_policy.*one non-empty string"
+  )
   expect_error(
     invoke(target_path = NULL),
     class = "fabric_shortcut_target_error"
