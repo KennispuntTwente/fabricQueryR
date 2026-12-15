@@ -74,6 +74,29 @@ test_that("job status and history reject responses for a different run or item",
   expect_identical(fabric_job_status(job)$id, job$id)
 })
 
+test_that("a pipeline ID accepts either run type and retains it on the handle", {
+  item <- job_test_item("DataPipeline")
+  body <- list(id = job_test_id, itemId = item$id, jobType = "Pipeline", status = "Completed")
+  local_mocked_bindings(
+    .fabric_job_request = function(...) list(status_code = 200L, body = body)
+  )
+  lookup <- function(...) fabric_job_status(job_test_id, item = item, token = "test", ...)
+  core <- lookup()
+  expect_identical(core$job$job_type, "Pipeline")
+  expect_identical(core$job$route, "core")
+  expect_identical(fabric_job_status(core)$status, "Completed")
+  expect_error(lookup(job_type = "Execute"), class = "fabric_job_protocol_error")
+  body$jobType <- "Execute"
+  expect_identical(lookup()$job$job_type, "Execute")
+  expect_error(fabric_job_status(core), "different job type")
+  expect_error(lookup(job_type = "Pipeline"), "different job type")
+  body$jobType <- "SparkJob"
+  expect_error(lookup(), "different job type")
+  body$jobType <- "Pipeline"
+  body$id <- item$id
+  expect_error(lookup(), "different job instance")
+})
+
 test_that("job submission rejects a contradictory explicit workspace", {
   expect_error(
     fabric_job_run(

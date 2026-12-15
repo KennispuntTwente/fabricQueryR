@@ -93,7 +93,8 @@ Omit it when \code{item} is a discovered object containing \code{workspaceId}}
 \code{"Execute"} operation for data pipelines and knows the usual values for
 notebooks and Spark job definitions, so normally omit this unless running
 another item type. Set \code{job_type = "Pipeline"} for a data pipeline only when
-explicitly using Fabric's legacy core job endpoint}
+explicitly using Fabric's legacy core job endpoint. When checking a data
+pipeline by instance ID, omit \code{job_type} to accept either kind of run.}
 
 \item{item_type}{Optional Fabric item type when \code{item} is a GUID. A discovered
 item supplies this automatically. Examples are \code{"Notebook"},

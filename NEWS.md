@@ -17,6 +17,9 @@ from empty objects, and missing records from records with missing fields.
 
 ## Jobs and schedules
 
+* `fabric_job_status()` can now look up a data pipeline run by ID without
+you having to know which Fabric API started it.
+
 * Job and schedule functions now catch conflicting IDs and job types
 before you cancel the wrong run or change the wrong schedule.
 

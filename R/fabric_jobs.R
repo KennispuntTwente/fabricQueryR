@@ -33,7 +33,8 @@
 #'   `"Execute"` operation for data pipelines and knows the usual values for
 #'   notebooks and Spark job definitions, so normally omit this unless running
 #'   another item type. Set `job_type = "Pipeline"` for a data pipeline only when
-#'   explicitly using Fabric's legacy core job endpoint
+#'   explicitly using Fabric's legacy core job endpoint. When checking a data
+#'   pipeline by instance ID, omit `job_type` to accept either kind of run.
 #' @param item_type Optional Fabric item type when `item` is a GUID. A discovered
 #'   item supplies this automatically. Examples are `"Notebook"`,
 #'   `"DataPipeline"`, and `"SparkJobDefinition"`
@@ -2967,6 +2968,7 @@ print.fabric_job_instance <- function(x, ...) {
   context <- unclass(handle)
   context$job <- handle
   context$credential <- credential
+  context$infer_pipeline_type <- is.null(job_type) && identical(route$route, "data_pipeline")
   context
 }
 
@@ -3060,6 +3062,13 @@ print.fabric_job_instance <- function(x, ...) {
       "Fabric returned a malformed job status response: expected a JSON object",
       class = "fabric_job_protocol_error"
     )
+  }
+  # A bare pipeline ID can identify a core run as well as a typed Execute run.
+  # Keep the resolved type on the handle for subsequent waits and cancellation.
+  if (isTRUE(context$infer_pipeline_type) && identical(tolower(body[["jobType"]]), "pipeline")) {
+    context$job_type <- "Pipeline"
+    context$job$job_type <- "Pipeline"
+    context$job$route <- "core"
   }
   .fabric_job_validate_owner(
     context,
