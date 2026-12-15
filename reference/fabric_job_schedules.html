@@ -176,8 +176,10 @@ supplied explicitly</p></dd>
 <dt id="arg-configuration">configuration<a class="anchor" aria-label="anchor" href="#arg-configuration"></a></dt>
 <dd><p>A value returned by
 <code><a href="fabric_job_schedule_config.html">fabric_job_schedule_config()</a></code>. Advanced callers may pass a named list in
-the documented Fabric <code>ScheduleConfig</code> shape. Known types are validated;
-an unknown future <code>type</code> is passed through and remains inspectable.</p></dd>
+the documented Fabric <code>ScheduleConfig</code> shape. In a plain list, start and
+end times are local to <code>localTimeZoneId</code> even with a trailing <code>Z</code>. Use
+<code><a href="fabric_job_schedule_config.html">fabric_job_schedule_config()</a></code> to convert UTC instants to local times.
+Known types are validated. An unknown future <code>type</code> is passed through.</p></dd>
 
 
 <dt id="arg-enabled">enabled<a class="anchor" aria-label="anchor" href="#arg-enabled"></a></dt>

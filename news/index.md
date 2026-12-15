@@ -16,18 +16,23 @@
 
 - [`fabric_livy_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_livy_query.md)
   keeps ordinary JSON results intact, even when fields such as
-  `headers`, `data`, or `schemaVersion` resemble a Spark table.
+  `headers`, `data`, or `schemaVersion` resemble a Spark table. You can
+  also tell empty arrays and objects apart from missing values.
 
 ### Jobs and schedules
 
 - Job and schedule functions now catch item and workspace mix-ups before
   you cancel a job or change a schedule.
 
+- `FabricSemanticModel` objects now catch mix-ups before you check, wait
+  for, or cancel another model’s refresh.
+
 - [`fabric_job_schedule_config()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_schedule_config.md)
   now sends start and end times in the schedule’s time zone. Previously,
   a non-UTC schedule could miss its run because Fabric interpreted UTC
-  boundaries as local times. Start and end times that occur twice or are
-  skipped during a clock change are now rejected.
+  boundaries as local times. Copying a schedule from Fabric also keeps
+  its local start and end times, even when they end in `Z`. Times that
+  occur twice or are skipped during a clock change are rejected.
 
 ### Discovery and connections
 
@@ -37,8 +42,8 @@
   endpoints so you can use `FabricLakehouse` and `FabricGraphQLApi`
   results directly.
   [`fabric_item()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_item.md)
-  keeps private workspace addresses and recognizes My Workspace even
-  when you request tags.
+  keeps private workspace addresses and recognizes My Workspace when you
+  request the item’s default identity.
 
 - [`fabric_catalog_search()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_catalog_search.md)
   checks the number and length of item types before sending a search.
@@ -80,6 +85,10 @@
   [`fabric_graphql_collect()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_graphql_collect.md)
   convert large JSON results to tibbles faster.
 
+- [`fabric_graphql_collect()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_graphql_collect.md)
+  now flags a path to a single object so its fields don’t end up as
+  separate rows.
+
 - [`fabric_function_invoke()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_function_invoke.md)
   reports the HTTP error even when Fabric sends an empty response, so
   you can identify sign-in and permission problems.
@@ -119,6 +128,8 @@
 
 - [`fabric_onelake_download()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_onelake_files.md)
   rejects incomplete responses before they can replace an existing file.
+  If saving fails, the error now explains when you need to download the
+  file again.
 
 - [`fabric_onelake_read_file()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_onelake_object_files.md)
   reads Arrow IPC files without deprecation warnings from newer versions
@@ -144,7 +155,9 @@
 
 - `$ingestion_status()` and `$ingestion_wait()` on `FabricEventhouse`
   and `FabricKqlDatabase` reuse the credential from the ingestion
-  request, so monitoring works with the same identity.
+  request, so monitoring works with the same identity. They also catch
+  mix-ups before you check an ingestion in a different database or
+  Eventhouse.
 
 - Redacted errors also omit calls from the script that ran them, keeping
   sensitive arguments out of error reports.

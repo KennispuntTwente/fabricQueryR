@@ -138,8 +138,11 @@ fabric_job_schedule_delete(
   A value returned by
   [`fabric_job_schedule_config()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_schedule_config.md).
   Advanced callers may pass a named list in the documented Fabric
-  `ScheduleConfig` shape. Known types are validated; an unknown future
-  `type` is passed through and remains inspectable.
+  `ScheduleConfig` shape. In a plain list, start and end times are local
+  to `localTimeZoneId` even with a trailing `Z`. Use
+  [`fabric_job_schedule_config()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_schedule_config.md)
+  to convert UTC instants to local times. Known types are validated. An
+  unknown future `type` is passed through.
 
 - enabled:
 
