@@ -60,6 +60,38 @@ test_that("personal semantic models use My Workspace routes through R6 and lists
   }
 })
 
+test_that("a shared semantic model cannot be redirected to My Workspace", {
+  httr2::local_mocked_responses(function(req) fail("unexpected Power BI request"))
+  record <- pbi_refresh_test_model()
+  expect_true(pbi_resolve_my_workspace(record, TRUE))
+  for (type in c("Workspace", "AdminWorkspace")) {
+    record$workspaceType <- type
+    model <- FabricSemanticModel$new(record, credential = fabric_credential(token = "mock"))
+    expect_error(
+      model$dax_query("EVALUATE ROW()", my_workspace = TRUE),
+      class = "fabric_pbi_target_conflict"
+    )
+    expect_error(
+      model$refresh(mode = "enhanced", my_workspace = TRUE),
+      class = "fabric_pbi_target_conflict"
+    )
+  }
+})
+
+test_that("refresh status requires a matching request ID when returned", {
+  handle <- pbi_refresh_test_handle()
+  handle$id <- "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+  body <- list(status = "Completed")
+  local_mocked_bindings(
+    .pbi_refresh_request = function(...) list(status_code = 200L, body = body)
+  )
+  expect_identical(fabric_pbi_refresh_status(handle)$id, handle$id)
+  body$requestId <- toupper(handle$id)
+  expect_identical(fabric_pbi_refresh_status(handle)$id, handle$id)
+  body$requestId <- pbi_refresh_id
+  expect_error(fabric_pbi_refresh_status(handle), class = "fabric_pbi_refresh_protocol_error")
+})
+
 test_that("a refresh must belong to the receiving model and workspace", {
   record <- pbi_refresh_test_model()
   model <- FabricSemanticModel$new(record, credential = fabric_credential(token = "mock"))

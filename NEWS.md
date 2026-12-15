@@ -23,8 +23,8 @@ you having to know which Fabric API started it.
 * Job and schedule functions now catch conflicting IDs and job types
 before you cancel the wrong run or change the wrong schedule.
 
-* `FabricSemanticModel` objects now catch mix-ups before you check, wait for,
-or cancel another model's refresh.
+* `FabricSemanticModel` objects now catch workspace mix-ups before you query
+or refresh a model and check that you're tracking the right refresh.
 
 * `fabric_job_schedule_config()` now sends start and end times in the
 schedule's time zone. Previously, a non-UTC schedule could miss its run

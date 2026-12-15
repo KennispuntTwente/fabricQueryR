@@ -257,10 +257,7 @@ fabric_pbi_dax_query <- function(
       "the discovered SemanticModel id"
     )
 
-    personal <- tolower(fabric_record_value(
-      discovered, "workspaceType", "workspace_type"
-    ) %||% "") %in% c("personal", "personalgroup")
-    my_workspace <- my_workspace || personal
+    my_workspace <- pbi_resolve_my_workspace(discovered, my_workspace)
     if (!my_workspace) {
       workspace_id <- workspace_id %||% discovered_workspace_id
     }
@@ -1645,6 +1642,18 @@ pbi_dax_response_array <- function(value, name) {
     )
   }
   invisible(value)
+}
+
+# A missing workspace type can be supplied by the caller after discovery.
+pbi_resolve_my_workspace <- function(discovered, my_workspace) {
+  type <- tolower(fabric_record_value(discovered, "workspaceType", "workspace_type") %||% "")
+  if (my_workspace && type %in% c("workspace", "adminworkspace")) {
+    .fabric_abort(
+      "my_workspace = TRUE conflicts with the semantic model's shared workspace",
+      class = "fabric_pbi_target_conflict"
+    )
+  }
+  my_workspace || type %in% c("personal", "personalgroup")
 }
 
 # Reject different explicit and discovered IDs for one target field. Returns

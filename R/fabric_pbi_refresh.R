@@ -784,10 +784,7 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
       "dataset_id",
       "the discovered SemanticModel id"
     )
-    personal <- tolower(fabric_record_value(
-      discovered, "workspaceType", "workspace_type"
-    ) %||% "") %in% c("personal", "personalgroup")
-    my_workspace <- my_workspace || personal
+    my_workspace <- pbi_resolve_my_workspace(discovered, my_workspace)
     if (!my_workspace) {
       workspace_id <- workspace_id %||% discovered_workspace_id
     }
@@ -1526,6 +1523,13 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
   received_at = Sys.time()
 ) {
   .pbi_refresh_object(body, "refresh detail")
+  request_id <- body[["requestId"]]
+  if (
+    !is.null(request_id) &&
+      (!is.character(request_id) || !identical(tolower(request_id), tolower(refresh$id)))
+  ) {
+    .pbi_refresh_protocol_abort("the returned requestId does not match the requested refresh")
+  }
   refresh$retry_after <- retry_after
   refresh$next_poll_at <- if (is.null(retry_after)) {
     NULL
@@ -1562,8 +1566,8 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
   details_url <- .pbi_refresh_details_url(refresh)
   structure(
     list(
-      id = body$requestId %||% refresh$id,
-      request_id = body$requestId %||% refresh$id,
+      id = refresh$id,
+      request_id = refresh$id,
       dataset_id = refresh$dataset_id,
       workspace_id = refresh$workspace_id,
       my_workspace = refresh$my_workspace,
