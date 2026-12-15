@@ -145,6 +145,36 @@ test_that("personal refresh handles retain their route across lifecycle calls", 
   )))
 })
 
+test_that("KQL status and wait reject a different database or ingestion endpoint", {
+  calls <- 0L
+  local_mocked_bindings(.httr2_perform = function(req, ...) {
+    calls <<- calls + 1L
+    kusto_ingestion_test_response(kusto_ingestion_test_status(succeeded = 1L), url = req$url)
+  })
+  uri <- "https://ingest-cluster.kusto.fabric.microsoft.com"
+  item <- function(type, name, endpoint = uri) {
+    record <- r6_test_record(type)$as_list()
+    record$displayName <- name
+    record$properties <- list(ingestionServiceUri = endpoint)
+    fabric_r6_record(record, class(record), fabric_credential(token = "mock"))
+  }
+  status <- item("KQLDatabase", "Telemetry")$ingestion_status("saved", table = "Raw")
+  sales <- item("KQLDatabase", "Sales")
+  other <- item("Eventhouse", "Other", "https://ingest-other.kusto.fabric.microsoft.com")
+  for (handle in list(status, status$ingestion)) {
+    for (method in c("ingestion_status", "ingestion_wait")) {
+      expect_error(sales[[method]](handle), "different KQL database")
+      expect_error(other[[method]](handle), "different KQL ingestion endpoint")
+    }
+  }
+  expect_identical(calls, 1L)
+
+  house <- item("Eventhouse", "Shared", paste0(toupper(uri), ":443/"))
+  light <- item("KQLDatabase", "telemetry", NULL)
+  expect_identical(house$ingestion_status(status)$state, "Succeeded")
+  expect_identical(light$ingestion_wait(status$ingestion)$state, "Succeeded")
+})
+
 test_that("catalog objects retain workspace API and OneLake routing metadata", {
   api <- "https://workspace.z13.api.fabric.microsoft.com"
   dfs <- "https://workspace.z13.dfs.fabric.microsoft.com"

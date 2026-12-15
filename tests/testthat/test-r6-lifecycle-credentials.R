@@ -60,6 +60,7 @@ test_that("R6 KQL status methods preserve ingestion execution credentials", {
     table = "Events"
   )
   record <- r6_test_record("KQLDatabase")$as_list()
+  record$displayName <- target$database
   record$ingestion_service_uri <- target$url
   database <- fabric_r6_record(record, class(record), discovery)
   ingestion <- kusto_ingestion_handle(

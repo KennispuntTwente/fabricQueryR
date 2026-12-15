@@ -1154,10 +1154,14 @@ FabricKqlItem <- R6::R6Class(
   private = list(
     ingestion_call = function(ingestion, wait, dots) {
       args <- list(ingestion = ingestion, wait = wait)
-      if (
-        !inherits(ingestion, "fabric_kql_ingestion") &&
-          !inherits(ingestion, "fabric_kql_ingestion_status")
-      ) {
+      handle <- if (inherits(ingestion, "fabric_kql_ingestion_status")) {
+        ingestion$ingestion
+      } else {
+        ingestion
+      }
+      if (inherits(handle, "fabric_kql_ingestion")) {
+        kusto_validate_ingestion_owner(handle, private$record)
+      } else {
         args$cluster <- self
       }
       private$invoke(

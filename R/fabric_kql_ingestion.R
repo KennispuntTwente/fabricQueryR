@@ -550,6 +550,47 @@ print.fabric_kql_ingestion_status <- function(x, ...) {
   invisible(x)
 }
 
+# An Eventhouse can host several databases. Only a database item fixes the name.
+kusto_ingestion_item_target <- function(record) {
+  type <- tolower(fabric_record_value(record, "type") %||% "")
+  if (!type %in% c("eventhouse", "kqldatabase")) {
+    .fabric_abort(
+      "cluster discovery record must be an Eventhouse or KQLDatabase item"
+    )
+  }
+  list(
+    url = fabric_record_value(record, "ingestion_service_uri", "ingestionServiceUri"),
+    database = if (type == "kqldatabase") {
+      fabric_record_value(record, "database_name", "displayName", "display_name")
+    }
+  )
+}
+
+# Compare only known fields so lightweight discovery can still resume a handle.
+kusto_validate_ingestion_owner <- function(handle, record) {
+  item <- kusto_ingestion_item_target(record)
+  origin <- function(url) sub("(:443)?/*$", "", tolower(trimws(url)))
+  if (
+    !is.null(item$url) && !is.null(handle$endpoint) &&
+      !identical(origin(item$url), origin(handle$endpoint))
+  ) {
+    .fabric_abort(
+      "This ingestion belongs to a different KQL ingestion endpoint",
+      class = c("fabric_kql_target_conflict", "fabric_kql_ingestion_error")
+    )
+  }
+  if (
+    !is.null(item$database) && !is.null(handle$database) &&
+      !identical(tolower(trimws(item$database)), tolower(handle$database))
+  ) {
+    .fabric_abort(
+      "This ingestion belongs to a different KQL database",
+      class = c("fabric_kql_target_conflict", "fabric_kql_ingestion_error")
+    )
+  }
+  invisible(TRUE)
+}
+
 # Resolve an ingestion URI or discovery record. Returns a trusted service root
 # plus validated database and table names used by submission and status calls
 kusto_resolve_ingestion_target <- function(
@@ -559,31 +600,15 @@ kusto_resolve_ingestion_target <- function(
 ) {
   record <- fabric_as_record(cluster)
   if (!is.null(record)) {
-    type <- tolower(fabric_record_value(record, "type") %||% "")
-    if (!type %in% c("eventhouse", "kqldatabase")) {
-      .fabric_abort(
-        "cluster discovery record must be an Eventhouse or KQLDatabase item"
-      )
-    }
-    cluster <- fabric_record_value(
-      record,
-      "ingestion_service_uri",
-      "ingestionServiceUri"
-    )
+    item <- kusto_ingestion_item_target(record)
+    cluster <- item$url
     if (is.null(cluster)) {
       .fabric_abort(paste0(
         "This KQL discovery record does not contain an ingestion-service URI; ",
         "retrieve workload details with $details() or fabric_item(detail = TRUE)"
       ))
     }
-    if (is.null(database) && identical(type, "kqldatabase")) {
-      database <- fabric_record_value(
-        record,
-        "database_name",
-        "displayName",
-        "display_name"
-      )
-    }
+    database <- database %||% item$database
   }
 
   endpoint <- kusto_ingestion_optional_text(cluster, "cluster", required = TRUE)

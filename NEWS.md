@@ -120,7 +120,8 @@ Fabric OneLake address, even with an explicit token.
 
 * `$ingestion_status()` and `$ingestion_wait()` on `FabricEventhouse` and
 `FabricKqlDatabase` reuse the credential from the ingestion request, so
-monitoring works with the same identity.
+monitoring works with the same identity. They also catch mix-ups before
+you check an ingestion in a different database or Eventhouse.
 
 * Redacted errors also omit calls from the script that ran them, keeping
 sensitive arguments out of error reports.
