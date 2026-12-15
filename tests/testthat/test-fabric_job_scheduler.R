@@ -151,10 +151,9 @@ test_that("schedule boundaries must identify exactly one instant", {
 })
 
 test_that("legacy instants convert once and local boundaries round trip across DST", {
-  old <- list(
-    type = "Daily", times = "08:00", localTimeZoneId = "W. Europe Standard Time",
-    startDateTime = "2026-01-01T10:00:00Z", endDateTime = "2026-07-01T10:00:00Z"
-  )
+  old <- scheduler_test_configuration("Daily")
+  old$startDateTime <- "2026-01-01T10:00:00Z"
+  old$endDateTime <- "2026-07-01T10:00:00Z"
   config <- .fabric_job_schedule_configuration(old)
   expect_identical(config$startDateTime, "2026-01-01T11:00:00")
   expect_identical(config$endDateTime, "2026-07-01T12:00:00")
@@ -623,6 +622,41 @@ test_that("unknown future schedule types use the documented escape hatch", {
   expect_equal(payload$configuration, configuration)
   expect_equal(schedule$type, "EventDriven")
   expect_equal(schedule$configuration$source$kind, "OneLakeEvent")
+})
+
+test_that("copying raw Fabric schedules preserves local times in winter and summer", {
+  item <- scheduler_test_item()
+  raw <- list(
+    type = "Weekly", times = list("09:30"), weekdays = list("Monday"),
+    localTimeZoneId = "W. Europe Standard Time",
+    startDateTime = "2027-01-01T09:00:00Z", endDateTime = "2027-07-01T10:00:00Z"
+  )
+  original <- scheduler_test_response(configuration = raw)
+  sent <- list()
+  local_mocked_bindings(
+    .httr2_collection = function(...) list(original),
+    .fabric_job_request = function(method, ..., payload = NULL) {
+      if (method == "GET") return(list(status_code = 200L, body = original))
+      sent[[method]] <<- payload$configuration
+      list(
+        status_code = if (method == "POST") 201L else 200L,
+        body = scheduler_test_response(configuration = payload$configuration)
+      )
+    }
+  )
+  fetched <- fabric_job_schedules(item, token = "mock")[[1L]]
+  created <- fabric_job_schedule_create(item, fetched$raw$configuration, token = "mock")
+  updated <- fabric_job_schedule_update(
+    item, fetched, configuration = fetched$raw$configuration, token = "mock"
+  )
+  expect_identical(fetched$raw$configuration, raw)
+  expect_identical(unclass(sent$POST), fetched$configuration)
+  expect_identical(unclass(sent$PATCH), fetched$configuration)
+  expect_equal(created$start_time, as.POSIXct("2027-01-01 08:00:00", tz = "UTC"))
+  expect_equal(updated$end_time, as.POSIXct("2027-07-01 08:00:00", tz = "UTC"))
+
+  raw$startDateTime <- "2027-03-28T02:30:00Z"
+  expect_error(fabric_job_schedule_create(item, raw, token = "mock"), "nonexistent")
 })
 
 test_that("fetched schedule configurations can be edited and resubmitted", {

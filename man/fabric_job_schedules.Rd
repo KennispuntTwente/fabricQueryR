@@ -114,8 +114,10 @@ supplied explicitly}
 
 \item{configuration}{A value returned by
 \code{\link[=fabric_job_schedule_config]{fabric_job_schedule_config()}}. Advanced callers may pass a named list in
-the documented Fabric \code{ScheduleConfig} shape. Known types are validated;
-an unknown future \code{type} is passed through and remains inspectable.}
+the documented Fabric \code{ScheduleConfig} shape. In a plain list, start and
+end times are local to \code{localTimeZoneId} even with a trailing \code{Z}. Use
+\code{\link[=fabric_job_schedule_config]{fabric_job_schedule_config()}} to convert UTC instants to local times.
+Known types are validated. An unknown future \code{type} is passed through.}
 
 \item{enabled}{Whether the schedule is enabled. Fabric can automatically
 disable schedules after repeated failures; updating one with

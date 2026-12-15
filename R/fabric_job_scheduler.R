@@ -253,7 +253,7 @@ fabric_job_schedule_config <- function(
     }
   }
 
-  .fabric_job_schedule_configuration(configuration)
+  .fabric_job_schedule_configuration(configuration, from_builder = TRUE)
 }
 
 #' Manage Microsoft Fabric item schedules
@@ -282,8 +282,10 @@ fabric_job_schedule_config <- function(
 #'   documented `job_type` explicitly.
 #' @param configuration A value returned by
 #'   [fabric_job_schedule_config()]. Advanced callers may pass a named list in
-#'   the documented Fabric `ScheduleConfig` shape. Known types are validated;
-#'   an unknown future `type` is passed through and remains inspectable.
+#'   the documented Fabric `ScheduleConfig` shape. In a plain list, start and
+#'   end times are local to `localTimeZoneId` even with a trailing `Z`. Use
+#'   [fabric_job_schedule_config()] to convert UTC instants to local times.
+#'   Known types are validated. An unknown future `type` is passed through.
 #' @param enabled Whether the schedule is enabled. Fabric can automatically
 #'   disable schedules after repeated failures; updating one with
 #'   `enabled = TRUE` explicitly restarts it.
@@ -1014,8 +1016,10 @@ print.fabric_job_schedule <- function(x, ...) {
   configuration
 }
 
-.fabric_job_schedule_configuration <- function(configuration) {
+.fabric_job_schedule_configuration <- function(configuration, from_builder = FALSE) {
   if (inherits(configuration, "fabric_job_schedule_config")) {
+    # Saved configurations from 1.0.x stored UTC instants with a trailing Z.
+    from_builder <- TRUE
     class(configuration) <- NULL
   }
   .fabric_job_named_list(configuration, "configuration")
@@ -1028,6 +1032,9 @@ print.fabric_job_schedule <- function(x, ...) {
     return(configuration)
   }
   configuration$type <- .fabric_schedule_types[[type_index]]
+  if (!from_builder) {
+    configuration <- .fabric_job_schedule_return_configuration(configuration)
+  }
   schedule_fields <- c(
     "interval",
     "times",

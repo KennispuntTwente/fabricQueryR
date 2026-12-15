@@ -23,8 +23,9 @@ or cancel another model's refresh.
 
 * `fabric_job_schedule_config()` now sends start and end times in the
 schedule's time zone. Previously, a non-UTC schedule could miss its run
-because Fabric interpreted UTC boundaries as local times. Start and end times
-that occur twice or are skipped during a clock change are now rejected.
+because Fabric interpreted UTC boundaries as local times. Copying a schedule
+from Fabric also keeps its local start and end times, even when they end in
+`Z`. Times that occur twice or are skipped during a clock change are rejected.
 
 ## Discovery and connections
 
