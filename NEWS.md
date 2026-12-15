@@ -11,7 +11,8 @@
 This overrides the discovered endpoint and keeps the same sign-in.
 
 * `fabric_livy_query()` keeps ordinary JSON results intact, even when fields
-such as `headers`, `data`, or `schemaVersion` resemble a Spark table.
+such as `headers`, `data`, or `schemaVersion` resemble a Spark table. You can
+also tell empty arrays and objects apart from missing values.
 
 ## Jobs and schedules
 

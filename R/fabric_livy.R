@@ -1163,14 +1163,17 @@ fabric_livy_parse_json <- function(value) {
     return(lapply(value, .fabric_livy_simplify_json))
   }
 
-  # Arrays of records become tibbles; every column chooses its own safe type.
+  # Empty arrays and objects would both become all-missing rows. Keep them
+  # as list elements, along with objects whose keys cannot be indexed by name.
   column_names <- unique(unlist(lapply(value, names), use.names = FALSE))
   records <- length(column_names) &&
     all(vapply(
       value,
       function(record) {
+        keys <- names(record)
         is.null(record) ||
-          (is.list(record) && (!length(record) || !is.null(names(record))))
+          (is.list(record) && length(keys) > 0L &&
+            all(nzchar(keys)) && !anyDuplicated(keys))
       },
       logical(1)
     ))

@@ -2856,6 +2856,21 @@ test_that("generic Livy record arrays keep mixed list columns and missing cells"
   expect_identical(result$array, list(1L, 2L, NULL, NULL))
 })
 
+test_that("generic Livy JSON keeps empty arrays, objects and nulls distinct", {
+  value <- fabric_livy_decode_json(
+    '[{"value":[]},{"value":{}},{"value":null},{"value":{"id":7}}]'
+  )
+  result <- fabric_livy_parse_output_data(list("application/json" = value))
+  expect_s3_class(result, "tbl_df")
+  empty_object <- structure(list(), names = character())
+  expect_identical(result$value, list(list(), empty_object, NULL, list(id = 7L)))
+
+  for (json in c('[[],{"id":7}]', '[{},{"id":7}]', '[{"":1},{"id":7}]')) {
+    decoded <- fabric_livy_decode_json(json)
+    expect_identical(fabric_livy_parse_json(decoded), decoded)
+  }
+})
+
 test_that("generic Livy simplification keeps compatible vectors and matrices usable", {
   value <- fabric_livy_decode_json(paste0(
     '{"numbers":[1,1.0000000000000002,null,1.7976931348623157e308],',
