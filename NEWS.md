@@ -18,6 +18,9 @@ such as `headers`, `data`, or `schemaVersion` resemble a Spark table.
 * Job and schedule functions now catch item and workspace mix-ups before
 you cancel a job or change a schedule.
 
+* `FabricSemanticModel` objects now catch mix-ups before you check, wait for,
+or cancel another model's refresh.
+
 * `fabric_job_schedule_config()` now sends start and end times in the
 schedule's time zone. Previously, a non-UTC schedule could miss its run
 because Fabric interpreted UTC boundaries as local times. Start and end times

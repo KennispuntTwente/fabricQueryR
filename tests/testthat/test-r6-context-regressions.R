@@ -60,6 +60,45 @@ test_that("personal semantic models use My Workspace routes through R6 and lists
   }
 })
 
+test_that("a refresh must belong to the receiving model and workspace", {
+  record <- pbi_refresh_test_model()
+  model <- FabricSemanticModel$new(record, credential = fabric_credential(token = "mock"))
+  refresh <- pbi_refresh_test_handle()
+  calls <- 0L
+  local_mocked_bindings(.pbi_refresh_request = function(...) {
+    calls <<- calls + 1L
+    list(status_code = 202L)
+  })
+
+  for (field in c("dataset_id", "workspace_id")) {
+    other <- refresh
+    other[[field]] <- "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+    detail <- structure(list(refresh = other), class = "fabric_pbi_refresh_detail")
+    for (handle in list(other, detail)) {
+      expect_error(model$refresh_status(handle), class = "fabric_pbi_target_conflict")
+      expect_error(
+        model$refresh_wait(handle, cancel_on_timeout = TRUE),
+        class = "fabric_pbi_target_conflict"
+      )
+      expect_error(model$refresh_cancel(handle), class = "fabric_pbi_target_conflict")
+    }
+  }
+
+  personal <- pbi_refresh_test_handle(my_workspace = TRUE)
+  record$workspaceType <- "Workspace"
+  shared_model <- FabricSemanticModel$new(record)
+  expect_error(shared_model$refresh_cancel(personal), class = "fabric_pbi_target_conflict")
+  record$workspaceType <- "PersonalGroup"
+  personal_model <- FabricSemanticModel$new(record)
+  expect_error(personal_model$refresh_cancel(refresh), class = "fabric_pbi_target_conflict")
+  expect_identical(calls, 0L)
+
+  # With no discovered workspace type the caller can explicitly use My Workspace.
+  expect_true(model$refresh_cancel(personal))
+  expect_true(shared_model$refresh_cancel(refresh))
+  expect_identical(calls, 2L)
+})
+
 test_that("personal refresh handles retain their route across lifecycle calls", {
   urls <- character()
   httr2::local_mocked_responses(function(req) {

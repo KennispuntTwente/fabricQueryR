@@ -1283,16 +1283,9 @@ FabricSemanticModel <- R6::R6Class(
     #' @param ... Arguments forwarded to [fabric_pbi_refresh_status()].
     #' @returns A `fabric_pbi_refresh_detail` record.
     refresh_status = function(refresh, ...) {
-      args <- list(refresh = refresh)
-      if (
-        !inherits(refresh, "fabric_pbi_refresh") &&
-          !inherits(refresh, "fabric_pbi_refresh_detail")
-      ) {
-        args$connstr <- self
-      }
       private$invoke(
         fabric_pbi_refresh_status,
-        args = args,
+        args = private$refresh_args(refresh),
         dots = list(...),
         inherit_api_base = FALSE
       )
@@ -1305,7 +1298,7 @@ FabricSemanticModel <- R6::R6Class(
     refresh_wait = function(refresh, ...) {
       private$invoke(
         fabric_pbi_refresh_wait,
-        args = list(refresh = refresh),
+        args = private$refresh_args(refresh, allow_id = FALSE),
         dots = list(...),
         inherit_api_base = FALSE
       )
@@ -1316,19 +1309,47 @@ FabricSemanticModel <- R6::R6Class(
     #' @param ... Arguments forwarded to [fabric_pbi_refresh_cancel()].
     #' @returns `TRUE`, invisibly, when cancellation is accepted.
     refresh_cancel = function(refresh, ...) {
-      args <- list(refresh = refresh)
-      if (
-        !inherits(refresh, "fabric_pbi_refresh") &&
-          !inherits(refresh, "fabric_pbi_refresh_detail")
-      ) {
-        args$connstr <- self
-      }
       private$invoke(
         fabric_pbi_refresh_cancel,
-        args = args,
+        args = private$refresh_args(refresh),
         dots = list(...),
         inherit_api_base = FALSE
       )
+    }
+  ),
+  private = list(
+    refresh_args = function(refresh, allow_id = TRUE) {
+      args <- list(refresh = refresh)
+      handle <- if (inherits(refresh, "fabric_pbi_refresh_detail")) {
+        refresh$refresh
+      } else {
+        refresh
+      }
+      if (!inherits(handle, "fabric_pbi_refresh")) {
+        if (allow_id) args$connstr <- self
+        return(args)
+      }
+
+      pbi_reject_conflicting_id(
+        handle$dataset_id, private$value("id"),
+        "Refresh dataset ID", "this semantic model"
+      )
+      pbi_reject_conflicting_id(
+        handle$workspace_id, private$value("workspaceId", "workspace_id"),
+        "Refresh workspace ID", "this semantic model's workspace"
+      )
+      # My Workspace handles have no workspace ID to compare.
+      type <- tolower(private$value("workspaceType", "workspace_type") %||% "")
+      if (
+        (type %in% c("personal", "personalgroup") && isFALSE(handle$my_workspace)) ||
+          (type %in% c("workspace", "adminworkspace") && isTRUE(handle$my_workspace))
+      ) {
+        .fabric_abort(
+          "The refresh and this semantic model belong to different workspaces",
+          class = "fabric_pbi_target_conflict"
+        )
+      }
+      args
     }
   )
 )
