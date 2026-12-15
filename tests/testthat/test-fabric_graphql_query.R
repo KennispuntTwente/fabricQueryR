@@ -1234,6 +1234,28 @@ test_that("fabric_graphql_collect binds evolving nested rows exactly", {
   )
 })
 
+test_that("GraphQL row paths must select arrays, even on later pages", {
+  page <- function(value) {
+    graphql_parse_response(fabric_json_parse(
+      paste0('{"data":{"product":', value, '}}'), simplifyVector = FALSE
+    ))
+  }
+  empty <- page("[]")
+  valid <- page('[{"supplier":{"id":7},"category":{"id":8}}]')
+  pages <- graphql_pages_result(list(empty, valid), list(), complete = TRUE)
+  rows <- fabric_graphql_collect(pages, "product")
+  expect_equal(nrow(rows), 1L)
+  expect_identical(rows$supplier[[1L]]$id, 7L)
+
+  for (value in c('{"supplier":{"id":7},"category":{"id":8}}', "{}", "42")) {
+    pages <- graphql_pages_result(list(empty, page(value)), list(), complete = TRUE)
+    expect_error(
+      fabric_graphql_collect(pages, "product"),
+      "path 'product' must point to an array of rows on page 2"
+    )
+  }
+})
+
 test_that("fabric_graphql_collect handles empty and partial-error pages", {
   empty <- graphql_parse_response(list(
     data = list(products = list(items = list()))

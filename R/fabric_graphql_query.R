@@ -1153,9 +1153,9 @@ graphql_collect_page_rows <- function(pages, path) {
       ))
     }
     page_rows <- located$value
-    if (!is.list(page_rows)) {
+    if (!is.list(page_rows) || !is.null(names(page_rows))) {
       .fabric_abort(sprintf(
-        "GraphQL row path '%s' must contain a list on page %d",
+        "GraphQL row path '%s' must point to an array of rows on page %d",
         paste(path, collapse = "."),
         page_number
       ))
