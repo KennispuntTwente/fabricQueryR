@@ -579,9 +579,13 @@ kusto_validate_ingestion_owner <- function(handle, record) {
       class = c("fabric_kql_target_conflict", "fabric_kql_ingestion_error")
     )
   }
+  kusto_validate_ingestion_database(item$database, handle$database)
+}
+
+kusto_validate_ingestion_database <- function(expected, database) {
   if (
-    !is.null(item$database) && !is.null(handle$database) &&
-      !identical(tolower(trimws(item$database)), tolower(handle$database))
+    !is.null(expected) && !is.null(database) &&
+      !identical(tolower(trimws(expected)), tolower(database))
   ) {
     .fabric_abort(
       "This ingestion belongs to a different KQL database",
@@ -608,7 +612,11 @@ kusto_resolve_ingestion_target <- function(
         "retrieve workload details with $details() or fabric_item(detail = TRUE)"
       ))
     }
-    database <- database %||% item$database
+    if (!is.null(database)) {
+      database <- kusto_ingestion_target_name(database, "database")
+      kusto_validate_ingestion_database(item$database, database)
+    }
+    database <- item$database %||% database
   }
 
   endpoint <- kusto_ingestion_optional_text(cluster, "cluster", required = TRUE)

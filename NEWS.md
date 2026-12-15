@@ -60,6 +60,9 @@ when it shares a server with the live Warehouse.
 * `fabric_kql_query()` preserves all digits and trailing zeros in decimal
 columns, even when Fabric returns them as numbers.
 
+* KQL database objects now reject a conflicting database name before
+ingestion so you don't write to the wrong database.
+
 * `fabric_pbi_dax_query()` and `fabric_graphql_collect()` convert large JSON
 results to tibbles faster.
 

@@ -160,6 +160,18 @@ test_that("KQL status and wait reject a different database or ingestion endpoint
   }
   status <- item("KQLDatabase", "Telemetry")$ingestion_status("saved", table = "Raw")
   sales <- item("KQLDatabase", "Sales")
+  expect_error(
+    sales$ingest("Raw", "https://example.test/events.csv", "csv", database = "Other"),
+    class = "fabric_kql_target_conflict"
+  )
+  expect_error(
+    sales$write_table("Raw", data.frame(id = 1L), database = "Other"),
+    class = "fabric_kql_target_conflict"
+  )
+  expect_error(
+    sales$ingestion_status("saved", table = "Raw", database = "Other"),
+    class = "fabric_kql_target_conflict"
+  )
   other <- item("Eventhouse", "Other", "https://ingest-other.kusto.fabric.microsoft.com")
   for (handle in list(status, status$ingestion)) {
     for (method in c("ingestion_status", "ingestion_wait")) {
@@ -170,6 +182,8 @@ test_that("KQL status and wait reject a different database or ingestion endpoint
   expect_identical(calls, 1L)
 
   house <- item("Eventhouse", "Shared", paste0(toupper(uri), ":443/"))
+  expect_identical(kusto_resolve_ingestion_target(house, "Other", "Raw")$database, "Other")
+  expect_identical(kusto_resolve_ingestion_target(sales, " sales ", "Raw")$database, "Sales")
   light <- item("KQLDatabase", "telemetry", NULL)
   expect_identical(house$ingestion_status(status)$state, "Succeeded")
   expect_identical(light$ingestion_wait(status$ingestion)$state, "Succeeded")
