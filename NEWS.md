@@ -99,7 +99,8 @@ or table appear missing.
 so it won't delete a new file created at the same path.
 
 * `fabric_onelake_download()` rejects incomplete responses before they can
-replace an existing file.
+replace an existing file. If saving fails, the error now explains when
+you need to download the file again.
 
 * `fabric_onelake_read_file()` reads Arrow IPC files without deprecation
 warnings from newer versions of Arrow.

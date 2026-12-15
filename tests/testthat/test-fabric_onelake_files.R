@@ -1468,8 +1468,10 @@ test_that("failed atomic replacement leaves the original destination intact", {
   writeBin(charToRaw("original"), dest)
   rename_calls <- 0L
   destination_was_present <- FALSE
+  staged <- NULL
   local_mocked_bindings(
     .httr2_perform = function(req, download_path = NULL, ...) {
+      staged <<- download_path
       writeBin(charToRaw("replacement"), download_path)
       onelake_test_response(body = charToRaw("replacement"), url = req$url)
     },
@@ -1494,6 +1496,9 @@ test_that("failed atomic replacement leaves the original destination intact", {
   ))
 
   expect_s3_class(error, "fabric_onelake_atomic_commit_unavailable")
+  expect_match(conditionMessage(error), "Retry the download")
+  expect_false(grepl("staged file", conditionMessage(error), fixed = TRUE))
+  expect_false(file.exists(staged))
   expect_equal(
     readChar(dest, nchars = 8L, useBytes = TRUE),
     "original"

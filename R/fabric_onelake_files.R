@@ -2060,9 +2060,9 @@ onelake_commit_download <- function(temporary, dest, overwrite) {
     .fabric_abort("Destination became a directory during download")
   }
   .fabric_abort(
-    paste0(
-      "Could not atomically commit the downloaded file; the staged file and ",
-      "any existing destination were left unchanged"
+    paste(
+      "Could not save the download atomically. Any existing destination",
+      "was left unchanged. Retry the download to a different location."
     ),
     class = "fabric_onelake_atomic_commit_unavailable"
   )
