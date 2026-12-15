@@ -451,6 +451,8 @@ fabric_warehouse_table <- function(
     return(NULL)
   }
   list(
+    workspace = target$workspace,
+    item = target$item,
     table = pieces[[length(pieces)]],
     schema = if (length(pieces) == 3L) pieces[[2L]] else NULL
   )
@@ -484,6 +486,8 @@ fabric_warehouse_table <- function(
   )
   row <- .fabric_onelake_table_row(
     record,
+    workspace_id = context$workspace_id,
+    item_id = context$item_id,
     schema_name = table_target$schema,
     schema_record = list(name = table_target$schema),
     fabric_record = .fabric_lakehouse_match_fabric_table(

@@ -28,7 +28,9 @@ fabric_lakehouse_read_table(
 returned by \code{\link[=fabric_lakehouses]{fabric_lakehouses()}}. A discovered object is recommended
 because it carries its workspace ID and default schema.}
 
-\item{table}{Table name or one row returned by \code{\link[=fabric_lakehouse_tables]{fabric_lakehouse_tables()}}.}
+\item{table}{Table name or one row returned by \code{\link[=fabric_lakehouse_tables]{fabric_lakehouse_tables()}}.
+A row must belong to this Lakehouse. To read a table with the same name
+in a different Lakehouse, pass its name instead.}
 
 \item{workspace}{Workspace GUID, exact display name, or discovered workspace.
 Omit it when \code{lakehouse} is a discovered object containing \code{workspaceId}.}

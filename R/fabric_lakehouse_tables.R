@@ -245,6 +245,8 @@ NULL
 #'   returned by [fabric_lakehouses()]. A discovered object is recommended
 #'   because it carries its workspace ID and default schema.
 #' @param table Table name or one row returned by [fabric_lakehouse_tables()].
+#'   A row must belong to this Lakehouse. To read a table with the same name
+#'   in a different Lakehouse, pass its name instead.
 #' @param workspace Workspace GUID, exact display name, or discovered workspace.
 #'   Omit it when `lakehouse` is a discovered object containing `workspaceId`.
 #' @param schema Optional schema. A table record supplies the physical location
@@ -366,7 +368,7 @@ fabric_lakehouse_read_table <- function(
   if (!is.null(table_record)) {
     table <- fabric_record_value(table_record, "name", "table")
     table_schema <- fabric_record_value(table_record, "schema")
-    storage_target <- .fabric_onelake_table_storage_target(table_record)
+    storage_target <- .fabric_lakehouse_table_storage(table_record, lakehouse, workspace)
     if (!schema_supplied && !is.null(storage_target)) {
       table <- storage_target$table
       # An explicit empty schema keeps a physical Tables/<name> location.
@@ -395,6 +397,44 @@ fabric_lakehouse_read_table <- function(
     limit = limit,
     result = result
   )
+}
+
+# The catalog owns the table. A shortcut's storage can belong to another item.
+.fabric_lakehouse_table_storage <- function(record, lakehouse, workspace) {
+  storage <- .fabric_onelake_table_storage_target(record)
+  metadata <- record[["schema_metadata"]]
+  catalog <- metadata$item_id %||% metadata$catalog_name %||%
+    record[["raw"]]$catalog_name %||% record[["catalog_name"]]
+  owner <- metadata$workspace_id
+  item <- fabric_as_record(lakehouse)
+  item_id <- item$id %||% lakehouse
+  workspace_id <- fabric_record_value(item %||% list(), "workspaceId", "workspace_id") %||%
+    fabric_as_record(workspace)$id %||% workspace
+
+  # Names and GUIDs cannot be compared without an extra discovery request.
+  different <- function(left, right) {
+    if (!is.character(left) || !is.character(right) ||
+        length(left) != 1L || length(right) != 1L || is.na(left) || is.na(right)) {
+      return(FALSE)
+    }
+    identical(fabric_is_guid(left), fabric_is_guid(right)) && tolower(left) != tolower(right)
+  }
+  stored_item <- sub("\\.Lakehouse$", "", storage$item, ignore.case = TRUE)
+  item_id <- sub("\\.Lakehouse$", "", item_id, ignore.case = TRUE)
+  if (
+    different(catalog %||% stored_item, item_id) ||
+      different(owner %||% storage$workspace, workspace_id)
+  ) {
+    .fabric_abort(
+      "The table belongs to a different Lakehouse or workspace",
+      class = c("fabric_lakehouse_read_error", "fabric_delta_error")
+    )
+  }
+  if (different(catalog, stored_item) || different(owner, storage$workspace)) {
+    # Read through the local shortcut name, never the source table's name.
+    return(NULL)
+  }
+  storage
 }
 
 #' @rdname fabric_lakehouse_tables
@@ -1011,6 +1051,8 @@ fabric_lakehouse_write_table <- function(
       }
       rows[[length(rows) + 1L]] <- .fabric_onelake_table_row(
         record,
+        workspace_id = workspace_id,
+        item_id = item_id,
         schema_name = table_schema,
         schema_record = schema_records[[schema_index]],
         fabric_record = .fabric_lakehouse_match_fabric_table(
@@ -1118,11 +1160,15 @@ fabric_lakehouse_write_table <- function(
 # Build the normalized row while preserving columns and all unknown raw fields
 .fabric_onelake_table_row <- function(
   record,
+  workspace_id,
+  item_id,
   schema_name,
   schema_record,
   fabric_record
 ) {
   resolved_schema <- record$schema_name %||% schema_name
+  schema_record$item_id <- item_id
+  schema_record$workspace_id <- workspace_id
   list(
     name = as.character(record$name),
     schema = as.character(resolved_schema),

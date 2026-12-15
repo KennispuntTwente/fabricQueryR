@@ -246,6 +246,63 @@ test_that("Lakehouse reader resolves discovered item and table records", {
   expect_identical(captured$schema, "explicit")
 })
 
+test_that("Lakehouse reads reject table rows owned by a different item or workspace", {
+  item <- lakehouse_table_test_item()
+  other <- lakehouse_table_test_operation
+  calls <- 0L
+  local_mocked_bindings(fabric_onelake_read_delta_table = function(...) {
+    calls <<- calls + 1L
+    list(...)
+  })
+  table <- tibble::tibble(
+    name = "orders", schema = "sales",
+    location = paste0(
+      "abfss://", item$workspaceId, "@onelake.dfs.fabric.microsoft.com/",
+      other, "/Tables/source/other_orders"
+    )
+  )
+  expect_error(fabric_lakehouse_read_table(item, table), class = "fabric_lakehouse_read_error")
+  expect_error(
+    fabric_lakehouse_read_table(other, table, workspace = list(id = other), schema = "explicit"),
+    "different Lakehouse or workspace"
+  )
+  table$location <- "https://onelake.dfs.fabric.microsoft.com/Team/Sales.Lakehouse/Tables/orders"
+  expect_error(
+    fabric_lakehouse_read_table("Other", table, workspace = "Team"),
+    class = "fabric_lakehouse_read_error"
+  )
+  expect_identical(calls, 0L)
+  expect_identical(
+    fabric_lakehouse_read_table("Sales.Lakehouse", table, workspace = "Team")$schema,
+    ""
+  )
+})
+
+test_that("discovery preserves the owner and local name of an external table", {
+  item <- lakehouse_table_test_item()
+  other <- lakehouse_table_test_operation
+  local_mocked_bindings(
+    .httr2_json = function(...) {
+      list(
+        name = "orders", schema_name = "sales", table_type = "External",
+        storage_location = paste0(
+          "https://onelake.dfs.fabric.microsoft.com/", item$workspaceId, "/",
+          other, "/Tables/source/other_orders"
+        )
+      )
+    },
+    fabric_onelake_read_delta_table = function(...) list(...)
+  )
+  table <- fabric_lakehouse_table(item, "orders", schema = "sales", token = "test")
+  expect_error(
+    fabric_lakehouse_read_table(other, table, workspace = item$workspaceId),
+    class = "fabric_lakehouse_read_error"
+  )
+  read <- fabric_lakehouse_read_table(item, table)
+  expect_identical(read$table_path, "orders")
+  expect_identical(read$schema, "sales")
+})
+
 test_that("Lakehouse reader accepts names and explicit schema", {
   captured <- NULL
   local_mocked_bindings(

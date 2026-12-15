@@ -91,6 +91,9 @@ require a single write mode. Shortcuts also require a single conflict policy.
 * Lakehouses found by `fabric_catalog_search()` or with `detail = FALSE` now
 look up the default schema so reads, loads, and writes use the same table.
 
+* `fabric_lakehouse_read_table()` catches table selections from another
+Lakehouse before you read the wrong data.
+
 * Lakehouse loads and jobs keep the item's private address when the
 workspace you supply has no address of its own.
 
