@@ -136,7 +136,9 @@ by a schedule function for the same workspace, item, and job type.}
 \code{fabric_job_schedules()} returns a list of \code{fabric_job_schedule}
 records. Create and update return one such record. Delete invisibly returns
 \code{TRUE}. Records expose normalized common fields and retain the complete
-service response in \code{raw}.
+service response in \code{raw}. If a local start or end time occurs twice or
+is skipped during a clock change, the corresponding UTC time is \code{NA}
+with a warning. The local time remains available in \code{configuration}.
 }
 \description{
 List, create, update, or delete recurring schedules for a supported Fabric

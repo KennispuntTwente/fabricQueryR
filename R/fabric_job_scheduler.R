@@ -299,7 +299,9 @@ fabric_job_schedule_config <- function(
 #' @return `fabric_job_schedules()` returns a list of `fabric_job_schedule`
 #'   records. Create and update return one such record. Delete invisibly returns
 #'   `TRUE`. Records expose normalized common fields and retain the complete
-#'   service response in `raw`.
+#'   service response in `raw`. If a local start or end time occurs twice or
+#'   is skipped during a clock change, the corresponding UTC time is `NA`
+#'   with a warning. The local time remains available in `configuration`.
 #' @details
 #' List operations need an item read permission. Create and update require item
 #' execute and read-write permissions; delete requires item read-write
@@ -1207,16 +1209,7 @@ print.fabric_job_schedule <- function(x, ...) {
     local <- format(instant, pattern, tz = zone)
   }
 
-  # Try the offsets on either side of a possible clock change. Parsing a
-  # local time directly can silently choose one occurrence or skip a gap.
-  wall <- .fabric_job_time(local)
-  probes <- wall + c(-86400, 0, 86400)
-  clocks <- as.POSIXct(
-    format(probes, pattern, tz = zone), format = pattern, tz = "UTC"
-  )
-  offsets <- unique(as.numeric(clocks) - as.numeric(probes))
-  candidates <- wall - offsets
-  matches <- candidates[format(candidates, pattern, tz = zone) == local]
+  matches <- .fabric_schedule_instants(local, zone)
   if (length(matches) != 1L) {
     .fabric_abort(
       sprintf(
@@ -1229,26 +1222,56 @@ print.fabric_job_schedule <- function(x, ...) {
   matches
 }
 
+# Try offsets on both sides of a clock change. A direct local-time parse
+# can silently choose one occurrence or skip a gap.
+.fabric_schedule_instants <- function(local, zone) {
+  pattern <- "%Y-%m-%dT%H:%M:%S"
+  wall <- .fabric_job_time(local)
+  probes <- wall + c(-86400, 0, 86400)
+  clocks <- as.POSIXct(
+    format(probes, pattern, tz = zone), format = pattern, tz = "UTC"
+  )
+  offsets <- unique(as.numeric(clocks) - as.numeric(probes))
+  candidates <- wall - offsets
+  candidates[format(candidates, pattern, tz = zone) == local]
+}
+
 .fabric_schedule_time <- function(value, configuration) {
   if (is.null(value) || !configuration$type %in% .fabric_schedule_types) {
     return(.fabric_job_time(value))
   }
   zone <- .fabric_schedule_zone(configuration$localTimeZoneId)
-  if (!is.character(value) || length(value) != 1L || is.na(value)) {
+  if (
+    !is.character(value) || length(value) != 1L || is.na(value) ||
+      !grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?$", value)
+  ) {
     .fabric_abort(
       "Fabric returned a malformed schedule timestamp",
       class = "fabric_job_schedule_protocol_error"
     )
   }
-  time <- as.POSIXct(value, format = "%Y-%m-%dT%H:%M:%OS", tz = zone)
-  if (is.na(time)) {
-    .fabric_abort(
+  # Resolve the whole second first so fractional seconds don't affect the
+  # comparison of wall-clock times on either side of the transition.
+  local <- substr(value, 1L, 19L)
+  matches <- tryCatch(
+    .fabric_schedule_instants(local, zone),
+    fabric_job_protocol_error = function(error) .fabric_abort(
       "Fabric returned an invalid local schedule time",
-      class = "fabric_job_schedule_protocol_error"
+      class = "fabric_job_schedule_protocol_error",
+      parent = error
     )
+  )
+  if (length(matches) != 1L) {
+    .fabric_warn(
+      sprintf(
+        "Schedule time %s is %s in %s. Returning NA for the UTC time.",
+        value, if (length(matches)) "ambiguous" else "nonexistent", zone
+      ),
+      class = "fabric_schedule_time_warning"
+    )
+    return(as.POSIXct(NA_character_, tz = "UTC"))
   }
-  attr(time, "tzone") <- "UTC"
-  time
+  matches + as.numeric(paste0("0", substring(value, 20L)))
 }
 
 .fabric_schedule_utc <- function(value, name) {

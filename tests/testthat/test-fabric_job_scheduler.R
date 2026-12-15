@@ -150,6 +150,47 @@ test_that("schedule boundaries must identify exactly one instant", {
   expect_identical(.fabric_job_schedule_configuration(config)$interval, 1L)
 })
 
+test_that("listing schedules preserves ambiguous and skipped local times without guessing UTC", {
+  original <- scheduler_test_response()
+  original$configuration$endDateTime <- "2027-01-01T10:00:00.250Z"
+  local_mocked_bindings(.httr2_collection = function(...) list(original))
+  times <- c(ambiguous = "2026-10-25T02:10:01Z", nonexistent = "2026-03-29T02:30:00")
+  for (reason in names(times)) {
+    original$configuration$startDateTime <- times[[reason]]
+    expect_warning(
+      records <- fabric_job_schedules(scheduler_test_item(), token = "mock"),
+      reason, class = "fabric_schedule_time_warning"
+    )
+    record <- records[[1L]]
+    expect_identical(record$raw, original)
+    expect_s3_class(record$start_time, "POSIXct")
+    expect_true(is.na(record$start_time))
+    expect_equal(record$end_time, as.POSIXct("2027-01-01 09:00:00", tz = "UTC") + 0.25)
+    expect_error(.fabric_job_schedule_configuration(record$configuration), reason)
+  }
+  original$configuration$startDateTime <- "2026-05-01T12:30:00+blah"
+  expect_error(
+    fabric_job_schedules(scheduler_test_item(), token = "mock"),
+    class = "fabric_job_schedule_protocol_error"
+  )
+})
+
+test_that("a schedule with an ambiguous end time can still be disabled", {
+  current <- scheduler_test_response()
+  current$configuration$endDateTime <- "2026-10-25T02:15:00Z"
+  local_mocked_bindings(.fabric_job_request = function(method, ..., payload = NULL) {
+    if (method == "GET") return(list(status_code = 200L, body = current))
+    expect_identical(method, "PATCH")
+    expect_identical(payload$configuration$endDateTime, "2026-10-25T02:15:00")
+    list(status_code = 200L, body = c(list(id = current$id), payload))
+  })
+  disabled <- suppressWarnings(fabric_job_schedule_update(
+    scheduler_test_item(), current$id, enabled = FALSE, token = "test"
+  ))
+  expect_false(disabled$enabled)
+  expect_true(is.na(disabled$end_time))
+})
+
 test_that("legacy instants convert once and local boundaries round trip across DST", {
   old <- scheduler_test_configuration("Daily")
   old$startDateTime <- "2026-01-01T10:00:00Z"

@@ -26,7 +26,9 @@ or cancel another model's refresh.
 schedule's time zone. Previously, a non-UTC schedule could miss its run
 because Fabric interpreted UTC boundaries as local times. Copying a schedule
 from Fabric also keeps its local start and end times, even when they end in
-`Z`. Times that occur twice or are skipped during a clock change are rejected.
+`Z`. Start and end times that occur twice or are skipped during a clock
+change are rejected. For existing schedules, R warns and shows `NA`
+instead of guessing the UTC time.
 
 ## Discovery and connections
 
