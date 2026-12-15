@@ -923,10 +923,9 @@ fabric_typed_item_list <- function(workspace, .type, .detail, ...) {
 # Add workspace-specific API and OneLake endpoints to `record`. Returns the
 # updated item record for the discovery functions
 fabric_add_workspace_endpoints <- function(record, workspace, previous = NULL) {
-  record$workspaceApiEndpoint <- record$workspaceApiEndpoint %||%
-    fabric_record_value(
-      workspace$raw, "apiEndpoint", "api_endpoint", "workspaceApiEndpoint"
-    )
+  record$workspaceApiEndpoint <- fabric_record_value(
+    workspace$raw, "apiEndpoint", "api_endpoint", "workspaceApiEndpoint"
+  ) %||% record$workspaceApiEndpoint
   onelake <- workspace$raw$oneLakeEndpoints %||%
     workspace$raw$one_lake_endpoints
   if (is.list(onelake)) {

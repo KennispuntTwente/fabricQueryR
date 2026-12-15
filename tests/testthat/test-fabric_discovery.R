@@ -390,6 +390,35 @@ test_that("plain catalog records keep private routing through item lookups", {
   expect_true(all(startsWith(urls[5:6], paste0(api, "/v1/"))))
 })
 
+test_that("a refreshed Lakehouse uses the current workspace endpoint for both load APIs", {
+  api <- "https://new.z13.api.fabric.microsoft.com"
+  old <- lakehouse_table_test_item()
+  old$workspaceApiEndpoint <- "https://old.z13.api.fabric.microsoft.com"
+  workspace <- list(id = old$workspaceId, apiEndpoint = api)
+  urls <- character()
+  httr2::local_mocked_responses(function(req) {
+    urls <<- c(urls, req$url)
+    if (identical(httr2::req_get_method(req), "GET")) {
+      return(lakehouse_table_test_response(
+        old[c("id", "workspaceId", "type", "properties")], url = req$url
+      ))
+    }
+    lakehouse_table_test_response(
+      status = 202L, url = req$url,
+      headers = list("x-ms-operation-id" = lakehouse_table_test_operation)
+    )
+  })
+  refreshed <- fabric_item(workspace, old, token = "test")
+  expect_identical(refreshed$workspaceApiEndpoint, api)
+  refreshed$load_table("orders", "Files/orders.csv")
+  fabric_lakehouse_load_table(refreshed, "orders", "Files/orders.csv", token = "test")
+  expect_length(urls, 3L)
+  expect_true(all(startsWith(urls, paste0(api, "/v1/"))))
+  explicit <- "https://explicit.api.fabric.microsoft.com/v1"
+  refreshed$load_table("orders", "Files/orders.csv", api_base = explicit)
+  expect_true(startsWith(urls[[4L]], explicit))
+})
+
 test_that("requesting the default identity retains My Workspace on an item refresh", {
   id <- "11111111-1111-4111-8111-111111111111"
   core <- list(

@@ -33,8 +33,9 @@ from Fabric also keeps its local start and end times, even when they end in
 * `fabric_catalog_search()` skips table entries and returns the workspaces and
 items it finds. It preserves workspace-specific addresses and adds Livy and
 GraphQL endpoints so you can use `FabricLakehouse` and `FabricGraphQLApi`
-results directly. `fabric_item()` keeps private workspace addresses and
-recognizes My Workspace when you request the item's default identity.
+results directly. `fabric_item()` uses the workspace's current private address
+when refreshing an item and keeps the previous address if none is supplied.
+It also recognizes My Workspace when you request the item's default identity.
 
 * `fabric_catalog_search()` checks the number and length of item types before
 sending a search. The help now explains how to filter by workspace.
