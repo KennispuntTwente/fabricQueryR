@@ -306,6 +306,7 @@ fabric_warehouse_read_table <- function(
     require_sql = TRUE,
     argument = "warehouse"
   )
+  .fabric_onelake_table_storage(table_record, destination)
 
   fabric_sql_query(
     server = destination$record,

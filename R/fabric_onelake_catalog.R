@@ -170,6 +170,7 @@ fabric_lakehouse_table <- function(
     argument = "lakehouse",
     storage_token = storage_token
   )
+  .fabric_onelake_table_storage(table, context)
   table_target <- .fabric_onelake_table_target(
     table,
     schema,
@@ -219,6 +220,7 @@ fabric_warehouse_table <- function(
     argument = "warehouse",
     storage_token = storage_token
   )
+  .fabric_onelake_table_storage(table, context)
   table_target <- .fabric_onelake_table_target(
     table,
     schema,
@@ -413,6 +415,57 @@ fabric_warehouse_table <- function(
   schema <- schema %||% default_schema %||% "dbo"
   .fabric_lakehouse_nonempty(schema, "schema")
   list(table = table, schema = schema)
+}
+
+# A shortcut's physical location can differ from its catalog owner. Check the
+# owner first and only use a physical path local to that item.
+.fabric_onelake_table_storage <- function(table, target, lakehouse_read = FALSE) {
+  record <- if (is.data.frame(table)) fabric_as_record(table) else table
+  if (!is.list(record)) {
+    return(NULL)
+  }
+  storage <- .fabric_onelake_table_storage_target(record)
+  metadata <- record[["schema_metadata"]]
+  raw <- record[["raw"]]
+  catalog <- if (is.list(metadata)) fabric_record_value(metadata, "item_id", "catalog_name")
+  owner <- if (is.list(metadata)) fabric_record_value(metadata, "workspace_id")
+  if (is.null(catalog) && is.list(raw)) {
+    catalog <- fabric_record_value(raw, "catalog_name")
+  }
+  catalog <- catalog %||% fabric_record_value(record, "catalog_name")
+
+  # Names and GUIDs cannot be compared without an extra discovery request.
+  different <- function(left, right) {
+    if (!is.character(left) || !is.character(right) ||
+        length(left) != 1L || length(right) != 1L || is.na(left) || is.na(right)) {
+      return(FALSE)
+    }
+    identical(fabric_is_guid(left), fabric_is_guid(right)) && tolower(left) != tolower(right)
+  }
+  item_name <- function(value) {
+    sub("\\.(Lakehouse|Warehouse|MirroredDatabase)$", "", value, ignore.case = TRUE)
+  }
+  stored_item <- item_name(storage$item)
+  if (
+    different(catalog %||% stored_item, item_name(target$item_id)) ||
+      different(owner %||% storage$workspace, target$workspace_id)
+  ) {
+    .fabric_abort(
+      if (lakehouse_read) {
+        "The table belongs to a different Lakehouse or workspace"
+      } else {
+        "The table belongs to a different OneLake item or workspace"
+      },
+      class = c(
+        "fabric_onelake_table_target_conflict",
+        if (lakehouse_read) c("fabric_lakehouse_read_error", "fabric_delta_error")
+      )
+    )
+  }
+  if (different(catalog, stored_item) || different(owner, storage$workspace)) {
+    return(NULL)
+  }
+  storage
 }
 
 # Recover a table's physical OneLake layout from the authoritative catalog

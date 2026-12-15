@@ -179,6 +179,7 @@ fabric_mirrored_database_table <- function(
     table_api_base,
     storage_token
   )
+  .fabric_onelake_table_storage(table, context)
   table_target <- .fabric_onelake_table_target(
     table,
     schema,
@@ -228,7 +229,7 @@ fabric_mirrored_database_read_table <- function(
     schema,
     context$default_schema
   )
-  storage_target <- .fabric_onelake_table_storage_target(table)
+  storage_target <- .fabric_onelake_table_storage(table, context)
   if (!schema_supplied && !is.null(storage_target)) {
     table_target <- storage_target
   }

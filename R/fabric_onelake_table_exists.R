@@ -137,6 +137,7 @@ fabric_onelake_table_exists <- function(
     table_api_base = table_api_base,
     storage_token = storage_token
   )
+  .fabric_onelake_table_storage(table, context)
   .fabric_onelake_exists(
     context,
     schema = table_target$schema,

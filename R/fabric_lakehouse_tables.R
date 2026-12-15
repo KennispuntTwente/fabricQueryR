@@ -368,7 +368,12 @@ fabric_lakehouse_read_table <- function(
   if (!is.null(table_record)) {
     table <- fabric_record_value(table_record, "name", "table")
     table_schema <- fabric_record_value(table_record, "schema")
-    storage_target <- .fabric_lakehouse_table_storage(table_record, lakehouse, workspace)
+    target <- list(
+      item_id = lakehouse_record$id %||% lakehouse,
+      workspace_id = fabric_record_value(lakehouse_record, "workspaceId", "workspace_id") %||%
+        fabric_as_record(workspace)$id %||% workspace
+    )
+    storage_target <- .fabric_onelake_table_storage(table_record, target, lakehouse_read = TRUE)
     if (!schema_supplied && !is.null(storage_target)) {
       table <- storage_target$table
       # An explicit empty schema keeps a physical Tables/<name> location.
@@ -397,44 +402,6 @@ fabric_lakehouse_read_table <- function(
     limit = limit,
     result = result
   )
-}
-
-# The catalog owns the table. A shortcut's storage can belong to another item.
-.fabric_lakehouse_table_storage <- function(record, lakehouse, workspace) {
-  storage <- .fabric_onelake_table_storage_target(record)
-  metadata <- record[["schema_metadata"]]
-  catalog <- metadata$item_id %||% metadata$catalog_name %||%
-    record[["raw"]]$catalog_name %||% record[["catalog_name"]]
-  owner <- metadata$workspace_id
-  item <- fabric_as_record(lakehouse)
-  item_id <- item$id %||% lakehouse
-  workspace_id <- fabric_record_value(item %||% list(), "workspaceId", "workspace_id") %||%
-    fabric_as_record(workspace)$id %||% workspace
-
-  # Names and GUIDs cannot be compared without an extra discovery request.
-  different <- function(left, right) {
-    if (!is.character(left) || !is.character(right) ||
-        length(left) != 1L || length(right) != 1L || is.na(left) || is.na(right)) {
-      return(FALSE)
-    }
-    identical(fabric_is_guid(left), fabric_is_guid(right)) && tolower(left) != tolower(right)
-  }
-  stored_item <- sub("\\.Lakehouse$", "", storage$item, ignore.case = TRUE)
-  item_id <- sub("\\.Lakehouse$", "", item_id, ignore.case = TRUE)
-  if (
-    different(catalog %||% stored_item, item_id) ||
-      different(owner %||% storage$workspace, workspace_id)
-  ) {
-    .fabric_abort(
-      "The table belongs to a different Lakehouse or workspace",
-      class = c("fabric_lakehouse_read_error", "fabric_delta_error")
-    )
-  }
-  if (different(catalog, stored_item) || different(owner, storage$workspace)) {
-    # Read through the local shortcut name, never the source table's name.
-    return(NULL)
-  }
-  storage
 }
 
 #' @rdname fabric_lakehouse_tables
