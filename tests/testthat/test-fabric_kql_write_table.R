@@ -1057,6 +1057,35 @@ test_that("KQL writer service policy explicitly bypasses the decimal guard", {
   expect_identical(reached_creation, TRUE)
 })
 
+test_that("KQL management uses the cluster paired with the ingestion target", {
+  sales <- list(
+    id = "sales", type = "KQLDatabase", displayName = "Sales",
+    query_service_uri = "https://alpha.kusto.fabric.microsoft.com",
+    ingestion_service_uri = "https://ingest-alpha.kusto.fabric.microsoft.com"
+  )
+  target <- kusto_resolve_ingestion_target(sales, NULL, "Orders")
+  resolve <- function(other, cluster = sales) {
+    kusto_write_management_target(cluster, target, other)
+  }
+  beta <- "https://beta.kusto.fabric.microsoft.com"
+  expect_error(resolve(beta), class = "fabric_kql_target_conflict")
+  expect_error(resolve(beta, target$url), class = "fabric_kql_target_conflict")
+  other <- sales
+  other$id <- "other"
+  expect_error(resolve(other), class = "fabric_kql_target_conflict")
+  other <- sales
+  other$ingestion_service_uri <- "https://other.example.test"
+  expect_error(resolve(other), class = "fabric_kql_target_conflict")
+  expect_identical(resolve(paste0(sales$query_service_uri, ":443/v1/rest/query"))$database, "Sales")
+  house <- list(id = "house", type = "Eventhouse", queryServiceUri = sales$query_service_uri)
+  expect_identical(resolve(house), resolve(NULL))
+  custom <- kusto_resolve_ingestion_target("https://custom.test", "Sales", "Orders")
+  expect_identical(
+    kusto_write_management_target(custom$url, custom, "https://queries.test")$url,
+    "https://queries.test/v2/rest/query"
+  )
+})
+
 test_that("KQL table creation protects management endpoint and identifiers", {
   target <- kusto_resolve_ingestion_target(
     "https://ingest.example.test",

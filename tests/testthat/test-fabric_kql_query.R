@@ -250,6 +250,17 @@ test_that("KQL table reader validates projections and limits before querying", {
   expect_equal(calls, 0L)
 })
 
+test_that("KQL database objects and listed tables reject conflicting database names", {
+  sales <- list(
+    id = "sales", type = "KQLDatabase", displayName = "Sales",
+    query_service_uri = "https://alpha.kusto.fabric.microsoft.com"
+  )
+  expect_identical(kusto_resolve_target(sales, " sales ")$database, "Sales")
+  expect_error(kusto_resolve_target(sales, "Research"), class = "fabric_kql_target_conflict")
+  row <- tibble::tibble(name = "Orders", database = "Research")
+  expect_error(fabric_kql_read_table(sales, row), class = "fabric_kql_target_conflict")
+})
+
 test_that("KQL targets normalize direct and discovered coordinates", {
   direct <- kusto_resolve_target(
     "https://cluster.kusto.fabric.microsoft.com/",

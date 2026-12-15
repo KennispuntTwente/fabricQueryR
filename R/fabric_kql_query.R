@@ -339,6 +339,10 @@ fabric_kql_read_table <- function(
     table_record <- table
   }
   if (!is.null(table_record)) {
+    owner <- fabric_record_value(table_record, "database")
+    if (!is.null(owner)) {
+      kusto_validate_database(owner, kusto_resolve_target(cluster, database)$database)
+    }
     table <- fabric_record_value(
       table_record,
       "name",
@@ -654,8 +658,13 @@ kusto_resolve_target <- function(
       ))
     }
 
-    if (is.null(database) && identical(type, "kqldatabase")) {
-      database <- fabric_record_value(record, "displayName", "display_name")
+    if (identical(type, "kqldatabase")) {
+      name <- fabric_record_value(record, "database_name", "displayName", "display_name")
+      if (!is.null(database)) {
+        database <- kusto_ingestion_target_name(database, "database")
+        kusto_validate_database(name, database)
+      }
+      database <- name %||% database
     }
   }
 
