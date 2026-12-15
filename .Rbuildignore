@@ -30,3 +30,4 @@ playground/*
 ^check-review$
 ^RELEASE-CHECKLIST\.md$
 ^tests/fixtures/livy-batch-java\.jar$
+^tests/fixtures/review-.*\.md$
