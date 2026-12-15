@@ -156,7 +156,7 @@ fabric_job_schedule_delete(
 - schedule_id:
 
   Schedule GUID, or a `fabric_job_schedule` record returned by a
-  schedule function.
+  schedule function for the same workspace, item, and job type.
 
 - confirm:
 

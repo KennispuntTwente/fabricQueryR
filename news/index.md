@@ -15,10 +15,13 @@
   sign-in.
 
 - [`fabric_livy_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_livy_query.md)
-  keeps ordinary JSON results with `headers` and `data` fields intact,
-  even when they resemble a Spark table.
+  keeps ordinary JSON results intact, even when fields such as
+  `headers`, `data`, or `schemaVersion` resemble a Spark table.
 
-### Job schedules
+### Jobs and schedules
+
+- Job and schedule functions now catch item and workspace mix-ups before
+  you cancel a job or change a schedule.
 
 - [`fabric_job_schedule_config()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_schedule_config.md)
   now sends start and end times in the schedule’s time zone. Previously,
@@ -81,12 +84,26 @@
   reports the HTTP error even when Fabric sends an empty response, so
   you can identify sign-in and permission problems.
 
+### JSON results
+
+- Long text in a result no longer causes later IDs and decimal values to
+  lose digits.
+
+- File names and URLs in JSON results stay as text. Reading a result no
+  longer opens the file or contacts the URL.
+
+- JSON results containing a NUL character now raise an error so you
+  don’t lose the rest of the text.
+
 ### OneLake
 
 - Lakehouses found by
   [`fabric_catalog_search()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_catalog_search.md)
   or with `detail = FALSE` now look up the default schema so reads,
   loads, and writes use the same table.
+
+- Lakehouse loads and jobs keep the item’s private address when the
+  workspace you supply has no address of its own.
 
 - If a Lakehouse write loses its connection, the error now helps you
   check the outcome before retrying an append, so you can avoid
@@ -128,6 +145,9 @@
 - `$ingestion_status()` and `$ingestion_wait()` on `FabricEventhouse`
   and `FabricKqlDatabase` reuse the credential from the ingestion
   request, so monitoring works with the same identity.
+
+- Redacted errors also omit calls from the script that ran them, keeping
+  sensitive arguments out of error reports.
 
 ## fabricQueryR 1.0.1
 
