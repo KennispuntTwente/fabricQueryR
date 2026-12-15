@@ -69,6 +69,11 @@
 #' compute; sharing is not guaranteed. The helper waits for the result and
 #' releases its execution context on exit in either mode. To manage a session
 #' across several calls, use [fabric_livy_session()]
+#' @section JSON results:
+#' When an array mixes individual values with nested arrays, the nested
+#' arrays stay as lists. For an array of records, the `null_rows` attribute
+#' gives the positions of JSON `null` rows, so you can distinguish them from
+#' records with missing fields.
 #' @section Tabular column names:
 #' Duplicate SQL aliases and joined column names are repaired with
 #' `make.unique(names, sep = "...")`: for example, `id, id` becomes
@@ -1052,13 +1057,13 @@ fabric_livy_abort_batch <- function(response) {
 
 # Convert a completed statement `response` into a stable result. Returns parsed
 # output plus raw data, timing, and statement identity
-fabric_livy_output <- function(response, started_local, completed_local, url) {
+fabric_livy_output <- function(response, started_local, completed_local, url, kind = NULL) {
   fabric_livy_response_object(response, "statement response")
   out <- response$output %||% list()
   fabric_livy_response_object(out, "statement output")
   data <- out$data %||% list()
   fabric_livy_response_object(data, "statement output data")
-  parsed <- fabric_livy_parse_output_data(data)
+  parsed <- fabric_livy_parse_output_data(data, strict_sql = identical(kind, "sql"))
   structure(
     list(
       id = response$id,
@@ -1090,7 +1095,7 @@ fabric_livy_output <- function(response, started_local, completed_local, url) {
 
 # Detect and parse common Livy output shapes in `data`. Returns a tibble, decoded
 # JSON object, character output, or `NULL`
-fabric_livy_parse_output_data <- function(data) {
+fabric_livy_parse_output_data <- function(data, strict_sql = FALSE) {
   fabric_livy_response_object(data, "statement output data")
   table_mime <- "application/vnd.livy.table.v1+json"
   if (!is.null(data[[table_mime]])) {
@@ -1098,7 +1103,7 @@ fabric_livy_parse_output_data <- function(data) {
   }
 
   if (!is.null(data[["application/json"]])) {
-    return(fabric_livy_parse_json(data[["application/json"]]))
+    return(fabric_livy_parse_json(data[["application/json"]], strict_sql))
   }
 
   if (!is.null(data[["text/plain"]])) {
@@ -1107,7 +1112,7 @@ fabric_livy_parse_output_data <- function(data) {
   mime_types <- names(data) %||% character()
   json_mime <- mime_types[grepl("(?:/json|\\+json)$", mime_types)]
   if (length(json_mime)) {
-    return(fabric_livy_parse_json(data[[json_mime[[1L]]]]))
+    return(fabric_livy_parse_json(data[[json_mime[[1L]]]], strict_sql))
   }
   text_mime <- mime_types[grepl("^text/", mime_types)]
   if (length(text_mime)) {
@@ -1137,8 +1142,8 @@ fabric_livy_response_object <- function(value, name) {
 }
 
 # Simplify already decoded JSON without coercing mixed scalars to character.
-fabric_livy_parse_json <- function(value) {
-  table <- fabric_livy_parse_sql_json(value)
+fabric_livy_parse_json <- function(value, strict_sql = FALSE) {
+  table <- fabric_livy_parse_sql_json(value, strict_sql)
   if (!is.null(table)) {
     return(table)
   }
@@ -1182,10 +1187,15 @@ fabric_livy_parse_json <- function(value) {
       cells <- lapply(value, function(record) record[[name]])
       .fabric_livy_simplify_json(cells, simplify_matrix = FALSE)
     })
-    return(tibble::new_tibble(
+    result <- tibble::new_tibble(
       stats::setNames(columns, column_names),
       nrow = length(value)
-    ))
+    )
+    null_rows <- which(vapply(value, is.null, logical(1)))
+    if (length(null_rows)) {
+      attr(result, "null_rows") <- null_rows
+    }
+    return(result)
   }
 
   value <- lapply(value, function(cell) {
@@ -1206,6 +1216,11 @@ fabric_livy_parse_json <- function(value) {
     return(fabric_livy_simplify_column(value))
   }
 
+  # Simplifying a singleton array next to a scalar would erase its shape.
+  arrays <- vapply(present, function(cell) is.list(cell) && is.null(names(cell)), logical(1))
+  if (any(arrays) && !all(arrays)) {
+    return(value)
+  }
   out <- lapply(value, .fabric_livy_simplify_json)
   atomic <- all(vapply(out, is.atomic, logical(1)))
   types <- unique(vapply(out, typeof, character(1)))
@@ -1376,7 +1391,7 @@ fabric_livy_restore_decimal_cell <- function(value, lexical, type) {
 
 # Decode Spark SQL's schema-and-data JSON `value`. Returns a typed tibble or
 # `NULL` when the value is not this output format
-fabric_livy_parse_sql_json <- function(value) {
+fabric_livy_parse_sql_json <- function(value, strict_sql = TRUE) {
   if (is.character(value) && length(value) == 1L) {
     value <- try(
       fabric_livy_decode_json(
@@ -1392,7 +1407,9 @@ fabric_livy_parse_sql_json <- function(value) {
     return(NULL)
   }
   fields <- value[["schema"]][["fields"]]
-  if (!is.list(fields)) {
+  if (!is.list(fields) || !is.null(names(fields))) {
+    # Other languages can return ordinary objects with schema.type and data.
+    if (!strict_sql) return(NULL)
     .fabric_abort(
       "Livy returned malformed Spark SQL output: schema fields must be an array",
       class = "fabric_livy_protocol_error"

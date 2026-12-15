@@ -493,7 +493,8 @@ FabricLivySession <- R6::R6Class(
         response = response,
         url = paste0(endpoint, "/", response$id),
         credential = fabric_livy_handle_credential(private$credential_ref),
-        verbose = self$verbose
+        verbose = self$verbose,
+        kind = kind
       )
     },
 
@@ -749,8 +750,9 @@ FabricLivyStatement <- R6::R6Class(
     #' @param url Statement lifecycle URL
     #' @param credential Internal authentication credential
     #' @param verbose Whether to emit lifecycle messages
+    #' @param kind Language used to submit the statement
     #' @returns A new statement object
-    initialize = function(session, response, url, credential, verbose = TRUE) {
+    initialize = function(session, response, url, credential, verbose = TRUE, kind = NULL) {
       id <- as.character(response$id %||% "")
       fabric_livy_check_string(id, "Livy statement response id")
       self$id <- response$id
@@ -760,6 +762,7 @@ FabricLivyStatement <- R6::R6Class(
       self$started_local <- Sys.time()
       self$verbose <- verbose
       private$session <- session
+      private$kind <- kind
       credential_reference <- fabric_livy_credential_reference(credential)
       private$credential_ref <- credential_reference$reference
       private$credential_key <- credential_reference$key
@@ -920,7 +923,8 @@ FabricLivyStatement <- R6::R6Class(
         response,
         started_local = self$started_local,
         completed_local = self$completed_local,
-        url = self$url
+        url = self$url,
+        kind = private$kind
       ))
     },
 
@@ -939,6 +943,7 @@ FabricLivyStatement <- R6::R6Class(
   ),
   private = list(
     session = NULL,
+    kind = NULL,
     credential_ref = NULL,
     credential_key = NULL
   ),

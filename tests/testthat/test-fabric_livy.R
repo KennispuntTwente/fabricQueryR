@@ -1167,6 +1167,30 @@ test_that("Livy JSON numbers preserve exact BIGINT and DOUBLE values", {
   )
 })
 
+test_that("Livy distinguishes user JSON from incomplete SQL schemas by statement language", {
+  value <- list(schema = list(type = "struct"), data = list(1L, 2L), x = 30L)
+  local_mocked_bindings(
+    fabric_livy_json = function(method, url, ...) {
+      if (!grepl("/statements", url, fixed = TRUE)) return(list(id = 1L, state = "idle"))
+      list(
+        id = 0L, state = "available",
+        output = list(status = "ok", data = list("application/json" = value))
+      )
+    },
+    fabric_livy_ok = function(...) TRUE
+  )
+  run <- function(kind) {
+    fabric_livy_query(
+      "https://example.test/livy/sessions", "example", kind = kind,
+      token = "test", verbose = FALSE
+    )
+  }
+  result <- run("pyspark")
+  expect_identical(result$output$parsed, list(schema = value$schema, data = 1:2, x = 30L))
+  expect_identical(result$output$data[["application/json"]], value)
+  expect_error(run("sql"), "schema fields must be an array", class = "fabric_livy_protocol_error")
+})
+
 test_that("Spark result detection requires exact JSON keys", {
   payload <- paste0(
     '{"schema":{"type":"struct","fields":[{"name":"amount","type":"decimal(6,3)"}]},',
@@ -2854,6 +2878,20 @@ test_that("generic Livy record arrays keep mixed list columns and missing cells"
     list(1 + .Machine$double.eps, "label", NULL, NULL)
   )
   expect_identical(result$array, list(1L, 2L, NULL, NULL))
+})
+
+test_that("generic Livy JSON keeps scalar and array positions and identifies null rows", {
+  parse <- function(doc) {
+    wire <- paste0('{"output":{"data":{"application/json":', doc, '}}}')
+    fabric_livy_parse_output_data(fabric_livy_decode_json(wire)$output$data)
+  }
+  expect_identical(parse('[1,[2]]'), list(1L, list(2L)))
+  expect_identical(parse('[[1],2]'), list(list(1L), 2L))
+  expect_identical(parse('[{"id":[1]},{"id":1}]')$id, list(list(1L), 1L))
+  records <- parse('[{"id":123},null,{"id":null}]')
+  expect_identical(records$id, c(123L, NA_integer_, NA_integer_))
+  expect_identical(attr(records, "null_rows"), 2L)
+  expect_null(attr(parse('[{"id":null}]'), "null_rows"))
 })
 
 test_that("generic Livy JSON keeps empty arrays, objects and nulls distinct", {

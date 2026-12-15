@@ -115,6 +115,14 @@ releases its execution context on exit in either mode. To manage a session
 across several calls, use \code{\link[=fabric_livy_session]{fabric_livy_session()}}
 }
 
+\section{JSON results}{
+
+When an array mixes individual values with nested arrays, the nested
+arrays stay as lists. For an array of records, the \code{null_rows} attribute
+gives the positions of JSON \code{null} rows, so you can distinguish them from
+records with missing fields.
+}
+
 \section{Tabular column names}{
 
 Duplicate SQL aliases and joined column names are repaired with

@@ -69,7 +69,14 @@ session$close()
 \code{FabricLivySession$submit()}
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
-    \preformatted{FabricLivyStatement$new(session, response, url, credential, verbose = TRUE)}
+    \preformatted{FabricLivyStatement$new(
+  session,
+  response,
+  url,
+  credential,
+  verbose = TRUE,
+  kind = NULL
+)}
     \if{html}{\out{</div>}}
   }
   \subsection{Arguments}{
@@ -80,6 +87,7 @@ session$close()
       \item{\code{url}}{Statement lifecycle URL}
       \item{\code{credential}}{Internal authentication credential}
       \item{\code{verbose}}{Whether to emit lifecycle messages}
+      \item{\code{kind}}{Language used to submit the statement}
     }
     \if{html}{\out{</div>}}
   }
