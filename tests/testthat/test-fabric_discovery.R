@@ -363,7 +363,7 @@ test_that("plain catalog records keep private routing through item lookups", {
   light <- fabric_item(workspace, item, detail = FALSE, token = "token")
   expect_true(startsWith(light$livy_url, paste0(api, "/v1/")))
   fabric_item(workspace, item, token = "token")
-  fresh <- fabric_item(workspace, item, include = "tags", token = "token")
+  fresh <- fabric_item(workspace, item, include = "DefaultIdentity", token = "token")
   expect_identical(fresh$workspaceApiEndpoint, api)
   expect_identical(fresh$workspaceDisplayName, "Finance")
   expect_identical(fresh$workspaceOneLakeEndpoints, item$workspaceOneLakeEndpoints)
@@ -376,7 +376,7 @@ test_that("plain catalog records keep private routing through item lookups", {
   fabric_item(workspace, item, api_base = explicit, token = "token")
   expect_true(startsWith(urls[[4L]], explicit))
   expect_error(
-    fabric_item(item$id, item, include = "tags", token = "token"),
+    fabric_item(item$id, item, include = "DefaultIdentity", token = "token"),
     "different workspace"
   )
   item$workspaceApiEndpoint <- "https://untrusted.example"
@@ -390,7 +390,7 @@ test_that("plain catalog records keep private routing through item lookups", {
   expect_true(all(startsWith(urls[5:6], paste0(api, "/v1/"))))
 })
 
-test_that("refreshing tags keeps personal routing and respects new workspace data", {
+test_that("requesting the default identity retains My Workspace on an item refresh", {
   id <- "11111111-1111-4111-8111-111111111111"
   core <- list(
     id = "22222222-2222-4222-8222-222222222222", type = "SemanticModel",
@@ -401,9 +401,15 @@ test_that("refreshing tags keeps personal routing and respects new workspace dat
     workspaceOwner = "owner", workspaceDisplayName = "My workspace",
     tags = list(list(id = "old"))
   ))
-  local_mocked_bindings(.httr2_json = function(...) c(core, list(tags = list())))
+  local_mocked_bindings(.httr2_json = function(req, ...) {
+    expect_identical(httr2::url_parse(req$url)$query$include, "DefaultIdentity")
+    c(core, list(tags = list()))
+  })
   refresh <- function(ws) {
-    fabric_item(ws, item, include = "tags", detail = FALSE, token = "token", output = "list")
+    fabric_item(
+      ws, item, include = "DefaultIdentity", detail = FALSE,
+      token = "token", output = "list"
+    )
   }
   fresh <- refresh(id)
   expect_identical(fresh$tags, list())
