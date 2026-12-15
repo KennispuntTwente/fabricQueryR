@@ -395,6 +395,8 @@ job_test_item <- function(type = "Notebook") {
   )
 }
 
+job_test_id <- "33333333-3333-3333-3333-333333333333"
+
 job_test_handle <- function(
   status_result = NULL,
   item_type = "Notebook",
@@ -402,7 +404,7 @@ job_test_handle <- function(
 ) {
   structure(
     list(
-      id = "33333333-3333-3333-3333-333333333333",
+      id = job_test_id,
       workspace_id = "22222222-2222-2222-2222-222222222222",
       item_id = "11111111-1111-1111-1111-111111111111",
       item_type = item_type,

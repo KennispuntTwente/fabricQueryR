@@ -763,7 +763,7 @@ print.fabric_job_schedule <- function(x, ...) {
     list(
       id = body$id,
       workspace_id = context$workspace_id,
-      item_id = body$itemId %||% context$item_id,
+      item_id = context$item_id,
       item_type = context$item_type,
       job_type = job_type,
       api_base = context$api_base,

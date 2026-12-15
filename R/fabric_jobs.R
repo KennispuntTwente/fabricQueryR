@@ -668,7 +668,8 @@ fabric_job_run <- function(
 
 #' @param job A `fabric_job` returned by [fabric_job_run()] or a
 #'   `fabric_job_instance` returned by a status, wait, or history function.
-#'   Any workspace or item you supply must match the handle or record.
+#'   Any workspace, item, item type, or job type you supply must match the
+#'   handle or record.
 #'   Status and cancellation functions also accept a job instance GUID when
 #'   `workspace`, `item`, and enough type information are supplied
 #' @param job_instance_id Alternative argument for a job instance GUID. Do not
@@ -2862,6 +2863,7 @@ print.fabric_job_instance <- function(x, ...) {
         class = c("fabric_job_context_error", "fabric_job_error")
       )
     }
+    .fabric_job_validate_owner(job$job, job)
     job <- job$job
   }
 
@@ -2875,6 +2877,7 @@ print.fabric_job_instance <- function(x, ...) {
         "`job_instance_id` cannot be combined with a `fabric_job`"
       )
     }
+    .fabric_job_validate_owner(job, list(item_type = item_type, job_type = job_type))
     credential <- if (override_auth) {
       fabric_credential(
         tenant_id = tenant_id,
@@ -2899,7 +2902,7 @@ print.fabric_job_instance <- function(x, ...) {
       target <- .fabric_job_target(
         item %||% job$item_id,
         workspace %||% job$workspace_id,
-        item_type %||% job$item_type,
+        fabric_as_record(item)$type %||% item_type %||% job$item_type,
         credential,
         context$api_base,
         use_workspace_endpoint = FALSE
@@ -2969,16 +2972,41 @@ print.fabric_job_instance <- function(x, ...) {
 
 # Older records can lack owner fields. Check each available identifier
 # before using the handle's route or sending a schedule to another item.
-.fabric_job_validate_owner <- function(handle, target) {
-  labels <- c(workspace_id = "workspace", item_id = "item", job_type = "job type")
+.fabric_job_validate_owner <- function(handle, target, response = FALSE) {
+  labels <- c(
+    id = "job instance", workspace_id = "workspace", item_id = "item",
+    item_type = "item type", job_type = "job type"
+  )
+  schedule <- inherits(handle, "fabric_job_schedule")
+  normalize <- function(value, field) {
+    if (!is.character(value) || length(value) != 1L || is.na(value)) {
+      return(NULL)
+    }
+    value <- tolower(value)
+    if (field == "item_type") {
+      return(gsub("[^a-z0-9]", "", value))
+    }
+    # Notebook runs accept Execute as an alias, but schedule URLs use exact job types.
+    if (field == "job_type" && !schedule && value == "execute" &&
+        identical(tolower(handle$item_type), "notebook")) {
+      return("runnotebook")
+    }
+    value
+  }
   for (field in names(labels)) {
     stored <- handle[[field]]
     supplied <- target[[field]]
     if (
       !is.null(stored) && !is.null(supplied) &&
-        !identical(tolower(stored), tolower(supplied))
+        !identical(normalize(stored, field), normalize(supplied, field))
     ) {
-      kind <- if (inherits(handle, "fabric_job_schedule")) "schedule" else "job"
+      if (response) {
+        .fabric_abort(
+          sprintf("Fabric returned a different %s than requested", labels[[field]]),
+          class = c("fabric_job_protocol_error", "fabric_job_error")
+        )
+      }
+      kind <- if (schedule) "schedule" else "job"
       .fabric_abort(
         sprintf("This Fabric %s belongs to a different %s", kind, labels[[field]]),
         class = c("fabric_job_context_error", "fabric_job_error")
@@ -3033,6 +3061,11 @@ print.fabric_job_instance <- function(x, ...) {
       class = "fabric_job_protocol_error"
     )
   }
+  .fabric_job_validate_owner(
+    context,
+    list(id = body[["id"]], item_id = body[["itemId"]], job_type = body[["jobType"]]),
+    response = TRUE
+  )
   status <- body$status
   if (
     !is.character(status) ||
@@ -3070,9 +3103,9 @@ print.fabric_job_instance <- function(x, ...) {
   exit_value <- body$exitValue %||% properties$exitValue
   structure(
     list(
-      id = body$id %||% context$id,
-      item_id = body$itemId %||% context$item_id,
-      job_type = body$jobType %||% context$job_type,
+      id = body[["id"]] %||% context$id,
+      item_id = body[["itemId"]] %||% context$item_id,
+      job_type = body[["jobType"]] %||% context$job_type,
       invoke_type = body$invokeType,
       status = status,
       root_activity_id = body$rootActivityId,

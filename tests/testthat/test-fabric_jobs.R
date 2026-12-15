@@ -28,6 +28,52 @@ test_that("a job handle must belong to the requested workspace and item", {
   expect_identical(calls, 1L)
 })
 
+test_that("status and cancellation reject conflicting job types and instance IDs locally", {
+  calls <- 0L
+  local_mocked_bindings(.fabric_job_request = function(...) {
+    calls <<- calls + 1L
+    list(status_code = 202L)
+  })
+  job <- job_test_handle(item_type = "DataPipeline")
+  job$job_type <- "Execute"
+  instance <- structure(list(job = job, id = job$id), class = "fabric_job_instance")
+  for (handle in list(job, instance)) {
+    expect_error(fabric_job_status(handle, job_type = "SparkJob"), "different job type")
+    expect_error(fabric_job_cancel(handle, item_type = "Notebook"), "different item type")
+    expect_error(
+      fabric_job_cancel(handle, item = job$item_id, workspace = job$workspace_id,
+                        job_type = "SparkJob"),
+      class = "fabric_job_context_error"
+    )
+  }
+  instance$id <- job$item_id
+  expect_error(fabric_job_cancel(instance), class = "fabric_job_context_error")
+  expect_identical(calls, 0L)
+  expect_true(fabric_job_cancel(job, item_type = "Data Pipeline", job_type = "execute"))
+  expect_true(fabric_job_cancel(job_test_handle(), job_type = "Execute"))
+  expect_identical(calls, 2L)
+})
+
+test_that("job status and history reject responses for a different run or item", {
+  job <- job_test_handle()
+  body <- list(id = job$id, itemId = job$item_id, jobType = "RunNotebook", status = "Completed")
+  local_mocked_bindings(
+    .fabric_job_request = function(...) list(status_code = 200L, body = body),
+    .httr2_collection = function(...) list(body)
+  )
+  body$id <- job$item_id
+  expect_error(fabric_job_status(job), class = "fabric_job_protocol_error")
+  body$id <- job$id
+  body$itemId <- job$id
+  expect_error(fabric_job_wait(job), class = "fabric_job_protocol_error")
+  expect_error(fabric_job_instances(job_test_item(), token = "test"), "different item")
+  body$itemId <- job$item_id
+  body$jobType <- "SparkJob"
+  expect_error(fabric_job_status(job), "different job type")
+  body$jobType <- "Execute"
+  expect_identical(fabric_job_status(job)$id, job$id)
+})
+
 test_that("job submission rejects a contradictory explicit workspace", {
   expect_error(
     fabric_job_run(
@@ -1606,7 +1652,7 @@ test_that("beta notebook status falls back to the Core scheduler", {
       list(
         status_code = 200L,
         retry_after = 3,
-        body = list(id = "job", status = "InProgress")
+        body = list(id = job_test_id, status = "InProgress")
       )
     }
   )
@@ -1715,13 +1761,13 @@ test_that("wait honors Retry-After and returns a completed result", {
     list(
       status_code = 200L,
       retry_after = 4,
-      body = list(id = "job", status = "InProgress")
+      body = list(id = job_test_id, status = "InProgress")
     ),
     list(
       status_code = 200L,
       retry_after = NULL,
       body = list(
-        id = "job",
+        id = job_test_id,
         status = "Completed",
         properties = list(exitValue = "done")
       )
@@ -1768,7 +1814,7 @@ test_that("wait only sleeps the unelapsed submission Retry-After", {
         status_code = 200L,
         retry_after = NULL,
         body = list(
-          id = "job",
+          id = job_test_id,
           status = "Completed",
           properties = list(exitValue = "done")
         )
@@ -1834,12 +1880,12 @@ test_that("manual status preserves the latest response Retry-After", {
     list(
       status_code = 200L,
       retry_after = 20,
-      body = list(id = "job", status = "InProgress")
+      body = list(id = job_test_id, status = "InProgress")
     ),
     list(
       status_code = 200L,
       retry_after = NULL,
-      body = list(id = "job", status = "InProgress")
+      body = list(id = job_test_id, status = "InProgress")
     )
   )
   requested <- 0L
@@ -1879,12 +1925,12 @@ test_that("wait retains a positive polling floor", {
     list(
       status_code = 200L,
       retry_after = NULL,
-      body = list(id = "job", status = "InProgress")
+      body = list(id = job_test_id, status = "InProgress")
     ),
     list(
       status_code = 200L,
       retry_after = NULL,
-      body = list(id = "job", status = "Completed")
+      body = list(id = job_test_id, status = "Completed")
     )
   )
   index <- 0L
@@ -1932,7 +1978,7 @@ test_that("wait rejects fallback status completed after its deadline", {
         status_code = 200L,
         retry_after = NULL,
         body = list(
-          id = "job",
+          id = job_test_id,
           status = "Completed",
           properties = list(exitValue = "done")
         )
@@ -1985,7 +2031,7 @@ test_that("wait tolerates visibility delays until its timeout", {
         status_code = 200L,
         retry_after = NULL,
         body = list(
-          id = "job",
+          id = job_test_id,
           status = "Completed",
           properties = list(exitValue = "done")
         )
@@ -2015,7 +2061,7 @@ test_that("wait fails fast for statuses added by the service", {
       list(
         status_code = 200L,
         retry_after = NULL,
-        body = list(id = "job", status = "Paused")
+        body = list(id = job_test_id, status = "Paused")
       )
     }
   )
@@ -2052,7 +2098,7 @@ test_that("failed, cancelled, and deduped jobs have distinct conditions", {
             status_code = 200L,
             retry_after = NULL,
             body = list(
-              id = "job",
+              id = job_test_id,
               status = terminal,
               rootActivityId = "activity",
               failureReason = list(message = paste(terminal, "reason"))
@@ -2085,7 +2131,7 @@ test_that("terminal errors can be returned for inspection", {
       list(
         status_code = 200L,
         retry_after = NULL,
-        body = list(id = "job", status = "Failed")
+        body = list(id = job_test_id, status = "Failed")
       )
     }
   )
@@ -2115,7 +2161,7 @@ test_that("timeout can request cancellation and retains last status", {
       list(
         status_code = 200L,
         retry_after = NULL,
-        body = list(id = "job", status = "InProgress")
+        body = list(id = job_test_id, status = "InProgress")
       )
     }
   )
@@ -2231,7 +2277,7 @@ test_that("cancel reconciles a lost response against terminal status", {
       list(
         status_code = 200L,
         retry_after = NULL,
-        body = list(id = "job", status = "Cancelled")
+        body = list(id = job_test_id, status = "Cancelled")
       )
     }
   )
@@ -2283,7 +2329,7 @@ test_that("cancel reconciles JobAlreadyCompleted but preserves other errors", {
       list(
         status_code = 200L,
         retry_after = NULL,
-        body = list(id = "job", status = "Completed")
+        body = list(id = job_test_id, status = "Completed")
       )
     }
   )
@@ -2309,7 +2355,7 @@ test_that("cancel rethrows ambiguous failures while the job is active", {
       list(
         status_code = 200L,
         retry_after = NULL,
-        body = list(id = "job", status = "InProgress")
+        body = list(id = job_test_id, status = "InProgress")
       )
     }
   )

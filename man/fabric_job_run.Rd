@@ -171,7 +171,8 @@ supplied explicitly}
 
 \item{job}{A \code{fabric_job} returned by \code{\link[=fabric_job_run]{fabric_job_run()}} or a
 \code{fabric_job_instance} returned by a status, wait, or history function.
-Any workspace or item you supply must match the handle or record.
+Any workspace, item, item type, or job type you supply must match the
+handle or record.
 Status and cancellation functions also accept a job instance GUID when
 \code{workspace}, \code{item}, and enough type information are supplied}
 

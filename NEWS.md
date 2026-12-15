@@ -16,8 +16,8 @@ also tell empty arrays and objects apart from missing values.
 
 ## Jobs and schedules
 
-* Job and schedule functions now catch item and workspace mix-ups before
-you cancel a job or change a schedule.
+* Job and schedule functions now catch conflicting IDs and job types
+before you cancel the wrong run or change the wrong schedule.
 
 * `FabricSemanticModel` objects now catch mix-ups before you check, wait for,
 or cancel another model's refresh.
