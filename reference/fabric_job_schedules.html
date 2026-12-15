@@ -208,7 +208,9 @@ by a schedule function for the same workspace, item, and job type.</p></dd>
     <p><code>fabric_job_schedules()</code> returns a list of <code>fabric_job_schedule</code>
 records. Create and update return one such record. Delete invisibly returns
 <code>TRUE</code>. Records expose normalized common fields and retain the complete
-service response in <code>raw</code>.</p>
+service response in <code>raw</code>. If a local start or end time occurs twice or
+is skipped during a clock change, the corresponding UTC time is <code>NA</code>
+with a warning. The local time remains available in <code>configuration</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

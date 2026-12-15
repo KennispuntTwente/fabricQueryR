@@ -43,6 +43,8 @@ fabric_lakehouse_read_table(
 
   Table name or one row returned by
   [`fabric_lakehouse_tables()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_lakehouse_tables.md).
+  A row must belong to this Lakehouse. To read a table with the same
+  name in a different Lakehouse, pass its name instead.
 
 - workspace:
 

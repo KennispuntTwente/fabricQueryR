@@ -151,6 +151,13 @@ releases its execution context on exit in either mode. To manage a
 session across several calls, use
 [`fabric_livy_session()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_livy_session.md)
 
+## JSON results
+
+When an array mixes individual values with nested arrays, the nested
+arrays stay as lists. For an array of records, the `null_rows` attribute
+gives the positions of JSON `null` rows, so you can distinguish them
+from records with missing fields.
+
 ## Tabular column names
 
 Duplicate SQL aliases and joined column names are repaired with

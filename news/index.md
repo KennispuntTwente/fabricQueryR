@@ -15,14 +15,14 @@
   sign-in.
 
 - [`fabric_livy_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_livy_query.md)
-  keeps ordinary JSON results intact, even when fields such as
-  `headers`, `data`, or `schemaVersion` resemble a Spark table. You can
-  also tell empty arrays and objects apart from missing values.
+  keeps ordinary JSON intact even when it resembles a Spark table. You
+  can tell nested arrays from single values, empty arrays from empty
+  objects, and missing records from records with missing fields.
 
 ### Jobs and schedules
 
-- Job and schedule functions now catch item and workspace mix-ups before
-  you cancel a job or change a schedule.
+- Job and schedule functions now catch conflicting IDs and job types
+  before you cancel the wrong run or change the wrong schedule.
 
 - `FabricSemanticModel` objects now catch mix-ups before you check, wait
   for, or cancel another model’s refresh.
@@ -31,8 +31,10 @@
   now sends start and end times in the schedule’s time zone. Previously,
   a non-UTC schedule could miss its run because Fabric interpreted UTC
   boundaries as local times. Copying a schedule from Fabric also keeps
-  its local start and end times, even when they end in `Z`. Times that
-  occur twice or are skipped during a clock change are rejected.
+  its local start and end times, even when they end in `Z`. Start and
+  end times that occur twice or are skipped during a clock change are
+  rejected. For existing schedules, R warns and shows `NA` instead of
+  guessing the UTC time.
 
 ### Discovery and connections
 
@@ -42,8 +44,9 @@
   endpoints so you can use `FabricLakehouse` and `FabricGraphQLApi`
   results directly.
   [`fabric_item()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_item.md)
-  keeps private workspace addresses and recognizes My Workspace when you
-  request the item’s default identity.
+  uses the workspace’s current private address when refreshing an item
+  and keeps the previous address if none is supplied. It also recognizes
+  My Workspace when you request the item’s default identity.
 
 - [`fabric_catalog_search()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_catalog_search.md)
   checks the number and length of item types before sending a search.
@@ -80,6 +83,9 @@
   preserves all digits and trailing zeros in decimal columns, even when
   Fabric returns them as numbers.
 
+- KQL database objects now reject a conflicting database name before
+  ingestion so you don’t write to the wrong database.
+
 - [`fabric_pbi_dax_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_dax_query.md)
   and
   [`fabric_graphql_collect()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_graphql_collect.md)
@@ -106,10 +112,18 @@
 
 ### OneLake
 
+- To prevent accidental overwrites, Lakehouse and Warehouse writes now
+  require a single write mode. Shortcuts also require a single conflict
+  policy.
+
 - Lakehouses found by
   [`fabric_catalog_search()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_catalog_search.md)
   or with `detail = FALSE` now look up the default schema so reads,
   loads, and writes use the same table.
+
+- [`fabric_lakehouse_read_table()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_lakehouse_read_table.md)
+  catches table selections from another Lakehouse before you read the
+  wrong data.
 
 - Lakehouse loads and jobs keep the item’s private address when the
   workspace you supply has no address of its own.

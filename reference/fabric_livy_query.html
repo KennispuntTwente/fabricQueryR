@@ -193,6 +193,15 @@ releases its execution context on exit in either mode. To manage a session
 across several calls, use <code><a href="fabric_livy_session.html">fabric_livy_session()</a></code></p>
     </div>
     <div class="section level2">
+    <h2 id="json-results">JSON results<a class="anchor" aria-label="anchor" href="#json-results"></a></h2>
+
+
+<p>When an array mixes individual values with nested arrays, the nested
+arrays stay as lists. For an array of records, the <code>null_rows</code> attribute
+gives the positions of JSON <code>null</code> rows, so you can distinguish them from
+records with missing fields.</p>
+    </div>
+    <div class="section level2">
     <h2 id="tabular-column-names">Tabular column names<a class="anchor" aria-label="anchor" href="#tabular-column-names"></a></h2>
 
 

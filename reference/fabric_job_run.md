@@ -213,9 +213,10 @@ fabric_job_cancel(
 
   A `fabric_job` returned by `fabric_job_run()` or a
   `fabric_job_instance` returned by a status, wait, or history function.
-  Any workspace or item you supply must match the handle or record.
-  Status and cancellation functions also accept a job instance GUID when
-  `workspace`, `item`, and enough type information are supplied
+  Any workspace, item, item type, or job type you supply must match the
+  handle or record. Status and cancellation functions also accept a job
+  instance GUID when `workspace`, `item`, and enough type information
+  are supplied
 
 - job_instance_id:
 

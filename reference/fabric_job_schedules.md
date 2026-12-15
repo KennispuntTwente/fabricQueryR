@@ -170,7 +170,10 @@ fabric_job_schedule_delete(
 `fabric_job_schedules()` returns a list of `fabric_job_schedule`
 records. Create and update return one such record. Delete invisibly
 returns `TRUE`. Records expose normalized common fields and retain the
-complete service response in `raw`.
+complete service response in `raw`. If a local start or end time occurs
+twice or is skipped during a clock change, the corresponding UTC time is
+`NA` with a warning. The local time remains available in
+`configuration`.
 
 ## Details
 

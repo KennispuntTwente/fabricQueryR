@@ -69,7 +69,14 @@ Internal constructor used by `FabricLivySession$submit()`
 
 #### Usage
 
-    FabricLivyStatement$new(session, response, url, credential, verbose = TRUE)
+    FabricLivyStatement$new(
+      session,
+      response,
+      url,
+      credential,
+      verbose = TRUE,
+      kind = NULL
+    )
 
 #### Arguments
 
@@ -93,6 +100,10 @@ Internal constructor used by `FabricLivySession$submit()`
 - `verbose`:
 
   Whether to emit lifecycle messages
+
+- `kind`:
+
+  Language used to submit the statement
 
 #### Returns
 
