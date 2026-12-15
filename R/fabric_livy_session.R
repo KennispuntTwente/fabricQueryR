@@ -486,6 +486,7 @@ FabricLivySession <- R6::R6Class(
             sourceId = source_id
           )
         ),
+        kind = kind,
         idempotent = FALSE
       )
       FabricLivyStatement$new(
@@ -818,6 +819,7 @@ FabricLivyStatement <- R6::R6Class(
           method = "GET",
           url = self$url,
           credential = fabric_livy_handle_credential(private$credential_ref),
+          kind = private$kind,
           deadline = deadline
         )
         if (length(query)) {

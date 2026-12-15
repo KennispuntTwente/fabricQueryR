@@ -422,7 +422,8 @@ test_that("regular session runs multiple statements and closes", {
       credential,
       payload = NULL,
       idempotent = NULL,
-      deadline = NULL
+      deadline = NULL,
+      kind = NULL
     ) {
       calls[[length(calls) + 1L]] <<- list(
         method = method,
@@ -560,7 +561,8 @@ test_that("submit returns an inspectable and cancellable statement", {
       credential,
       payload = NULL,
       idempotent = NULL,
-      deadline = NULL
+      deadline = NULL,
+      kind = NULL
     ) {
       calls[[length(calls) + 1L]] <<- list(
         method = method,
@@ -1191,6 +1193,44 @@ test_that("Livy distinguishes user JSON from incomplete SQL schemas by statement
   expect_error(run("sql"), "schema fields must be an array", class = "fabric_livy_protocol_error")
 })
 
+test_that("a complete user schema does not turn non-SQL JSON into a table", {
+  payload <- paste0(
+    '{"schema":{"type":"struct","fields":[{"name":"amount","type":"decimal(6,3)"}]},',
+    '"data":[[1.230]],"label":"keep"}'
+  )
+  httr2::local_mocked_responses(function(req) {
+    body <- if (grepl("/statements", req$url, fixed = TRUE)) {
+      paste0(
+        '{"id":1,"state":"available","output":{"status":"ok","data":',
+        '{"application/json":', payload, '}}}'
+      )
+    } else {
+      '{"id":"s","state":"idle"}'
+    }
+    httr2::response(
+      status_code = 200L, url = req$url,
+      headers = list("content-type" = "application/json"), body = charToRaw(body)
+    )
+  })
+  session <- fabric_livy_session(
+    "https://example.test/livy/sessions", token = "test", verbose = FALSE
+  )
+  withr::defer(session$close())
+  for (kind in c("pyspark", "spark", "sparkr")) {
+    statement <- session$submit("example", kind = kind)
+    for (refresh in c(FALSE, TRUE)) {
+      output <- statement$result(refresh = refresh)$output
+      expect_identical(output$parsed$label, "keep")
+      expect_identical(output$data[["application/json"]]$data[[1L]][[1L]], 1.23)
+    }
+  }
+  sql <- session$submit("example", kind = "sql")
+  expect_identical(sql$result()$output$parsed$amount, "1.230")
+  payload <- sub("[[1.230]]", "[1]", payload, fixed = TRUE)
+  expect_identical(session$submit("example", kind = "pyspark")$result()$output$parsed$data, 1L)
+  expect_error(sql$result(), class = "fabric_livy_protocol_error")
+})
+
 test_that("Spark result detection requires exact JSON keys", {
   payload <- paste0(
     '{"schema":{"type":"struct","fields":[{"name":"amount","type":"decimal(6,3)"}]},',
@@ -1517,7 +1557,8 @@ test_that("high-concurrency sessions use HC and REPL endpoints", {
       credential,
       payload = NULL,
       idempotent = NULL,
-      deadline = NULL
+      deadline = NULL,
+      kind = NULL
     ) {
       calls[[length(calls) + 1L]] <<- list(
         method = method,

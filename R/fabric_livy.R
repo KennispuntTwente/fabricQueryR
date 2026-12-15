@@ -738,7 +738,8 @@ fabric_livy_json <- function(
   payload = NULL,
   query = NULL,
   idempotent = NULL,
-  deadline = NULL
+  deadline = NULL,
+  kind = NULL
 ) {
   req <- httr2::request(url) |>
     httr2::req_method(method)
@@ -764,7 +765,8 @@ fabric_livy_json <- function(
     fabric_livy_decode_json(
       httr2::resp_body_string(response, encoding = "UTF-8"),
       simplifyVector = FALSE,
-      bigint_as_char = TRUE
+      bigint_as_char = TRUE,
+      kind = kind
     ),
     error = function(error) {
       decode_error <- structure(
@@ -1063,7 +1065,7 @@ fabric_livy_output <- function(response, started_local, completed_local, url, ki
   fabric_livy_response_object(out, "statement output")
   data <- out$data %||% list()
   fabric_livy_response_object(data, "statement output data")
-  parsed <- fabric_livy_parse_output_data(data, strict_sql = identical(kind, "sql"))
+  parsed <- fabric_livy_parse_output_data(data, kind = kind)
   structure(
     list(
       id = response$id,
@@ -1095,7 +1097,7 @@ fabric_livy_output <- function(response, started_local, completed_local, url, ki
 
 # Detect and parse common Livy output shapes in `data`. Returns a tibble, decoded
 # JSON object, character output, or `NULL`
-fabric_livy_parse_output_data <- function(data, strict_sql = FALSE) {
+fabric_livy_parse_output_data <- function(data, kind = NULL) {
   fabric_livy_response_object(data, "statement output data")
   table_mime <- "application/vnd.livy.table.v1+json"
   if (!is.null(data[[table_mime]])) {
@@ -1103,7 +1105,7 @@ fabric_livy_parse_output_data <- function(data, strict_sql = FALSE) {
   }
 
   if (!is.null(data[["application/json"]])) {
-    return(fabric_livy_parse_json(data[["application/json"]], strict_sql))
+    return(fabric_livy_parse_json(data[["application/json"]], kind))
   }
 
   if (!is.null(data[["text/plain"]])) {
@@ -1112,7 +1114,7 @@ fabric_livy_parse_output_data <- function(data, strict_sql = FALSE) {
   mime_types <- names(data) %||% character()
   json_mime <- mime_types[grepl("(?:/json|\\+json)$", mime_types)]
   if (length(json_mime)) {
-    return(fabric_livy_parse_json(data[[json_mime[[1L]]]], strict_sql))
+    return(fabric_livy_parse_json(data[[json_mime[[1L]]]], kind))
   }
   text_mime <- mime_types[grepl("^text/", mime_types)]
   if (length(text_mime)) {
@@ -1142,10 +1144,13 @@ fabric_livy_response_object <- function(value, name) {
 }
 
 # Simplify already decoded JSON without coercing mixed scalars to character.
-fabric_livy_parse_json <- function(value, strict_sql = FALSE) {
-  table <- fabric_livy_parse_sql_json(value, strict_sql)
-  if (!is.null(table)) {
-    return(table)
+fabric_livy_parse_json <- function(value, kind = NULL) {
+  # Recovered statements may lack a language. Only infer SQL in that case.
+  if (is.null(kind) || identical(kind, "sql")) {
+    table <- fabric_livy_parse_sql_json(value, strict_sql = identical(kind, "sql"))
+    if (!is.null(table)) {
+      return(table)
+    }
   }
   .fabric_livy_simplify_json(value)
 }
@@ -1252,7 +1257,8 @@ fabric_livy_decode_json <- function(
   value,
   simplifyVector = FALSE,
   bigint_as_char = TRUE,
-  livy_table = FALSE
+  livy_table = FALSE,
+  kind = NULL
 ) {
   decoded <- fabric_json_parse(
     value,
@@ -1271,13 +1277,17 @@ fabric_livy_decode_json <- function(
   ) {
     data <- decoded$output$data
     for (mime in names(data)) {
+      table_mime <- identical(mime, "application/vnd.livy.table.v1+json")
+      if (!table_mime && !is.null(kind) && !identical(kind, "sql")) {
+        next
+      }
       data[mime] <- list(fabric_livy_restore_decimal_tokens(
         data[[mime]], lexical$output$data[[mime]],
-        livy_table = identical(mime, "application/vnd.livy.table.v1+json")
+        livy_table = table_mime
       ))
     }
     decoded$output$data <- data
-  } else {
+  } else if (livy_table || is.null(kind) || identical(kind, "sql")) {
     decoded <- fabric_livy_restore_decimal_tokens(decoded, lexical, livy_table)
   }
   fabric_json_restore_unsafe_integer_tokens(decoded, lexical)

@@ -10,8 +10,9 @@
 `$livy_batch_submit()` accept a `livy_url` copied from Lakehouse settings.
 This overrides the discovered endpoint and keeps the same sign-in.
 
-* `fabric_livy_query()` keeps ordinary JSON intact even when it resembles a
-Spark table. You can tell nested arrays from single values, empty arrays
+* `fabric_livy_query()` keeps ordinary JSON fields from PySpark, SparkR, and
+Scala even when the result looks like a Spark SQL table.
+You can tell nested arrays from single values, empty arrays
 from empty objects, and missing records from records with missing fields.
 
 ## Jobs and schedules
