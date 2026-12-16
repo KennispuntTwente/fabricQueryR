@@ -430,6 +430,15 @@ fabric_job_run <- function(
       parent = recovery_baseline
     )
   }
+  # Polling cannot establish ownership without a correlation ID from the POST.
+  correlation_ids <- Filter(valid_id, list(result$request_id, result$activity_id))
+  if (!length(correlation_ids)) {
+    .fabric_job_recovery_abort(
+      result, target, route,
+      message = "Fabric accepted the job without a usable correlation ID"
+    )
+  }
+  correlation_ids <- tolower(unlist(correlation_ids, use.names = FALSE))
   baseline_ids <- tolower(vapply(
     Filter(
       function(record) {
@@ -550,50 +559,34 @@ fabric_job_run <- function(
       },
       records
     )
-    correlation_ids <- unique(c(result$request_id, result$activity_id))
-    correlation_ids <- correlation_ids[vapply(
-      correlation_ids,
-      function(value) {
-        is.character(value) &&
-          length(value) == 1L &&
-          !is.na(value) &&
-          fabric_is_guid(value)
+    correlated <- Filter(
+      function(record) {
+        root_id <- record$rootActivityId
+        valid_id(root_id) && tolower(root_id) %in% correlation_ids
       },
-      logical(1)
-    )]
-    if (length(correlation_ids)) {
-      correlated <- Filter(
-        function(record) {
-          root_id <- record$rootActivityId
-          is.character(root_id) &&
-            length(root_id) == 1L &&
-            !is.na(root_id) &&
-            tolower(root_id) %in% tolower(correlation_ids)
-        },
-        matches
+      matches
+    )
+    correlated_ids <- tolower(vapply(
+      correlated,
+      `[[`,
+      character(1),
+      "id"
+    ))
+    correlated_ids <- unique(correlated_ids)
+    if (length(correlated_ids) == 1L) {
+      return(correlated_ids[[1L]])
+    }
+    if (length(correlated_ids) > 1L) {
+      .fabric_job_recovery_abort(
+        result,
+        target,
+        route,
+        message = paste0(
+          "Fabric accepted the parameterized job, but its response ",
+          "correlated with multiple recent instances"
+        ),
+        matching_ids = correlated_ids
       )
-      correlated_ids <- tolower(vapply(
-        correlated,
-        `[[`,
-        character(1),
-        "id"
-      ))
-      correlated_ids <- unique(correlated_ids)
-      if (length(correlated_ids) == 1L) {
-        return(correlated_ids[[1L]])
-      }
-      if (length(correlated_ids) > 1L) {
-        .fabric_job_recovery_abort(
-          result,
-          target,
-          route,
-          message = paste0(
-            "Fabric accepted the parameterized job, but its response ",
-            "correlated with multiple recent instances"
-          ),
-          matching_ids = correlated_ids
-        )
-      }
     }
     ids <- unique(tolower(vapply(matches, `[[`, character(1), "id")))
     if (length(ids) > 1L) {

@@ -1009,6 +1009,30 @@ test_that("notebook recovery recognizes Execute without accepting unrelated jobs
   expect_identical(job$id, job_test_id)
 })
 
+test_that("an uncorrelated submission stops before waiting or polling", {
+  history_calls <- 0L
+  local_mocked_bindings(
+    .fabric_job_request = function(...) list(
+      status_code = 202L, location = "/jobs/instances?jobType=Execute",
+      retry_after = 60, request_id = request_id
+    ),
+    .httr2_collection = function(...) {
+      history_calls <<- history_calls + 1L
+      list()
+    }
+  )
+  for (request_id in list(NULL, "invalid")) {
+    error <- rlang::catch_cnd(fabric_job_run(
+      job_test_item("Dataflow"), job_type = "Execute", parameters = list(label = "unit"),
+      token = "test", .sleep = function(...) fail("Unexpected wait")
+    ))
+    expect_s3_class(error, "fabric_job_accepted_unresolved")
+    expect_true(error$accepted)
+    expect_match(conditionMessage(error), "correlation ID")
+  }
+  expect_identical(history_calls, 2L)
+})
+
 test_that("parameterized job recovery refuses ambiguous history", {
   now <- as.POSIXct("2026-08-30 12:00:00", tz = "UTC")
   history_calls <- 0L
@@ -1017,6 +1041,7 @@ test_that("parameterized job recovery refuses ambiguous history", {
       list(
         status_code = 202L,
         location = "/jobs/instances?jobType=RunNotebook",
+        request_id = "55555555-5555-5555-5555-555555555555",
         retry_after = NULL,
         body = list()
       )
@@ -1070,6 +1095,7 @@ test_that("parameterized job recovery detects staggered concurrent runs", {
       list(
         status_code = 202L,
         location = "/jobs/instances?jobType=RunNotebook",
+        request_id = "55555555-5555-5555-5555-555555555555",
         retry_after = NULL,
         body = list()
       )
@@ -1135,6 +1161,7 @@ test_that("parameterized job recovery times out as accepted and unresolved", {
       list(
         status_code = 202L,
         location = "/jobs/instances?jobType=RunNotebook",
+        request_id = "55555555-5555-5555-5555-555555555555",
         retry_after = 0,
         body = list()
       )
