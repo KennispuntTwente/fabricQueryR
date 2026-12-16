@@ -25,10 +25,9 @@
 #' @param schema Optional Lakehouse schema. When omitted from
 #'   `fabric_lakehouse_tables()`, every schema is listed. For loading, a
 #'   discovered schema-enabled Lakehouse supplies its default schema.
-#'   For [fabric_catalog_search()] results and items discovered with
-#'   `detail = FALSE`, the loader looks up the default before staging or
+#'   For a name, GUID, [fabric_catalog_search()] result or item discovered
+#'   with `detail = FALSE`, the loader looks up the default before staging or
 #'   loading files. Supply `schema` to skip this lookup.
-#'   For a Lakehouse name or ID, provide the destination schema explicitly.
 #' @param detail Whether table discovery should retrieve per-table column
 #'   metadata. Detail retrieval enriches the listing snapshot and never removes
 #'   a listed row if a table disappears concurrently. Set to `FALSE` to make
@@ -252,8 +251,8 @@ NULL
 #' @param workspace Workspace GUID, exact display name, or discovered workspace.
 #'   Omit it when `lakehouse` is a discovered object containing `workspaceId`.
 #' @param schema Optional schema. A table record supplies the physical location
-#'   or schema. Otherwise, lightweight Lakehouse objects look up the default
-#'   through Fabric. With a fixed OneLake token, supply the schema, use `""`
+#'   or schema. For a name, GUID or lightweight Lakehouse, the reader looks up
+#'   the default through Fabric. With a fixed OneLake token, supply the schema, use `""`
 #'   for a table directly under `Tables/`, or pass a detailed Lakehouse.
 #' @param columns Optional unique column names to project before collection.
 #' @param limit Optional non-negative maximum number of rows to return.
@@ -1402,7 +1401,7 @@ fabric_lakehouse_write_table <- function(
 # Lightweight discovery omits workload properties. A detailed Lakehouse
 # without a default schema uses the legacy Tables/<name> layout.
 .fabric_lakehouse_needs_schema <- function(record) {
-  inherits(record, "fabric_catalog_entry") ||
+  is.null(record) || inherits(record, "fabric_catalog_entry") ||
     (inherits(record, "fabric_item") && !length(record$properties))
 }
 

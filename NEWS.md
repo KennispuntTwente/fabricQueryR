@@ -110,8 +110,9 @@ split a CSV row or add an extra column.
 * To prevent accidental overwrites, Lakehouse and Warehouse writes now
 require a single write mode. Shortcuts also require a single conflict policy.
 
-* Lakehouses found by `fabric_catalog_search()` or with `detail = FALSE` now
-look up the default schema so reads, loads, and writes use the same table.
+* Lakehouse reads, loads, and writes now look up the same default schema
+when you supply a name, ID, or lightweight discovery result. With a fixed
+OneLake token, pass the schema or a detailed Lakehouse when reading.
 
 * Table reads and lookups now catch selections from another Lakehouse,
 Warehouse, or mirrored database, even when both have a table with the same name.

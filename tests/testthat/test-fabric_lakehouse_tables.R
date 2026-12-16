@@ -877,6 +877,49 @@ test_that("catalog loads resolve missing schemas on the workspace endpoint", {
   )
 })
 
+test_that("a Lakehouse name or GUID uses the same default for reads and loads", {
+  item <- lakehouse_table_test_item()
+  workspace <- list(id = item$workspaceId, displayName = "Finance", type = "Workspace")
+  provider <- function(audience) "test"
+  properties <- list(defaultSchema = "dbo")
+  lookups <- 0L
+  local_mocked_bindings(
+    .httr2_collection = function(url, ...) {
+      if (grepl("/items", url)) list(item) else list(workspace)
+    },
+    .httr2_json = function(req, ...) {
+      expect_true(endsWith(req$url, paste0("/lakehouses/", item$id)))
+      lookups <<- lookups + 1L
+      list(properties = properties)
+    },
+    .fabric_operation_submit = function(request, ...) list(url = request$url),
+    fabric_delta_read_uri = function(table_uri, ...) tibble::tibble(uri = table_uri)
+  )
+  read <- function(lake, ws, token = provider, ...) {
+    fabric_lakehouse_read_table(
+      lake, "orders", workspace = ws, token = token, verbose = FALSE,
+      api_base = .fabric_api_base, ...
+    )$uri
+  }
+  for (lake in c(item$id, item$displayName)) {
+    ws <- if (lake == item$id) workspace$id else workspace$displayName
+    uri <- read(lake, ws)
+    expect_match(uri, "/Tables/dbo/orders$")
+    load <- fabric_lakehouse_load_table(
+      lake, "orders", "Files/orders.parquet", workspace = ws,
+      token = "fabric", api_base = .fabric_api_base
+    )
+    expect_match(load$url, "/schemas/dbo/tables/orders/load", fixed = TRUE)
+  }
+  properties <- list(oneLakeTablesPath = "Tables")
+  legacy <- read("Curated.Lakehouse", "Finance")
+  expect_match(legacy, "/Tables/orders$")
+  expect_error(read(item$id, workspace$id, "storage"), class = "fabric_multi_audience_auth_error")
+  expect_match(read(item$id, workspace$id, "storage", schema = ""), "/Tables/orders$")
+  expect_match(read(item$id, workspace$id, schema = "sales"), "/Tables/sales/orders$")
+  expect_identical(lookups, 5L)
+})
+
 test_that("lightweight Lakehouses use the same schema for reads and loads", {
   api <- "https://workspace.z13.api.fabric.microsoft.com/v1"
   entry <- list(

@@ -106,8 +106,9 @@
 #' @param schema Schema containing the table, or `NULL`. Warehouses and mirrored
 #'   databases default to `"dbo"` when discovery provides no default. Use `""`
 #'   for a physical table directly below `Tables/` without a schema directory.
-#'   Lightweight Lakehouses look up the default through Fabric. With a fixed
-#'   OneLake token, specify the schema or use a detailed Lakehouse.
+#'   For a Lakehouse name, GUID or lightweight object, the reader looks up
+#'   the default through Fabric. With a fixed OneLake token, specify the
+#'   schema or use a detailed Lakehouse.
 #' @param item_type `"Lakehouse"`, `"Warehouse"`, `"MirroredDatabase"`, or
 #'   `NULL`. Usually inferred; specify it only when using an item name without a
 #'   type suffix
@@ -793,11 +794,17 @@ fabric_delta_resolve_public_target <- function(
       )
     }
     target <- .fabric_lakehouse_target(
-      lakehouse_record, workspace_target, credential,
+      lakehouse_record %||% sub("\\.Lakehouse$", "", lakehouse_name, ignore.case = TRUE),
+      workspace_target, credential,
       fabric_api_base(api_base %||% .fabric_api_base),
       use_workspace_endpoint = is.null(api_base)
     )
     schema <- .fabric_lakehouse_default_schema(target, credential)
+    if (is.null(lakehouse_record)) {
+      # Use the same item we just looked up, even if its display name changes.
+      workspace_target <- target$workspace_record %||% target$workspace_id
+      lakehouse_target <- target$lakehouse_id
+    }
   }
   if (identical(schema, "")) {
     schema <- NULL

@@ -420,6 +420,7 @@ test_that("Delta reads refresh once after a pre-return authentication failure", 
       "table",
       "workspace",
       "lakehouse",
+      schema = "",
       token = provider,
       verbose = FALSE,
       result = result
@@ -465,6 +466,7 @@ test_that("Delta Arrow reads refresh when staging encounters expired auth", {
     "Test",
     "workspace-id",
     "lakehouse-id",
+    schema = "",
     token = provider,
     result = "arrow_stream",
     verbose = FALSE
@@ -512,6 +514,7 @@ test_that("Delta retry removes a partial spool before restarting the read", {
     "table",
     "workspace",
     "lakehouse",
+    schema = "",
     token = provider,
     result = "arrow_stream",
     verbose = FALSE
@@ -1220,6 +1223,7 @@ test_that("Delta reads reject missing modules before calling Python APIs", {
       table_path = "table",
       workspace_name = "workspace",
       lakehouse_name = "lakehouse",
+      schema = "",
       token = "token",
       verbose = FALSE
     ),
@@ -1248,6 +1252,7 @@ test_that("explicit tokens cannot redirect Delta reads to a custom host", {
   expect_error(
     fabric_onelake_read_delta_table(
       "table", "workspace", "lakehouse", token = "token",
+      schema = "",
       dfs_base = "https://gateway.example"
     ),
     "not a Microsoft Fabric OneLake host"

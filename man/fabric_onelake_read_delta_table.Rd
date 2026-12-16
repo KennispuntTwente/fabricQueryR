@@ -36,8 +36,9 @@ Warehouse and mirrored database items are also accepted}
 \item{schema}{Schema containing the table, or \code{NULL}. Warehouses and mirrored
 databases default to \code{"dbo"} when discovery provides no default. Use \code{""}
 for a physical table directly below \verb{Tables/} without a schema directory.
-Lightweight Lakehouses look up the default through Fabric. With a fixed
-OneLake token, specify the schema or use a detailed Lakehouse.}
+For a Lakehouse name, GUID or lightweight object, the reader looks up
+the default through Fabric. With a fixed OneLake token, specify the
+schema or use a detailed Lakehouse.}
 
 \item{item_type}{\code{"Lakehouse"}, \code{"Warehouse"}, \code{"MirroredDatabase"}, or
 \code{NULL}. Usually inferred; specify it only when using an item name without a

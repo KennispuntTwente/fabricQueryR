@@ -38,8 +38,8 @@ in a different Lakehouse, pass its name instead.}
 Omit it when \code{lakehouse} is a discovered object containing \code{workspaceId}.}
 
 \item{schema}{Optional schema. A table record supplies the physical location
-or schema. Otherwise, lightweight Lakehouse objects look up the default
-through Fabric. With a fixed OneLake token, supply the schema, use \code{""}
+or schema. For a name, GUID or lightweight Lakehouse, the reader looks up
+the default through Fabric. With a fixed OneLake token, supply the schema, use \code{""}
 for a table directly under \verb{Tables/}, or pass a detailed Lakehouse.}
 
 \item{columns}{Optional unique column names to project before collection.}
