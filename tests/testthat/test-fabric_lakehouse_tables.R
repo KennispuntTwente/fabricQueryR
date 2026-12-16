@@ -303,6 +303,43 @@ test_that("discovery preserves the owner and local name of an external table", {
   expect_identical(read$schema, "sales")
 })
 
+test_that("a local table cannot claim a shortcut through its source path", {
+  item <- lakehouse_table_test_item(default_schema = NULL)
+  source <- list(
+    name = "orders_link", schema_name = "dbo", table_type = "External",
+    storage_location = paste0(
+      "https://onelake.dfs.fabric.microsoft.com/", item$workspaceId, "/",
+      lakehouse_table_test_operation, "/Tables/orders"
+    )
+  )
+  local_table <- function(name, type) {
+    list(name = name, type = type, location = paste0(
+      "abfss://", item$workspaceId, "@onelake.dfs.fabric.microsoft.com/",
+      item$id, "/Tables/", name
+    ))
+  }
+  orders <- local_table("orders", "Managed")
+  link <- local_table("orders_link", "External")
+  local_mocked_bindings(
+    .fabric_lakehouse_fabric_inventory = function(...) list(orders, link),
+    .httr2_json = function(...) list(tables = list(source)),
+    fabric_onelake_read_delta_table = function(...) list(...)
+  )
+  row <- fabric_lakehouse_tables(
+    item, schema = "dbo", detail = FALSE, token = function(...) "test"
+  )
+  expect_identical(row$fabric_raw[[1L]], link)
+  expect_identical(fabric_lakehouse_read_table(item, row)$table_path, "orders_link")
+  expect_length(.fabric_lakehouse_match_fabric_table(source, "dbo", list(orders)), 0L)
+
+  # Equal names and table paths still need a matching item.
+  source$name <- "orders"
+  remote <- list(name = "orders", location = source$storage_location)
+  expect_identical(
+    .fabric_lakehouse_match_fabric_table(source, "dbo", list(orders, remote)), remote
+  )
+})
+
 test_that("Lakehouse reader accepts names and explicit schema", {
   captured <- NULL
   local_mocked_bindings(

@@ -1211,8 +1211,8 @@ fabric_lakehouse_write_table <- function(
   )
 }
 
-# Match inventories by their path below Tables, falling back to an unambiguous
-# table name for service responses that omit or transform a storage location
+# A shortcut can report its source location. Match the local name first and
+# use the full OneLake location only to distinguish duplicate names.
 .fabric_lakehouse_match_fabric_table <- function(
   record,
   schema_name,
@@ -1220,20 +1220,6 @@ fabric_lakehouse_write_table <- function(
 ) {
   if (!length(fabric_records)) {
     return(list())
-  }
-  record_key <- .fabric_lakehouse_table_location_key(
-    record$storage_location %||% record$location
-  )
-  if (!is.null(record_key)) {
-    keys <- vapply(
-      fabric_records,
-      function(candidate) {
-        .fabric_lakehouse_table_location_key(candidate$location) %||% ""
-      },
-      character(1)
-    )
-    matches <- which(keys == record_key)
-    if (length(matches) == 1L) return(fabric_records[[matches]])
   }
   expected_names <- c(
     record$name,
@@ -1249,26 +1235,14 @@ fabric_lakehouse_write_table <- function(
     },
     logical(1)
   ))
-  if (length(matches) == 1L) fabric_records[[matches]] else list()
-}
-
-.fabric_lakehouse_table_location_key <- function(value) {
-  if (
-    !is.character(value) ||
-      length(value) != 1L ||
-      is.na(value) ||
-      !nzchar(value)
-  ) {
-    return(NULL)
+  if (length(matches) > 1L) {
+    location <- .fabric_onelake_table_storage_target(record)
+    if (is.null(location)) return(list())
+    matches <- matches[vapply(fabric_records[matches], function(candidate) {
+      identical(.fabric_onelake_table_storage_target(candidate), location)
+    }, logical(1))]
   }
-  normalized <- sub(
-    "/+$",
-    "",
-    gsub("\\\\", "/", utils::URLdecode(value))
-  )
-  match <- regexec("/Tables/(.+)$", normalized, ignore.case = TRUE)
-  parts <- regmatches(normalized, match)[[1L]]
-  if (length(parts) < 2L || !nzchar(parts[[2L]])) NULL else parts[[2L]]
+  if (length(matches) == 1L) fabric_records[[matches]] else list()
 }
 
 # Bind normalized table rows into a stable tibble, including empty list columns

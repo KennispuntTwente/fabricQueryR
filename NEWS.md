@@ -116,7 +116,8 @@ OneLake token, pass the schema or a detailed Lakehouse when reading.
 
 * Table reads and lookups now catch selections from another Lakehouse,
 Warehouse, or mirrored database, even when both have a table with the same name.
-Reads keep a shortcut's local name when its target is in another item.
+Lakehouse reads keep a shortcut's local name even when another table
+shares the name of its target.
 
 * `fabric_warehouse_read_table()` uses the schema in raw OneLake table
 records so it doesn't read a same-named table in `dbo`.
