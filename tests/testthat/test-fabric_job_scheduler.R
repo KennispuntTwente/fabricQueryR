@@ -895,7 +895,7 @@ test_that("schedule owners are checked before reading, updating or deleting", {
   local_mocked_bindings(
     .fabric_job_request = function(...) {
       calls <<- calls + 1L
-      list(status_code = 404L)
+      list(status_code = 204L)
     }
   )
   for (field in c("workspace_id", "item_id", "job_type")) {
@@ -954,22 +954,25 @@ test_that("schedule deletion requires confirmation and uses the exact route", {
   )
   expect_false(call$arguments$idempotent)
   expect_false(call$arguments$parse_json)
-  expect_identical(call$arguments$accepted_status, 404L)
+  expect_null(call$arguments$accepted_status)
 })
 
-test_that("schedule deletion accepts an already absent schedule", {
-  local_mocked_bindings(
-    .fabric_job_request = function(...) {
-      list(status_code = 404L, body = NULL)
-    }
-  )
-
-  expect_true(fabric_job_schedule_delete(
+test_that("schedule deletion distinguishes a missing schedule from a missing item", {
+  body <- '{"errorCode":"ScheduleNotFound"}'
+  httr2::local_mocked_responses(function(req) {
+    httr2::response(status_code = 404L, url = req$url, body = charToRaw(body),
+                    headers = list("Content-Type" = "application/json"))
+  })
+  delete <- function() fabric_job_schedule_delete(
     scheduler_test_item(),
     "33333333-3333-3333-3333-333333333333",
     confirm = TRUE,
     token = "test-token"
-  ))
+  )
+  expect_true(delete())
+  for (body in c('{"errorCode":"ItemNotFound"}', '{}', '')) {
+    expect_error(delete(), class = "fabric_http_error")
+  }
 })
 
 test_that("workloads infer their documented schedule job type", {

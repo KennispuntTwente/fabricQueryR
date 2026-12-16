@@ -688,6 +688,20 @@
   }
 }
 
+# Treat a repeated deletion as complete only when the service identifies
+# the child resource as absent. A missing parent or route is still an error.
+.httr2_allow_absent <- function(expr, codes) {
+  tryCatch(
+    expr,
+    fabric_http_error = function(error) {
+      if (identical(error$status, 404L) && isTRUE(error$error_code %in% codes)) {
+        return(NULL)
+      }
+      .fabric_rethrow(error)
+    }
+  )
+}
+
 # Compose a helpful error from `resp` with safe endpoint, status, request IDs,
 # headers, and body. This function raises a typed condition and does not return
 .httr2_stop_http <- function(resp, prefix = "HTTP request failed") {

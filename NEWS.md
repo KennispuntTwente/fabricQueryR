@@ -32,6 +32,9 @@ wrong run or schedule.
 * `FabricSemanticModel` objects now catch workspace mix-ups before you query
 or refresh a model and check that you're tracking the right refresh.
 
+* Deleting a schedule or shortcut and cancelling a refresh now report a
+missing parent item so you can check the target before assuming success.
+
 * `fabric_job_schedule_config()` now sends start and end times in the
 schedule's time zone. Previously, a non-UTC schedule could miss its run
 because Fabric interpreted UTC boundaries as local times. Copying a schedule

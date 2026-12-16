@@ -499,14 +499,14 @@ test_that("shortcut delete requires confirmation and deletes only the link", {
     .httr2_perform = function(
       req,
       idempotent,
-      accepted_status,
+      accepted_status = integer(),
       ...
     ) {
       calls <<- calls + 1L
       request <<- req
       idempotent <<- idempotent
       accepted_status <<- accepted_status
-      shortcut_test_response(status = 404L, url = req$url)
+      shortcut_test_response(status = 200L, url = req$url)
     }
   )
 
@@ -531,7 +531,20 @@ test_that("shortcut delete requires confirmation and deletes only the link", {
   expect_equal(request$method, "DELETE")
   expect_match(request$url, "/shortcuts/Files/shared/orders$", perl = TRUE)
   expect_false(idempotent)
-  expect_identical(accepted_status, 404L)
+  expect_length(accepted_status, 0L)
+})
+
+test_that("a missing parent item does not confirm shortcut deletion", {
+  code <- "ShortcutNotFound"
+  httr2::local_mocked_responses(function(req) {
+    shortcut_test_response(status = 404L, body = list(errorCode = code), url = req$url)
+  })
+  delete <- function() fabric_onelake_shortcut_delete(
+    shortcut_test_item(), "Files", "orders", confirm = TRUE, token = "test"
+  )
+  expect_true(delete())
+  code <- "ItemNotFound"
+  expect_error(delete(), class = "fabric_http_error")
 })
 
 test_that("shortcut validation stops unsafe requests locally", {

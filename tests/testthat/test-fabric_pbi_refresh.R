@@ -1407,8 +1407,23 @@ test_that("cancel uses the request-specific DELETE route", {
   expect_identical(result$value, TRUE)
   expect_identical(call$method, "DELETE")
   expect_false(call$args$idempotent)
-  expect_identical(call$args$accepted_status, c(202L, 404L))
+  expect_identical(call$args$accepted_status, 202L)
   expect_match(call$url, paste0("/refreshes/", pbi_refresh_id), fixed = TRUE)
+})
+
+test_that("a missing model does not confirm refresh cancellation", {
+  body <- '{"error":{"code":"RefreshNotFound"}}'
+  httr2::local_mocked_responses(function(req) {
+    httr2::response(status_code = 404L, url = req$url, body = charToRaw(body),
+                    headers = list("Content-Type" = "application/json"))
+  })
+  handle <- pbi_refresh_test_handle()
+  expect_true(fabric_pbi_refresh_cancel(handle))
+  body <- '{"error":{"code":"DatasetNotFound"}}'
+  expect_error(fabric_pbi_refresh_cancel(handle), class = "fabric_http_error")
+  outcome <- .pbi_refresh_cancel_outcome(.pbi_refresh_context(handle))
+  expect_false(outcome$accepted)
+  expect_identical(outcome$error$error_code, "DatasetNotFound")
 })
 
 test_that("standard refresh cancellation fails before an HTTP request", {

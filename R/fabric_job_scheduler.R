@@ -262,8 +262,8 @@ fabric_job_schedule_config <- function(
 #' item. Use [fabric_job_schedule_config()] to construct the four schedule types
 #' in the current REST contract.
 #'
-#' Schedule deletion is not replayed after an ambiguous transport failure. An
-#' already absent schedule is treated as deleted.
+#' Schedule deletion is not replayed after an ambiguous transport failure.
+#' A 404 counts as success only if Fabric identifies the schedule as missing.
 #'
 #' @inheritParams fabric_job_instances
 #' @param job_type Schedule job type. Notebooks default to `"RunNotebook"`,
@@ -618,15 +618,17 @@ fabric_job_schedule_delete <- function(
     use_workspace_endpoint = missing(api_base)
   )
   id <- .fabric_job_schedule_id(schedule_id, context)
-  result <- .fabric_job_request(
-    "DELETE",
-    .fabric_job_schedule_url(context, id),
-    context$credential,
-    idempotent = FALSE,
-    parse_json = FALSE,
-    accepted_status = 404L
+  result <- .httr2_allow_absent(
+    .fabric_job_request(
+      "DELETE",
+      .fabric_job_schedule_url(context, id),
+      context$credential,
+      idempotent = FALSE,
+      parse_json = FALSE
+    ),
+    c("ScheduleNotFound", "JobScheduleNotFound")
   )
-  if (!result$status_code %in% c(200L, 204L, 404L)) {
+  if (!is.null(result) && !result$status_code %in% c(200L, 204L)) {
     .fabric_abort(
       sprintf(
         "Fabric returned HTTP %d after schedule deletion",

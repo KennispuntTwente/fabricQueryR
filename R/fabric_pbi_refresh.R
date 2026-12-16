@@ -108,8 +108,8 @@
 #' are unavailable. For a raw refresh ID, history also determines whether
 #' cancellation is supported before a DELETE request is sent. Cancellation is
 #' available only for enhanced refreshes. Cancellation DELETE requests are not
-#' replayed after ambiguous transport failures; a 404 confirms that the request
-#' is already absent.
+#' replayed after ambiguous transport failures. A 404 counts as success only
+#' if Power BI identifies the refresh request itself as missing.
 #'
 #' `Transactional` is the safe commit default. `PartialBatch` can expose a
 #' partially refreshed model after failure and cannot apply an incremental
@@ -1474,15 +1474,18 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
       )
     )
   }
-  .pbi_refresh_request(
-    "DELETE",
-    .pbi_refresh_item_url(context$api_base, context$target, context$id),
-    context$credential,
-    idempotent = FALSE,
-    accepted_status = c(202L, 404L),
-    deadline = deadline,
-    .sleep = .sleep,
-    .now = .now
+  .httr2_allow_absent(
+    .pbi_refresh_request(
+      "DELETE",
+      .pbi_refresh_item_url(context$api_base, context$target, context$id),
+      context$credential,
+      idempotent = FALSE,
+      accepted_status = 202L,
+      deadline = deadline,
+      .sleep = .sleep,
+      .now = .now
+    ),
+    c("RefreshNotFound", "RefreshRequestNotFound")
   )
   invisible(TRUE)
 }

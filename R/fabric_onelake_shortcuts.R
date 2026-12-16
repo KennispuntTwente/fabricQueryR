@@ -77,8 +77,8 @@
 #' Create is deliberately not replayed automatically because its POST outcome
 #' can be ambiguous after a transport failure. The default conflict policy is
 #' Fabric's non-destructive `Abort`; overwrite must be requested explicitly.
-#' Deletion is also not replayed automatically, and a 404 confirms that the
-#' shortcut link is already absent.
+#' Deletion is also not replayed automatically. A 404 counts as success only
+#' if Fabric identifies the shortcut itself as missing.
 #'
 #' Bulk creation is a preview Fabric API. Its optional `csvToDelta` transform
 #' accepts `includeSubfolders` and a `properties` list containing `delimiter`,
@@ -469,12 +469,14 @@ fabric_onelake_shortcut_delete <- function(
     .fabric_shortcut_resource_url(context, path, name)
   ) |>
     httr2::req_method("DELETE")
-  .httr2_perform(
-    request,
-    credential = context$credential,
-    audience = .fabric_audience$fabric,
-    idempotent = FALSE,
-    accepted_status = 404L
+  .httr2_allow_absent(
+    .httr2_perform(
+      request,
+      credential = context$credential,
+      audience = .fabric_audience$fabric,
+      idempotent = FALSE
+    ),
+    "ShortcutNotFound"
   )
   invisible(TRUE)
 }
