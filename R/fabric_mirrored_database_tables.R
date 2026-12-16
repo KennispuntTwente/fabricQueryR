@@ -236,7 +236,7 @@ fabric_mirrored_database_read_table <- function(
   }
   fabric_onelake_read_delta_table(
     table_path = table_target$table,
-    workspace_name = context$workspace_id,
+    workspace_name = context$item_target$workspace_record %||% context$workspace_id,
     lakehouse_name = context$item_target$record,
     schema = if (!schema_supplied && !is.null(storage_target)) {
       table_target$schema %||% ""

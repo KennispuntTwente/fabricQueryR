@@ -142,6 +142,29 @@ test_that("mirrored database reader resolves records and forwards Delta reads", 
   expect_s3_class(captured$token, "fabric_credential")
 })
 
+test_that("mirrored reads prefer the supplied workspace endpoint over a stale item", {
+  item <- mirrored_database_test_item()
+  host <- paste0("https://", gsub("-", "", mirrored_database_test_workspace))
+  current <- paste0(host, ".z11.dfs.fabric.microsoft.com")
+  stale <- paste0(host, ".z22.dfs.fabric.microsoft.com")
+  workspace <- list(id = mirrored_database_test_workspace, oneLakeEndpoints = list(
+    dfsEndpoint = current
+  ))
+  local_mocked_bindings(
+    fabric_delta_read_uri = function(storage_endpoint, ...) storage_endpoint
+  )
+  read <- function(...) {
+    fabric_mirrored_database_read_table(
+      item, "orders", workspace = workspace, token = "storage-token",
+      verbose = FALSE, ...
+    )
+  }
+  expect_identical(read(), sub(".dfs.", ".blob.", current, fixed = TRUE))
+  item$workspaceOneLakeDfsEndpoint <- stale
+  expect_identical(read(), sub(".dfs.", ".blob.", current, fixed = TRUE))
+  expect_identical(read(dfs_base = stale), sub(".dfs.", ".blob.", stale, fixed = TRUE))
+})
+
 test_that("legacy mirrored tables honor their schema-less storage location", {
   captured <- NULL
   item <- mirrored_database_test_item()
