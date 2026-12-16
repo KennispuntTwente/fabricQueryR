@@ -800,9 +800,9 @@ fabric_delta_resolve_public_target <- function(
       use_workspace_endpoint = is.null(api_base)
     )
     schema <- .fabric_lakehouse_default_schema(target, credential)
+    workspace_target <- target$workspace_record %||% target$workspace_id
     if (is.null(lakehouse_record)) {
       # Use the same item we just looked up, even if its display name changes.
-      workspace_target <- target$workspace_record %||% target$workspace_id
       lakehouse_target <- target$lakehouse_id
     }
   }

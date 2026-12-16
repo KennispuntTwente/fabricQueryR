@@ -855,7 +855,6 @@ fabric_lakehouse_write_table <- function(
   use_workspace_endpoint
 ) {
   lakehouse_record <- fabric_as_record(lakehouse)
-  workspace_record <- fabric_as_record(workspace)
   record_type <- fabric_record_value(lakehouse_record %||% list(), "type")
   if (!is.null(record_type) && !identical(tolower(record_type), "lakehouse")) {
     .fabric_abort(
@@ -881,7 +880,7 @@ fabric_lakehouse_write_table <- function(
       "default_schema"
     ),
     lakehouse_record = lakehouse_record,
-    workspace_record = workspace_record
+    workspace_record = target$workspace_record
   )
 }
 

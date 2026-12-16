@@ -1458,11 +1458,12 @@ print.fabric_job_instance <- function(x, ...) {
         use_workspace_endpoint = use_workspace_endpoint
       )
       workspace_id <- resolved_workspace$id
+      workspace_record <- resolved_workspace$raw
       # The resolved base can be the public fallback. Only an endpoint
       # supplied by the workspace should replace the item's own endpoint.
       if (isTRUE(use_workspace_endpoint)) {
         target_api_base <- fabric_workspace_api_base(
-          resolved_workspace$raw, target_api_base
+          workspace_record, target_api_base
         )
       }
     }
@@ -1520,6 +1521,7 @@ print.fabric_job_instance <- function(x, ...) {
 
   list(
     workspace_id = workspace_id,
+    workspace_record = workspace_record,
     item_id = item_id,
     item_type = resolved_type,
     api_base = target_api_base

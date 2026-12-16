@@ -128,7 +128,8 @@ shares the name of its target.
 records so it doesn't read a same-named table in `dbo`.
 
 * Lakehouse loads and jobs keep the item's private address when the
-workspace you supply has no address of its own.
+workspace you supply has no address of its own. Lakehouse reads and writes
+also keep the private OneLake address found when looking up a workspace by name.
 
 * If a Lakehouse write loses its connection, the error now helps you check
 the outcome before retrying an append, so you can avoid duplicate rows.

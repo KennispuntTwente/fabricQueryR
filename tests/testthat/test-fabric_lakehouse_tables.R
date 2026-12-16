@@ -957,6 +957,52 @@ test_that("a Lakehouse name or GUID uses the same default for reads and loads", 
   expect_identical(lookups, 5L)
 })
 
+test_that("looking up a workspace by name retains its private OneLake address", {
+  item <- lakehouse_table_test_item()
+  host <- paste0("https://", gsub("-", "", item$workspaceId), ".z11.")
+  dfs <- paste0(host, "dfs.fabric.microsoft.com")
+  workspace <- list(
+    id = item$workspaceId, displayName = "Finance", type = "Workspace",
+    apiEndpoint = paste0(host, "api.fabric.microsoft.com"),
+    oneLakeEndpoints = list(dfsEndpoint = dfs)
+  )
+  provider <- function(...) "test"
+  staging <- NULL
+  local_mocked_bindings(
+    .httr2_collection = function(url, ...) {
+      if (grepl("/items", url)) list(item) else list(workspace)
+    },
+    .httr2_json = function(req, ...) {
+      if (grepl("/lakehouses/", req$url)) item else workspace
+    },
+    fabric_delta_read_uri = function(storage_endpoint, ...) storage_endpoint,
+    onelake_reserve_staging = function(target, ...) {
+      staging <<- target$dfs_base
+      stop("Reached staging")
+    }
+  )
+  read <- function(lake, ...) {
+    fabric_lakehouse_read_table(
+      lake, "orders", workspace = "Finance", token = provider, verbose = FALSE, ...
+    )
+  }
+  expected <- paste0(host, "blob.fabric.microsoft.com")
+  expect_identical(read("Curated"), expected)
+  light <- item
+  light$properties <- NULL
+  expect_identical(read(light), expected)
+  expect_null(read("Curated", dfs_base = "https://onelake.dfs.fabric.microsoft.com"))
+  if (requireNamespace("arrow", quietly = TRUE)) {
+    expect_error(
+      fabric_lakehouse_write_table(
+        "Curated", "orders", data.frame(id = 1L), workspace = "Finance", token = provider
+      ),
+      "Reached staging"
+    )
+    expect_identical(staging, dfs)
+  }
+})
+
 test_that("lightweight Lakehouses use the same schema for reads and loads", {
   api <- "https://workspace.z13.api.fabric.microsoft.com/v1"
   entry <- list(
