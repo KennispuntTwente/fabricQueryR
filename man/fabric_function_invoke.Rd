@@ -103,6 +103,8 @@ use \code{\link[=I]{I()}} around a one-element value when it must remain a JSON 
 Supply datetimes as ISO 8601 strings with an explicit timezone and the
 desired fractional seconds. R \code{POSIXct} and \code{POSIXlt} objects are rejected,
 including inside lists and data frames, to avoid lossy JSON conversion.
+Use \code{NA} or \code{NULL} for JSON null. Infinite values and \code{NaN} raise an error
+before the function is called.
 }
 
 \section{Permissions and authentication}{

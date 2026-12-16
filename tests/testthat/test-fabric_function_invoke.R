@@ -216,7 +216,7 @@ test_that("function precision handling retains exact integer and decimal inputs"
   encoded <- function_serialize_parameters(list(
     identifiers = identifiers,
     decimal = decimal,
-    missing = c(NA_real_, NaN, Inf, -Inf),
+    missing = rep(NA_real_, 4),
     nullable = c(pi, NA_real_)
   ))
   decoded <- jsonlite::fromJSON(encoded, bigint_as_char = TRUE)
@@ -225,6 +225,23 @@ test_that("function precision handling retains exact integer and decimal inputs"
   expect_identical(decoded$decimal, decimal)
   expect_identical(decoded$missing, rep(NA, 4))
   expect_identical(decoded$nullable, c(pi, NA_real_))
+})
+
+test_that("function invocation rejects non-finite parameters before authentication", {
+  for (value in list(Inf, -Inf, NaN, list(nested = c(1, Inf)), data.frame(amount = NaN))) {
+    expect_error(
+      fabric_function_invoke(
+        function_test_url,
+        parameters = list(input = value),
+        token = function(...) fail("Unexpected authentication")
+      ),
+      class = "fabric_function_parameters_error"
+    )
+  }
+  expect_identical(
+    function_serialize_parameters(list(amount = NA_real_, note = NULL)),
+    '{"amount":null,"note":null}'
+  )
 })
 
 test_that("function invocation sends precise numeric JSON through the public API", {

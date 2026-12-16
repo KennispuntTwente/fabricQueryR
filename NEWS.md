@@ -82,6 +82,8 @@ fields don't end up as separate rows.
 
 * `fabric_function_invoke()` reports the HTTP error even when Fabric sends
 an empty response, so you can identify sign-in and permission problems.
+It also rejects infinite values and `NaN` so they can't reach a function
+as missing inputs.
 
 ## JSON results
 

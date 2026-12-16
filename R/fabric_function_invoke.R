@@ -78,6 +78,8 @@
 #' Supply datetimes as ISO 8601 strings with an explicit timezone and the
 #' desired fractional seconds. R `POSIXct` and `POSIXlt` objects are rejected,
 #' including inside lists and data frames, to avoid lossy JSON conversion.
+#' Use `NA` or `NULL` for JSON null. Infinite values and `NaN` raise an error
+#' before the function is called.
 #'
 #' @section Permissions and authentication:
 #' Delegated authentication defaults to the narrower Power BI permission
@@ -327,7 +329,7 @@ function_validate_url <- function(function_url) {
 # Serialize a named top-level R object exactly once so its encoded request size
 # can be enforced before authentication or network activity
 function_serialize_parameters <- function(parameters) {
-  function_validate_datetimes(parameters)
+  function_validate_parameter_values(parameters)
   if (is.atomic(parameters) && !is.null(names(parameters))) {
     parameters <- as.list(parameters)
   }
@@ -373,7 +375,7 @@ function_serialize_parameters <- function(parameters) {
 }
 
 # Reject implicit datetime conversion before jsonlite can discard information.
-function_validate_datetimes <- function(value) {
+function_validate_parameter_values <- function(value) {
   if (inherits(value, "POSIXt")) {
     .fabric_abort(
       paste0(
@@ -385,7 +387,13 @@ function_validate_datetimes <- function(value) {
     )
   }
   if (is.list(value)) {
-    invisible(lapply(value, function_validate_datetimes))
+    invisible(lapply(value, function_validate_parameter_values))
+  } else if (is.numeric(value) && !inherits(value, "integer64") &&
+             any(is.infinite(value) | is.nan(value))) {
+    .fabric_abort(
+      "Function parameters cannot contain Inf, -Inf or NaN. Use NA or NULL for missing values.",
+      class = "fabric_function_parameters_error"
+    )
   }
   invisible(NULL)
 }
