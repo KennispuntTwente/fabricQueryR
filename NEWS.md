@@ -108,6 +108,9 @@ look up the default schema so reads, loads, and writes use the same table.
 * Table reads and lookups now catch selections from another Lakehouse,
 Warehouse, or mirrored database, even when both have a table with the same name.
 
+* `fabric_warehouse_read_table()` uses the schema in raw OneLake table
+records so it doesn't read a same-named table in `dbo`.
+
 * Lakehouse loads and jobs keep the item's private address when the
 workspace you supply has no address of its own.
 

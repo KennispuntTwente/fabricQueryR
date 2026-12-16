@@ -234,7 +234,7 @@ fabric_warehouse_read_table <- function(
       "displayName"
     )
     if (!schema_supplied) {
-      schema <- fabric_record_value(table_record, "schema") %||% schema
+      schema <- .fabric_sql_record_schema(table_record) %||% schema
     }
   }
 

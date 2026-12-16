@@ -1,3 +1,23 @@
+test_that("Warehouse reads use the raw catalog schema without falling back to dbo", {
+  local_mocked_bindings(
+    fabric_sql_require_backend = function(...) invisible(TRUE),
+    fabric_sql_query = function(sql, ...) sql
+  )
+  read <- function(record, ...) {
+    fabric_warehouse_read_table(warehouse_write_test_warehouse(), record, token = "test", ...)
+  }
+  raw <- list(name = "orders", schema_name = "sales")
+  expect_identical(read(raw), "SELECT * FROM [sales].[orders]")
+  expect_identical(read(as.data.frame(raw)), read(raw))
+  expect_identical(read(raw, schema = "custom"), "SELECT * FROM [custom].[orders]")
+  expect_identical(read(list(name = "orders")), "SELECT * FROM [dbo].[orders]")
+  expect_error(read(c(raw, list(schema = "other"))), "Conflicting schema")
+  for (bad in list(NA_character_, "", c("sales", "other"))) {
+    expect_error(read(list(name = "orders", schema_name = bad)), "schema")
+    expect_error(read(list(name = "orders", schema = bad)), "schema")
+  }
+})
+
 test_that("Warehouse schema discovery retains an empty stable shape", {
   calls <- character()
   httr2::local_mocked_responses(function(req) {

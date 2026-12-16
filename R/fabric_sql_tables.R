@@ -453,6 +453,22 @@ fabric_sql_read_table <- function(
   )
 }
 
+.fabric_sql_record_schema <- function(record) {
+  # A malformed or ambiguous schema must never redirect a read to dbo.
+  values <- list(record[["schema"]], record[["schema_name"]])
+  values <- Filter(Negate(is.null), values)
+  for (value in values) {
+    .fabric_sql_name(value, "schema")
+  }
+  if (length(values) == 2L && values[[1L]] != values[[2L]]) {
+    .fabric_abort(
+      "Conflicting schema and schema_name in table record",
+      class = "fabric_sql_table_error"
+    )
+  }
+  fabric_record_value(record, "schema", "schema_name")
+}
+
 .fabric_sql_table_target <- function(table, schema) {
   record <- fabric_as_record(table)
   if (is.null(record) && is.list(table) && !is.data.frame(table)) {
@@ -479,7 +495,7 @@ fabric_sql_read_table <- function(
   }
   if (!is.null(record)) {
     table <- fabric_record_value(record, "name", "table", "displayName")
-    schema <- schema %||% fabric_record_value(record, "schema", "schema_name")
+    schema <- schema %||% .fabric_sql_record_schema(record)
   }
   .fabric_sql_name(table, "table")
   schema <- schema %||% "dbo"
