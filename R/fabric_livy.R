@@ -1317,9 +1317,6 @@ fabric_livy_restore_numeric_tokens <- function(value, lexical, livy_table) {
     headers <- value[["schema"]][["fields"]]
   }
   if (is.list(headers) && is.list(value[["data"]]) && is.list(lexical[["data"]])) {
-    integer_columns <- vapply(headers, function(header) {
-      is.list(header) && isTRUE(fabric_livy_spark_type(header[["type"]]) %in% .fabric_livy_integer_types)
-    }, logical(1))
     for (row_index in seq_along(value$data)) {
       if (
         !is.list(value$data[[row_index]]) ||
@@ -1336,11 +1333,7 @@ fabric_livy_restore_numeric_tokens <- function(value, lexical, livy_table) {
           cell <- value$data[[row_index]][[column_index]]
           token <- lexical$data[[row_index]][[column_index]]
           type <- headers[[column_index]][["type"]]
-          restored <- if (is.double(cell) && integer_columns[[column_index]]) {
-            fabric_json_integer_token(token)
-          } else {
-            fabric_livy_restore_decimal_cell(cell, token, type)
-          }
+          restored <- fabric_livy_numeric_cell(cell, type, token)
           value$data[[row_index]][column_index] <- list(restored)
         }
       }
@@ -1350,32 +1343,37 @@ fabric_livy_restore_numeric_tokens <- function(value, lexical, livy_table) {
   value
 }
 
-# Restore decimal leaves according to Spark's recursive JSON data type schema.
-fabric_livy_restore_decimal_cell <- function(value, lexical, type) {
+# Follow the same Spark schema when recovering JSON tokens during decoding
+# and when checking nested integer values during table conversion.
+fabric_livy_numeric_cell <- function(value, type, lexical = NULL) {
   if (is.null(value)) {
     return(NULL)
   }
   kind <- fabric_livy_spark_type(type)
   if (identical(kind, "decimal")) {
-    return(lexical)
+    return(lexical %||% value)
   }
-  if (!is.list(type) || !is.list(value) || !is.list(lexical)) {
+  if (!is.null(kind) && kind %in% .fabric_livy_integer_types) {
+    if (!is.null(lexical)) {
+      return(if (is.double(value)) fabric_json_integer_token(lexical) else value)
+    }
+    if (is.list(value)) fabric_livy_invalid_type(kind)
+    # Ordinary JSON integers already fit Spark int and long. Keep their R type.
+    if (is.integer(value) && !kind %in% c("byte", "short")) return(value)
+    return(fabric_livy_convert_column(list(value), type)[[1L]])
+  }
+  if (!is.list(type) || !is.list(value) || is.null(kind)) {
     return(value)
   }
   if (
     identical(kind, "struct") &&
       is.list(value[["schema"]]) &&
-      is.list(value[["values"]]) &&
-      is.list(lexical[["values"]])
+      is.list(value[["values"]])
   ) {
-    value["values"] <- list(fabric_livy_restore_decimal_cell(
-      value$values,
-      lexical$values,
-      type
-    ))
+    value["values"] <- list(fabric_livy_numeric_cell(value$values, type, lexical$values))
     return(value)
   }
-  for (index in seq_len(min(length(value), length(lexical)))) {
+  for (index in seq_along(value)) {
     child_type <- switch(
       kind,
       array = type$elementType,
@@ -1396,10 +1394,8 @@ fabric_livy_restore_decimal_cell <- function(value, lexical, type) {
       },
       NULL
     )
-    value[index] <- list(fabric_livy_restore_decimal_cell(
-      value[[index]],
-      lexical[[index]],
-      child_type
+    value[index] <- list(fabric_livy_numeric_cell(
+      value[[index]], child_type, lexical[[index]]
     ))
   }
   value
@@ -1775,7 +1771,11 @@ fabric_livy_convert_column <- function(values, type) {
     }))
   }
 
-  # Arrays, maps, structs, intervals, variants, and future Spark types retain
+  if (is.list(type) && kind %in% c("array", "map", "struct")) {
+    return(lapply(values, fabric_livy_numeric_cell, type = type))
+  }
+
+  # Intervals, variants, and future Spark types retain
   # their decoded JSON values as a stable list-column
   values
 }

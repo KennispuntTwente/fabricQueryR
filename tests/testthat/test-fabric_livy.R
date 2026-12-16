@@ -1190,6 +1190,28 @@ test_that("Livy rejects fractional and out-of-range integers without rounding", 
   )
 })
 
+test_that("Livy preserves and checks integer leaves in nested Spark SQL results", {
+  parse <- function(token, type = "long") {
+    fabric_livy_parse_sql_json(paste0(
+      '{"schema":{"type":"struct","fields":[{"name":"items",',
+      '"type":{"type":"array","elementType":{"type":"map","valueType":',
+      '{"type":"struct","fields":[{"name":"id","type":"', type, '"}]}}}}]},',
+      '"data":[[[{"key":{"id":', token, '}},null]]]}'
+    ))$items[[1L]]
+  }
+  for (token in c("9007199254740993", "9007199254740993.0", "9.007199254740993e15")) {
+    expect_identical(parse(token), list(list(key = list(id = "9007199254740993")), NULL))
+  }
+  expect_identical(parse("1.2e1", "int")[[1L]]$key$id, 12L)
+  expect_identical(parse("null"), list(list(key = list(id = NULL)), NULL))
+  for (token in c("1.75", "1.999999999999999999", "9223372036854775808", "-9223372036854775809")) {
+    expect_error(parse(token), class = "fabric_livy_protocol_error")
+  }
+  expect_error(parse("128", "byte"), class = "fabric_livy_protocol_error")
+  expect_error(parse("32768", "short"), class = "fabric_livy_protocol_error")
+  expect_error(parse("2147483648", "integer"), class = "fabric_livy_protocol_error")
+})
+
 test_that("Livy distinguishes user JSON from incomplete SQL schemas by statement language", {
   value <- list(schema = list(type = "struct"), data = list(1L, 2L), x = 30L)
   local_mocked_bindings(

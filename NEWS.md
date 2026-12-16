@@ -79,6 +79,7 @@ when it shares a server with the live Warehouse.
 * `fabric_kql_query()` preserves all digits and trailing zeros in decimal
 columns, even when Fabric returns them as numbers. KQL and Spark SQL queries
 keep large integer IDs exact and flag fractional values in integer columns.
+This also applies to IDs nested in Spark arrays, maps, and structs.
 
 * `fabric_kql_write_table()` checks staging settings and column names
 before creating a table so an invalid write doesn't leave an empty table.
