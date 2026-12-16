@@ -433,6 +433,48 @@ test_that("a virtual dbo schema does not add a directory to a Lakehouse read", {
   }
 })
 
+test_that("ambiguous dbo rows use the Lakehouse layout and the local table name", {
+  item <- lakehouse_table_test_item()
+  properties <- list(oneLakeTablesPath = "Tables")
+  location <- paste0(
+    "https://onelake.dfs.fabric.microsoft.com/", item$workspaceId, "/",
+    lakehouse_table_test_operation, "/Tables/source"
+  )
+  provider <- function(...) "test"
+  local_mocked_bindings(
+    .fabric_lakehouse_fabric_inventory = function(...) list(),
+    .httr2_json = function(req, ...) {
+      if (grepl("/lakehouses/", req$url)) return(list(properties = properties))
+      list(tables = list(list(
+        name = "orders", schema_name = "dbo", catalog_name = item$id,
+        storage_location = location
+      )))
+    },
+    fabric_delta_read_uri = function(table_uri, ...) table_uri
+  )
+  listed <- function() {
+    fabric_lakehouse_tables(
+      item$id, workspace = item$workspaceId, schema = "dbo",
+      detail = FALSE, token = provider
+    )
+  }
+  read <- function(table, token = provider, ...) {
+    fabric_lakehouse_read_table(
+      item$id, table, workspace = item$workspaceId, token = token, verbose = FALSE, ...
+    )
+  }
+
+  shortcut <- listed()
+  expect_identical(read(shortcut), read("orders"))
+  expect_match(read(shortcut), "/Tables/orders$")
+  expect_error(read(shortcut, "storage"), class = "fabric_multi_audience_auth_error")
+  expect_identical(read(shortcut, "storage", schema = ""), read("orders"))
+  location <- "abfss://Team@onelake.dfs.fabric.microsoft.com/Curated.Lakehouse/Tables/orders"
+  expect_identical(read(listed()), read("orders"))
+  properties <- list(defaultSchema = "sales")
+  expect_match(read(shortcut), "/Tables/dbo/orders$")
+})
+
 test_that("a fixed token requires verifiable ownership for a GUID-based location", {
   calls <- list()
   lakehouse_id <- "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"

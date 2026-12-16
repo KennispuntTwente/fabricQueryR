@@ -405,6 +405,23 @@ fabric_lakehouse_read_table <- function(
       # shortcut's source or a name-based URI may not identify a local path.
       enabled <- .fabric_lakehouse_schema_enabled(lakehouse_record) %||%
         table_record[["schema_metadata"]][["lakehouse_schema_enabled"]]
+      if (is.null(enabled)) {
+        credential <- fabric_credential(tenant_id, client_id, token, auth_args)
+        if (!credential$type %in% c("AzureAuth", "callback")) {
+          .fabric_abort(
+            paste0(
+              "Cannot tell whether this Lakehouse has a dbo folder. ",
+              'Supply a detailed Lakehouse or set `schema` to "dbo" or "".'
+            ),
+            class = c("fabric_multi_audience_auth_error", "fabric_auth_error")
+          )
+        }
+        resolved <- .fabric_lakehouse_target(
+          lakehouse, workspace, credential, fabric_api_base(api_base %||% .fabric_api_base),
+          use_workspace_endpoint = is.null(api_base)
+        )
+        enabled <- !is.null(.fabric_lakehouse_lookup_schema(resolved, credential))
+      }
       if (identical(enabled, FALSE)) schema <- ""
     }
   }
@@ -1427,6 +1444,10 @@ fabric_lakehouse_write_table <- function(
   ) {
     return(target$default_schema)
   }
+  .fabric_lakehouse_lookup_schema(target, credential)
+}
+
+.fabric_lakehouse_lookup_schema <- function(target, credential) {
   detail <- .httr2_json(
     httr2::request(.fabric_lakehouse_url(target)),
     simplifyVector = FALSE,
