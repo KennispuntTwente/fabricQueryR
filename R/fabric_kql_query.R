@@ -1077,7 +1077,7 @@ kusto_execute_query <- function(
   response_headers <- httr2::resp_headers(resp)
   kusto_parse_response(
     frames,
-    # This argument is evaluated once, only if a decimal arrives as a number.
+    # Parse once, only when a decimal or integer cell needs its original digits.
     lexical_frames = jsonlite::parse_json(
       fabric_json_quote_numbers(httr2::resp_body_string(resp, encoding = "UTF-8")),
       simplifyVector = FALSE
@@ -1228,7 +1228,7 @@ kusto_parse_response <- function(
         kusto_abort_malformed(paste0("duplicate table ID ", key))
       }
 
-      frame$Rows <- kusto_restore_decimals(
+      frame$Rows <- kusto_restore_numbers(
         frame$Rows, frame$Columns, lexical_frames[[index]]$Rows[!failures]
       )
       tables[[key]] <- frame
@@ -1289,7 +1289,7 @@ kusto_parse_response <- function(
         kusto_abort_malformed("table fragment without a table header")
       }
 
-      frame$Rows <- kusto_restore_decimals(
+      frame$Rows <- kusto_restore_numbers(
         frame$Rows, tables[[key]]$Columns, lexical_frames[[index]]$Rows[!failures]
       )
       if (identical(operation, "DataReplace")) {
@@ -1513,16 +1513,17 @@ kusto_validate_table_frame <- function(frame, type, require_rows) {
   invisible(TRUE)
 }
 
-# Recover the original spelling of unquoted decimal cells without changing
-# numeric values in other columns, including nested dynamic data.
-kusto_restore_decimals <- function(rows, columns, lexical_rows) {
-  decimals <- which(vapply(columns, function(column) {
-    identical(tolower(column$ColumnType), "decimal")
-  }, logical(1)))
-  for (column in decimals) {
+# Recover exact numeric tokens without changing real or dynamic data.
+kusto_restore_numbers <- function(rows, columns, lexical_rows) {
+  types <- tolower(vapply(columns, `[[`, character(1), "ColumnType"))
+  for (column in which(types %in% c("decimal", "int", "long"))) {
+    decimal <- types[[column]] == "decimal"
     for (row in seq_along(rows)) {
-      if (is.numeric(rows[[row]][[column]])) {
+      value <- rows[[row]][[column]]
+      if (decimal && is.numeric(value)) {
         rows[[row]][[column]] <- lexical_rows[[row]][[column]]
+      } else if (is.double(value)) {
+        rows[[row]][[column]] <- fabric_json_integer_token(lexical_rows[[row]][[column]])
       }
     }
   }
@@ -1681,26 +1682,13 @@ kusto_numeric_column <- function(values) {
 # Convert Kusto integer `values` for `type`. Returns integer/integer64 values,
 # or character when R's missing-value sentinel would hide a boundary value
 kusto_integer_column <- function(values, type) {
-  text <- vapply(
-    values,
-    function(value) {
-      if (is.null(value)) {
-        NA_character_
-      } else if (is.numeric(value) && length(value) == 1L &&
-                 is.finite(value) && value == trunc(value)) {
-        sprintf("%.0f", value)
-      } else if (is.character(value) && length(value) == 1L &&
-                 !is.na(value) && grepl("^[+-]?[0-9]+$", value)) {
-        value
-      } else {
-        .fabric_abort(
-          "Kusto returned an invalid integer value for its declared type",
-          class = "fabric_kql_protocol_error"
-        )
-      }
-    },
-    character(1)
-  )
+  invalid_integer <- function() {
+    .fabric_abort(
+      "Kusto returned an invalid integer value for its declared type",
+      class = "fabric_kql_protocol_error"
+    )
+  }
+  text <- fabric_json_integer_text(values, invalid_integer)
   minimum <- if (identical(type, "int")) {
     "-2147483648"
   } else {
@@ -1713,11 +1701,7 @@ kusto_integer_column <- function(values, type) {
     parsed <- suppressWarnings(bit64::as.integer64(text))
   }
   invalid <- !is.na(text) & is.na(parsed) & text != minimum
-  if (any(invalid)) {
-    .fabric_abort(
-      "Kusto returned an invalid integer value for its declared type"
-    )
-  }
+  if (any(invalid)) invalid_integer()
 
   if (contains_minimum) {
     .fabric_warn(

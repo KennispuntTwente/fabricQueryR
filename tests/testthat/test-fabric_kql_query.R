@@ -921,6 +921,38 @@ test_that("Kusto decimal columns preserve exact lexical values", {
   )
 })
 
+test_that("KQL checks integer digits before rounding in complete and progressive results", {
+  token <- "9007199254740993.0"
+  httr2::local_mocked_responses(function(req) {
+    body <- paste0(
+      '[{"FrameType":"DataSetHeader","Version":"v2.0","IsProgressive":true},',
+      '{"FrameType":"DataTable","TableId":0,"TableKind":"PrimaryResult",',
+      '"TableName":"Events","Columns":[{"ColumnName":"id","ColumnType":"long"}],',
+      '"Rows":[[', token, '],[null]]},',
+      '{"FrameType":"TableHeader","TableId":1,"TableKind":"PrimaryResult",',
+      '"TableName":"More","Columns":[{"ColumnName":"id","ColumnType":"long"}]},',
+      '{"FrameType":"TableFragment","TableId":1,"TableFragmentType":"DataAppend",',
+      '"Rows":[[9.223372036854775807e18],[-120e-1]]},',
+      '{"FrameType":"TableCompletion","TableId":1,"RowCount":2},',
+      '{"FrameType":"DataSetCompletion","HasErrors":false,"Cancelled":false}]'
+    )
+    httr2::response(
+      200L, url = req$url, headers = list("content-type" = "application/json"),
+      body = charToRaw(body)
+    )
+  })
+  query <- function() fabric_kql_query(
+    "https://cluster.kusto.fabric.microsoft.com", "Events; More", database = "db", token = "test"
+  )
+  result <- query()
+  expect_identical(as.character(result$Events$id), c("9007199254740993", NA_character_))
+  expect_identical(as.character(result$More$id), c("9223372036854775807", "-12"))
+  invalid <- c("1234567890123456789.5", "1.999999999999999999", "1e-500", "-9223372036854775809")
+  for (token in invalid) {
+    expect_error(query(), class = "fabric_kql_protocol_error")
+  }
+})
+
 test_that("Kusto integer columns reject fractional values before conversion", {
   for (type in c("int", "long")) {
     for (bad in list(1.9, "42.7", 1 + .Machine$double.eps, Inf, NaN, TRUE)) {

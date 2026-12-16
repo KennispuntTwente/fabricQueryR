@@ -1251,8 +1251,7 @@ fabric_livy_parse_json <- function(value, kind = NULL) {
   out
 }
 
-# Decode JSON while retaining the lexical spelling of schema-declared DECIMAL
-# cells. Returns the normal jsonlite structure with only those cells restored
+# Decode JSON while retaining the digits of declared decimals and integers.
 fabric_livy_decode_json <- function(
   value,
   simplifyVector = FALSE,
@@ -1281,14 +1280,14 @@ fabric_livy_decode_json <- function(
       if (!table_mime && !is.null(kind) && !identical(kind, "sql")) {
         next
       }
-      data[mime] <- list(fabric_livy_restore_decimal_tokens(
+      data[mime] <- list(fabric_livy_restore_numeric_tokens(
         data[[mime]], lexical$output$data[[mime]],
         livy_table = table_mime
       ))
     }
     decoded$output$data <- data
   } else if (livy_table || is.null(kind) || identical(kind, "sql")) {
-    decoded <- fabric_livy_restore_decimal_tokens(decoded, lexical, livy_table)
+    decoded <- fabric_livy_restore_numeric_tokens(decoded, lexical, livy_table)
   }
   fabric_json_restore_unsafe_integer_tokens(decoded, lexical)
 }
@@ -1303,8 +1302,10 @@ fabric_livy_is_sql_result <- function(value) {
   is.character(type) && identical(tolower(type), "struct")
 }
 
-# Restore DECIMAL columns of a single Livy table or Spark SQL result.
-fabric_livy_restore_decimal_tokens <- function(value, lexical, livy_table) {
+.fabric_livy_integer_types <- c("byte", "short", "int", "integer", "long", "bigint")
+
+# Restore exact numeric columns of a single Livy table or Spark SQL result.
+fabric_livy_restore_numeric_tokens <- function(value, lexical, livy_table) {
   if (!is.list(value) || !is.list(lexical)) {
     return(value)
   }
@@ -1316,6 +1317,9 @@ fabric_livy_restore_decimal_tokens <- function(value, lexical, livy_table) {
     headers <- value[["schema"]][["fields"]]
   }
   if (is.list(headers) && is.list(value[["data"]]) && is.list(lexical[["data"]])) {
+    integer_columns <- vapply(headers, function(header) {
+      is.list(header) && isTRUE(fabric_livy_spark_type(header[["type"]]) %in% .fabric_livy_integer_types)
+    }, logical(1))
     for (row_index in seq_along(value$data)) {
       if (
         !is.list(value$data[[row_index]]) ||
@@ -1329,13 +1333,15 @@ fabric_livy_restore_decimal_tokens <- function(value, lexical, livy_table) {
             column_index <= length(lexical$data[[row_index]]) &&
             column_index <= length(value$data[[row_index]])
         ) {
-          value$data[[row_index]][column_index] <- list(
-            fabric_livy_restore_decimal_cell(
-              value$data[[row_index]][[column_index]],
-              lexical$data[[row_index]][[column_index]],
-              headers[[column_index]][["type"]]
-            )
-          )
+          cell <- value$data[[row_index]][[column_index]]
+          token <- lexical$data[[row_index]][[column_index]]
+          type <- headers[[column_index]][["type"]]
+          restored <- if (is.double(cell) && integer_columns[[column_index]]) {
+            fabric_json_integer_token(token)
+          } else {
+            fabric_livy_restore_decimal_cell(cell, token, type)
+          }
+          value$data[[row_index]][column_index] <- list(restored)
         }
       }
     }
@@ -1576,20 +1582,15 @@ fabric_livy_convert_column <- function(values, type) {
 
   # Convert scalar values to stable R vectors while preserving missing values
 
+  if (kind %in% .fabric_livy_integer_types) {
+    text <- fabric_json_integer_text(values, function() fabric_livy_invalid_type(kind))
+  }
   if (kind %in% c("bigint", "long")) {
-    return(vapply(
-      values,
-      function(value) {
-        if (is.null(value)) {
-          NA_character_
-        } else if (is.numeric(value)) {
-          sprintf("%.0f", value)
-        } else {
-          as.character(value)
-        }
-      },
-      character(1)
-    ))
+    parsed <- suppressWarnings(bit64::as.integer64(text))
+    if (any(!is.na(text) & is.na(parsed) & text != "-9223372036854775808")) {
+      fabric_livy_invalid_type(kind)
+    }
+    return(text)
   }
 
   if (kind %in% c("string", "char", "varchar", "decimal")) {
@@ -1598,7 +1599,6 @@ fabric_livy_convert_column <- function(values, type) {
 
   # Numeric Spark types must convert without silently losing invalid values
   if (kind %in% c("byte", "short")) {
-    text <- fabric_livy_atomic_text(values)
     out <- suppressWarnings(as.numeric(text))
     bound <- if (kind == "byte") 128 else 32768
     if (
@@ -1614,7 +1614,6 @@ fabric_livy_convert_column <- function(values, type) {
   }
 
   if (kind %in% c("integer", "int")) {
-    text <- fabric_livy_atomic_text(values)
     out <- suppressWarnings(as.numeric(text))
     present <- !is.na(text)
     invalid <- present &

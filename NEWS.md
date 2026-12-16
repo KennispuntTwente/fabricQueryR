@@ -77,8 +77,8 @@ string, even over a private connection. A snapshot keeps its own database
 when it shares a server with the live Warehouse.
 
 * `fabric_kql_query()` preserves all digits and trailing zeros in decimal
-columns, even when Fabric returns them as numbers. It also flags fractional
-values in integer columns instead of silently dropping the fraction.
+columns, even when Fabric returns them as numbers. KQL and Spark SQL queries
+keep large integer IDs exact and flag fractional values in integer columns.
 
 * KQL functions now catch conflicting database names and cluster addresses
 before you read, export, or write data in the wrong place. A table selected

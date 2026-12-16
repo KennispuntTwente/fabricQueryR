@@ -60,6 +60,38 @@ fabric_json_preserve_negative_zero <- function(value) {
   .fabric_json_rewrite_numbers(value, negative_zero, "-0.0")
 }
 
+# Expand a JSON number from an integer column without passing the digits
+# through a double. Leave non-integers for the column validator to reject.
+fabric_json_integer_token <- function(token) {
+  if (!is.character(token)) return(token)
+  if (!grepl("[eE]", token)) return(sub("[.]0+$", "", token))
+  parts <- strsplit(sub("^-", "", token), "[eE]")[[1L]]
+  mantissa <- strsplit(parts[[1L]], ".", fixed = TRUE)[[1L]]
+  fraction <- if (length(mantissa) == 2L) mantissa[[2L]] else ""
+  digits <- sub("^0+", "", paste0(mantissa[[1L]], fraction))
+  if (!nzchar(digits)) return("0")
+  significant <- sub("0+$", "", digits)
+  places <- as.numeric(parts[[2L]]) - nchar(fraction) + nchar(digits) - nchar(significant)
+  # A signed 64-bit integer has at most 19 digits. Bound expansion even
+  # when the response contains an arbitrarily large exponent.
+  if (places < 0 || places + nchar(significant) > 19) return(token)
+  paste0(if (startsWith(token, "-")) "-" else "", significant, strrep("0", places))
+}
+
+# Keep integer cells exact until the service-specific range check.
+fabric_json_integer_text <- function(values, invalid) {
+  vapply(values, function(value) {
+    if (is.null(value)) return(NA_character_)
+    if (length(value) != 1L || is.na(value)) return(invalid())
+    if (inherits(value, "integer64")) return(as.character(value))
+    if (is.numeric(value) && is.finite(value) && value == trunc(value)) {
+      return(sprintf("%.0f", value))
+    }
+    if (is.character(value) && grepl("^[+-]?[0-9]+$", value)) return(value)
+    invalid()
+  }, character(1))
+}
+
 # Restore decimal and exponent JSON leaves from a parallel lexical tree.
 # Returns the original topology with only numeric source tokens replaced
 fabric_json_restore_decimal_tokens <- function(value, lexical) {

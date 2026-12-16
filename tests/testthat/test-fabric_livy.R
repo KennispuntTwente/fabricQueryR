@@ -1169,6 +1169,27 @@ test_that("Livy JSON numbers preserve exact BIGINT and DOUBLE values", {
   )
 })
 
+test_that("Livy rejects fractional and out-of-range integers without rounding", {
+  parse <- function(token, type = "long") {
+    fabric_livy_parse_sql_json(paste0(
+      '{"schema":{"type":"struct","fields":[{"name":"id","type":"', type,
+      '"}]},"data":[[', token, '],[null]]}'
+    ))$id
+  }
+  for (kind in c("byte", "short", "int", "integer", "long", "bigint")) {
+    expect_error(parse("1.999999999999999999", kind), class = "fabric_livy_protocol_error")
+  }
+  for (token in c("1.75", "9223372036854775808", "-9223372036854775809", '"bad"', "true")) {
+    expect_error(parse(token), class = "fabric_livy_protocol_error")
+  }
+  expect_identical(parse("9007199254740993.0"), c("9007199254740993", NA_character_))
+  expect_identical(parse("-9.223372036854775808e18"), c("-9223372036854775808", NA_character_))
+  expect_identical(parse("1.20e1", "integer"), c(12L, NA_integer_))
+  expect_error(
+    fabric_livy_convert_column(list(1.75), "BIGINT_TYPE"), class = "fabric_livy_protocol_error"
+  )
+})
+
 test_that("Livy distinguishes user JSON from incomplete SQL schemas by statement language", {
   value <- list(schema = list(type = "struct"), data = list(1L, 2L), x = 30L)
   local_mocked_bindings(
