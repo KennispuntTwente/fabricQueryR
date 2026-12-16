@@ -1026,6 +1026,38 @@ test_that("a Lakehouse name or GUID uses the same default for reads and loads", 
   expect_identical(lookups, 5L)
 })
 
+test_that("Lakehouse reads resolve mixed names and IDs independently of the schema", {
+  item <- lakehouse_table_test_item()
+  workspace <- list(id = item$workspaceId, displayName = "Finance", type = "Workspace")
+  row <- tibble::tibble(
+    name = "orders", schema = "sales",
+    schema_metadata = list(list(item_id = item$id, workspace_id = workspace$id))
+  )
+  local_mocked_bindings(
+    .httr2_collection = function(url, ...) {
+      if (grepl("/items", url)) list(item) else list(workspace)
+    },
+    .httr2_json = function(req, ...) {
+      if (grepl("/lakehouses/", req$url)) stop("Unexpected schema lookup")
+      workspace
+    },
+    fabric_delta_read_uri = function(table_uri, ...) table_uri
+  )
+  read <- function(lake, ws, table = "orders", schema = "sales") {
+    fabric_lakehouse_read_table(
+      lake, table, workspace = ws, schema = schema,
+      token = function(...) "test", verbose = FALSE
+    )
+  }
+  expected <- read(item$id, workspace$id)
+  expect_identical(read("Curated.Lakehouse", workspace), expected)
+  expect_identical(read(item$id, "Finance"), expected)
+  expect_identical(read(item$id, "Finance", row, schema = NULL), expected)
+  expect_match(read("Curated", workspace$id, schema = ""), "/Tables/orders$")
+  workspace$id <- lakehouse_table_test_operation
+  expect_error(read(item$id, "Finance", row), class = "fabric_onelake_table_target_conflict")
+})
+
 test_that("looking up a workspace by name retains its private OneLake address", {
   item <- lakehouse_table_test_item()
   host <- paste0("https://", gsub("-", "", item$workspaceId), ".z11.")

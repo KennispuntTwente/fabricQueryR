@@ -370,20 +370,23 @@ fabric_lakehouse_read_table <- function(
     table <- fabric_record_value(table_record, "name", "table")
     table_schema <- fabric_record_value(table_record, "schema")
     origin <- .fabric_onelake_table_owner(table_record)
-    if (is.character(lakehouse) && length(lakehouse) == 1L &&
-        !fabric_is_guid(lakehouse) && any(fabric_is_guid(c(origin$item, origin$workspace)))) {
+    is_name <- function(x) is.character(x) && length(x) == 1L && !fabric_is_guid(x)
+    if ((is_name(lakehouse) || is_name(workspace)) &&
+        any(fabric_is_guid(c(origin$item, origin$workspace)))) {
       credential <- fabric_credential(tenant_id, client_id, token, auth_args)
       if (credential$type %in% c("AzureAuth", "callback")) {
-        lakehouse_record <- list(
-          displayName = sub("\\.Lakehouse$", "", lakehouse, ignore.case = TRUE),
-          workspaceDisplayName = if (is.character(workspace)) workspace
-        )
+        if (is_name(lakehouse)) {
+          lakehouse <- sub("\\.Lakehouse$", "", lakehouse, ignore.case = TRUE)
+          lakehouse_record <- list(
+            displayName = lakehouse,
+            workspaceDisplayName = if (is_name(workspace)) workspace
+          )
+        }
         resolved <- .fabric_lakehouse_target(
-          lakehouse_record$displayName,
-          workspace, credential, fabric_api_base(api_base %||% .fabric_api_base),
+          lakehouse, workspace, credential, fabric_api_base(api_base %||% .fabric_api_base),
           use_workspace_endpoint = is.null(api_base)
         )
-        lakehouse <- resolved$lakehouse_id
+        if (is.character(lakehouse)) lakehouse <- resolved$lakehouse_id
         workspace <- resolved$workspace_record %||% resolved$workspace_id
       }
     }

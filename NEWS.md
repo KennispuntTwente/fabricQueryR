@@ -119,8 +119,10 @@ split a CSV row or add an extra column.
 require a single write mode. Shortcuts also require a single conflict policy.
 
 * Lakehouse reads, loads, and writes now look up the same default schema
-when you supply a name, ID, or lightweight discovery result. With a fixed
-OneLake token, pass the schema or a detailed Lakehouse when reading.
+when you supply a name, ID, or lightweight discovery result. You can also
+mix names and IDs when reading a listed table or choosing a schema.
+With a fixed OneLake token, use both IDs and supply the schema, or pass
+a detailed Lakehouse.
 In Lakehouses without schemas, listed tables and shortcuts open directly
 under `Tables/`, even when the catalog lists them under `dbo`.
 

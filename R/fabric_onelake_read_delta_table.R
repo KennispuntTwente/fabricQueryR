@@ -778,12 +778,15 @@ fabric_delta_resolve_public_target <- function(
     suffix = " or record"
   )
 
-  if (
-    is.null(schema) && identical(item_type, "Lakehouse") &&
-      .fabric_lakehouse_needs_schema(lakehouse_record)
-  ) {
+  # A mixed name and GUID need resolving even when the schema is explicit.
+  is_lakehouse <- identical(item_type, "Lakehouse")
+  needs_schema <- is_lakehouse && is.null(schema) &&
+    .fabric_lakehouse_needs_schema(lakehouse_record)
+  mixed_ids <- xor(fabric_is_guid(workspace_name), fabric_is_guid(lakehouse_name))
+  can_resolve <- !is.null(credential) && credential$type %in% c("AzureAuth", "callback")
+  if (needs_schema || (is_lakehouse && mixed_ids && can_resolve)) {
     # Never send a fixed OneLake token to the Fabric metadata API.
-    if (is.null(credential) || !credential$type %in% c("AzureAuth", "callback")) {
+    if (!can_resolve) {
       .fabric_abort(
         paste0(
           "Looking up the Lakehouse schema requires a Fabric credential. ",
@@ -799,7 +802,9 @@ fabric_delta_resolve_public_target <- function(
       fabric_api_base(api_base %||% .fabric_api_base),
       use_workspace_endpoint = is.null(api_base)
     )
-    schema <- .fabric_lakehouse_default_schema(target, credential)
+    if (needs_schema) {
+      schema <- .fabric_lakehouse_default_schema(target, credential)
+    }
     workspace_target <- target$workspace_record %||% target$workspace_id
     if (is.null(lakehouse_record)) {
       # Use the same item we just looked up, even if its display name changes.
