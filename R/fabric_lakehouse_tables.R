@@ -495,6 +495,7 @@ fabric_lakehouse_tables <- function(
   .fabric_onelake_table_inventory(
     workspace_id = target$workspace_id,
     item_id = target$lakehouse_id,
+    catalog_aliases = .fabric_onelake_catalog_aliases(lakehouse, "Lakehouse"),
     schema = schema,
     detail = detail,
     page_size = page_size,
@@ -936,7 +937,8 @@ fabric_lakehouse_write_table <- function(
   credential,
   table_base,
   fabric_records = list(),
-  error_class
+  error_class,
+  catalog_aliases = character()
 ) {
   catalog_url <- paste0(
     table_base,
@@ -949,6 +951,7 @@ fabric_lakehouse_write_table <- function(
       paste0(catalog_url, "/schemas"),
       field = "schemas",
       query = list(catalog_name = item_id),
+      catalog_aliases = catalog_aliases,
       credential = credential,
       page_size = page_size,
       error_class = error_class
@@ -982,6 +985,7 @@ fabric_lakehouse_write_table <- function(
     records <- .fabric_onelake_table_pages(
       paste0(catalog_url, "/tables"),
       field = "tables",
+      catalog_aliases = catalog_aliases,
       query = list(
         catalog_name = item_id,
         schema_name = schema_name
@@ -1034,6 +1038,9 @@ fabric_lakehouse_write_table <- function(
           }
         )
         if (!is.null(detail_record)) {
+          .fabric_onelake_validate_identity(
+            detail_record, c(item_id, catalog_aliases), table_schema, error_class, table_name
+          )
           # JSON arrays such as columns replace the entire listing value.
           record[names(detail_record)] <- detail_record
         }
@@ -1069,7 +1076,8 @@ fabric_lakehouse_write_table <- function(
     "fabricqueryr.onelake.pagination_timeout",
     300
   ),
-  .now = Sys.time
+  .now = Sys.time,
+  catalog_aliases = character()
 ) {
   records <- list()
   page_token <- NULL
@@ -1126,6 +1134,11 @@ fabric_lakehouse_write_table <- function(
       .fabric_abort(
         paste0("OneLake returned an invalid `", field, "` collection"),
         class = error_class
+      )
+    }
+    for (record in values) {
+      .fabric_onelake_validate_identity(
+        record, c(query$catalog_name, catalog_aliases), query$schema_name, error_class
       )
     }
     records <- c(records, values)

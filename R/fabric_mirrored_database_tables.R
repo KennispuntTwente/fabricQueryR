@@ -140,6 +140,7 @@ fabric_mirrored_database_tables <- function(
   .fabric_onelake_table_inventory(
     workspace_id = context$workspace_id,
     item_id = context$item_id,
+    catalog_aliases = context$catalog_aliases,
     schema = schema,
     detail = detail,
     page_size = page_size,

@@ -296,6 +296,7 @@ fabric_warehouse_table <- function(
   list(
     workspace_id = item_target$workspace_id,
     item_id = item_target$lakehouse_id %||% item_target$item_id,
+    catalog_aliases = .fabric_onelake_catalog_aliases(item_target$record %||% item, item_type),
     default_schema = item_target$default_schema %||%
       fabric_record_value(
         item_target$record %||% list(),
@@ -308,6 +309,47 @@ fabric_warehouse_table <- function(
     item_target = item_target,
     error_class = error_class
   )
+}
+
+.fabric_onelake_catalog_aliases <- function(item, type) {
+  record <- fabric_as_record(item)
+  name <- fabric_record_value(record, "displayName")
+  if (is.character(item) && length(item) == 1L && !fabric_is_guid(item)) {
+    name <- item
+  }
+  if (is.null(name)) return(character())
+  type <- type %||% fabric_record_value(record, "type")
+  c(name, if (!is.null(type)) paste(name, type, sep = "."))
+}
+
+# Verify the logical identity before attaching the requested item's IDs.
+# Storage locations can legitimately point elsewhere for shortcuts.
+.fabric_onelake_validate_identity <- function(
+  record, catalog, schema, error_class, table = NULL, require_name = FALSE
+) {
+  if (!is.list(record) || (require_name && is.null(record[["name"]]))) {
+    .fabric_abort("OneLake returned invalid table metadata", class = error_class)
+  }
+  expected <- list(catalog_name = catalog, schema_name = schema, name = table)
+  for (field in names(expected)) {
+    choices <- expected[[field]]
+    if (is.null(choices) || !field %in% names(record)) next
+    value <- record[[field]]
+    valid <- sum(names(record) == field) == 1L && is.character(value) &&
+      length(value) == 1L && !is.na(value) && nzchar(value)
+    if (valid && field == "catalog_name") {
+      if (fabric_is_guid(value)) choices <- choices[1L]
+      value <- tolower(value)
+      choices <- tolower(choices)
+    }
+    if (!valid || !value %in% choices) {
+      .fabric_abort(
+        paste0("OneLake returned a conflicting ", field, " for the requested metadata"),
+        class = error_class
+      )
+    }
+  }
+  invisible(NULL)
 }
 
 .fabric_onelake_catalog_url <- function(context) {
@@ -324,6 +366,7 @@ fabric_warehouse_table <- function(
     paste0(.fabric_onelake_catalog_url(context), "/schemas"),
     field = "schemas",
     query = list(catalog_name = context$item_id),
+    catalog_aliases = context$catalog_aliases,
     credential = context$storage_credential,
     page_size = page_size,
     error_class = context$error_class
@@ -558,6 +601,10 @@ fabric_warehouse_table <- function(
     simplifyVector = FALSE,
     credential = context$storage_credential,
     audience = .fabric_audience$storage
+  )
+  .fabric_onelake_validate_identity(
+    record, c(context$item_id, context$catalog_aliases), table_target$schema,
+    context$error_class, table_target$table, require_name = TRUE
   )
   row <- .fabric_onelake_table_row(
     record,

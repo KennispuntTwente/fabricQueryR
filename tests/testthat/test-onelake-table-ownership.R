@@ -1,3 +1,45 @@
+test_that("catalog replies must describe the requested table before ownership is assigned", {
+  item <- lakehouse_table_test_item()
+  valid <- list(name = "orders", schema_name = "sales", catalog_name = "Curated.Lakehouse")
+  record <- valid
+  local_mocked_bindings(.httr2_json = function(...) record)
+  lookup <- function() fabric_lakehouse_table(item, "orders", schema = "sales", token = "test")
+  expect_identical(lookup()$name, "orders")
+  record$catalog_name <- toupper(item$id)
+  expect_identical(lookup()$name, "orders")
+  for (conflict in list(
+    list(name = "ledger"), list(schema_name = "finance"),
+    list(catalog_name = lakehouse_table_test_operation), list(catalog_name = "Other.Lakehouse")
+  )) {
+    record <- utils::modifyList(valid, conflict)
+    expect_error(lookup(), class = "fabric_lakehouse_protocol_error")
+  }
+})
+
+test_that("table listings, details and existence checks reject contradictory metadata", {
+  item <- lakehouse_table_test_item()
+  entry <- list(name = "orders", schema_name = "sales", catalog_name = item$id)
+  detail <- list(name = "ledger")
+  local_mocked_bindings(
+    .fabric_lakehouse_fabric_inventory = function(...) list(),
+    .httr2_json = function(req, ...) {
+      if (grepl("/tables?", req$url, fixed = TRUE)) list(tables = list(entry)) else detail
+    }
+  )
+  exists <- function() fabric_onelake_table_exists(item, "orders", schema = "sales", token = "test")
+  inventory <- function(detail) {
+    fabric_lakehouse_tables(item, schema = "sales", detail = detail, token = function(...) "test")
+  }
+  expect_true(exists())
+  expect_error(inventory(TRUE), "conflicting name")
+  entry$schema_name <- "finance"
+  expect_error(exists(), "conflicting schema_name")
+  expect_error(inventory(FALSE), "conflicting schema_name")
+  entry$schema_name <- "sales"
+  entry$catalog_name <- lakehouse_table_test_operation
+  expect_error(exists(), "conflicting catalog_name")
+})
+
 test_that("catalog lookups and reads check the selected row's item and workspace", {
   local_mocked_bindings(
     fabric_sql_require_backend = function(...) invisible(TRUE),

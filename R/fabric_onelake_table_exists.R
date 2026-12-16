@@ -183,6 +183,7 @@ fabric_onelake_table_exists <- function(
   protocol_base <- .fabric_onelake_protocol_base(table_api_base, protocol)
   context <- list(
     record = fabric_as_record(item),
+    catalog_aliases = .fabric_onelake_catalog_aliases(item, item_type),
     workspace_id = target$workspace_id,
     item_id = target$item_id,
     protocol = protocol,
@@ -322,6 +323,7 @@ fabric_onelake_table_exists <- function(
       ),
       field = collection,
       query = query,
+      catalog_aliases = context$catalog_aliases,
       credential = context$credential,
       page_size = NULL,
       error_class = c(

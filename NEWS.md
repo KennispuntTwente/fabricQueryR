@@ -128,8 +128,8 @@ workspace you supply has no address of its own.
 the outcome before retrying an append, so you can avoid duplicate rows.
 
 * Table listings with `detail = TRUE` use the latest column information.
-OneLake existence checks flag invalid listings that could make a schema
-or table appear missing.
+OneLake lookups and existence checks flag conflicting results so a table
+in another schema or catalog can't be mistaken for yours.
 
 * `fabric_onelake_delete()` no longer retries a deletion after a lost response,
 so it won't delete a new file created at the same path.

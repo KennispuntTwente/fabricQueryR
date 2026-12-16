@@ -117,6 +117,7 @@ fabric_warehouse_tables <- function(
   .fabric_onelake_table_inventory(
     workspace_id = target$workspace_id,
     item_id = target$item_id,
+    catalog_aliases = .fabric_onelake_catalog_aliases(target$record, "Warehouse"),
     schema = schema,
     detail = detail,
     page_size = page_size,
