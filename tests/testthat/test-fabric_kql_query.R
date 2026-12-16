@@ -888,6 +888,15 @@ test_that("Kusto decimal columns preserve exact lexical values", {
   )
 })
 
+test_that("Kusto integer columns reject fractional values before conversion", {
+  for (type in c("int", "long")) {
+    for (bad in list(1.9, "42.7", 1 + .Machine$double.eps, Inf, NaN, TRUE)) {
+      expect_error(kusto_convert_column(list(bad), type), class = "fabric_kql_protocol_error")
+    }
+  }
+  expect_identical(kusto_convert_column(list(42, "-5", NULL), "int"), c(42L, -5L, NA_integer_))
+})
+
 test_that("Kusto signed integer boundaries remain exact", {
   expect_warning(
     int <- kusto_convert_column(

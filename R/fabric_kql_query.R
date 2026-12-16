@@ -1649,12 +1649,17 @@ kusto_integer_column <- function(values, type) {
     function(value) {
       if (is.null(value)) {
         NA_character_
-      } else if (
-        is.numeric(value) && is.finite(value) && value == trunc(value)
-      ) {
+      } else if (is.numeric(value) && length(value) == 1L &&
+                 is.finite(value) && value == trunc(value)) {
         sprintf("%.0f", value)
+      } else if (is.character(value) && length(value) == 1L &&
+                 !is.na(value) && grepl("^[+-]?[0-9]+$", value)) {
+        value
       } else {
-        as.character(value)
+        .fabric_abort(
+          "Kusto returned an invalid integer value for its declared type",
+          class = "fabric_kql_protocol_error"
+        )
       }
     },
     character(1)
