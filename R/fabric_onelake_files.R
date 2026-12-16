@@ -221,6 +221,8 @@ NULL
 #'   files whose empty fields mean missing, read with `na = c("", "NA")`.
 #'   Any literal text matching a chosen missing marker is also read as missing;
 #'   choose the same custom marker for writing and reading when needed.
+#'   When writing CSV, the marker cannot contain commas, double quotes,
+#'   or line breaks.
 #' @param col_names Whether a CSV has a header, or a character vector of column
 #'   names. Use `FALSE` for files written with `include_header = FALSE`.
 #' @param col_types Optional Arrow Schema specifying CSV column types, such as
@@ -467,13 +469,17 @@ fabric_onelake_write_file <- function(
     path
   }
   format <- .fabric_onelake_object_format(format_path, format)
-  .fabric_onelake_require_arrow()
-  prepared <- .fabric_parquet_prepare_data(data, "fabric_onelake_write_file()")
-  .fabric_parquet_column_names(prepared$names)
   .fabric_onelake_scalar_logical(include_header, "include_header")
   if (!is.character(na) || length(na) != 1L || is.na(na)) {
     .fabric_abort("na must be one character value")
   }
+  # Arrow writes the missing marker verbatim, outside CSV quoting.
+  if (identical(format, "csv") && grepl('[,"\r\n]', na)) {
+    .fabric_abort("CSV na markers cannot contain commas, double quotes, or line breaks")
+  }
+  .fabric_onelake_require_arrow()
+  prepared <- .fabric_parquet_prepare_data(data, "fabric_onelake_write_file()")
+  .fabric_parquet_column_names(prepared$names)
 
   local_path <- tempfile(
     "fabricqueryr-onelake-object-",

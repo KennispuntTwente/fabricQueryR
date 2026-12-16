@@ -96,7 +96,9 @@ empty strings separately from missing values and keeps missing-only rows
 visible in CSV files. Blank records are retained when reading. For legacy
 files whose empty fields mean missing, read with \code{na = c("", "NA")}.
 Any literal text matching a chosen missing marker is also read as missing;
-choose the same custom marker for writing and reading when needed.}
+choose the same custom marker for writing and reading when needed.
+When writing CSV, the marker cannot contain commas, double quotes,
+or line breaks.}
 
 \item{col_types}{Optional Arrow Schema specifying CSV column types, such as
 \code{arrow::schema(amount = arrow::decimal128(38, 15), id = arrow::uint64())}.

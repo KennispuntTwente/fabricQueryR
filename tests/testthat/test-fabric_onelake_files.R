@@ -2635,6 +2635,19 @@ test_that("CSV readers retain missing rows with generated headerless names", {
   }
 })
 
+test_that("CSV writes reject markers that could change the file structure before upload", {
+  local_mocked_bindings(fabric_onelake_upload = function(...) fail("unexpected upload"))
+  for (marker in c("N,A", 'N"A', "N\rA", "N\nA", "N\r\nA")) {
+    expect_error(
+      fabric_onelake_write_file(
+        "workspace", "item", "Files/missing.csv",
+        data.frame(value = c("text", NA_character_)), na = marker
+      ),
+      "commas, double quotes, or line breaks"
+    )
+  }
+})
+
 test_that("CSV missing markers remain distinct from empty strings", {
   skip_if_not_installed("arrow")
   fixture <- withr::local_tempfile(fileext = ".csv")

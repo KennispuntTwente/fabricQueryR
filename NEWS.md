@@ -93,6 +93,9 @@ lose the rest of the text.
 
 ## OneLake
 
+* `fabric_onelake_write_file()` rejects missing value markers that could
+split a CSV row or add an extra column.
+
 * To prevent accidental overwrites, Lakehouse and Warehouse writes now
 require a single write mode. Shortcuts also require a single conflict policy.
 
