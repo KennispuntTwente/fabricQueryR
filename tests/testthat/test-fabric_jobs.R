@@ -935,6 +935,40 @@ test_that("parameterized jobs recover collection Location instance IDs", {
   )
 })
 
+test_that("notebook recovery recognizes Execute without accepting unrelated jobs", {
+  item <- job_test_item()
+  now <- as.POSIXct("2026-08-30 12:00:00", tz = "UTC")
+  submitted <- FALSE
+  record <- list(
+    id = job_test_id, itemId = item$id, jobType = "Execute", invokeType = "Manual",
+    rootActivityId = "55555555-5555-5555-5555-555555555555",
+    startTimeUtc = "2026-08-30T12:00:00Z"
+  )
+  unrelated <- record
+  unrelated$id <- "44444444-4444-4444-4444-444444444444"
+  unrelated$jobType <- "SparkJob"
+  local_mocked_bindings(
+    .fabric_job_request = function(...) {
+      submitted <<- TRUE
+      list(
+        status_code = 202L, location = "/jobs/instances?jobType=Execute",
+        request_id = record$rootActivityId, body = list()
+      )
+    },
+    .httr2_collection = function(...) {
+      if (submitted) list(unrelated, record) else list()
+    }
+  )
+  job <- fabric_job_run(
+    item, parameters = list(label = "unit"), token = "test",
+    .sleep = function(seconds) {
+      now <<- now + seconds
+    },
+    .now = function() now
+  )
+  expect_identical(job$id, job_test_id)
+})
+
 test_that("parameterized job recovery refuses ambiguous history", {
   now <- as.POSIXct("2026-08-30 12:00:00", tz = "UTC")
   history_calls <- 0L
@@ -962,7 +996,7 @@ test_that("parameterized job recovery refuses ambiguous history", {
         ),
         list(
           id = "44444444-4444-4444-4444-444444444444",
-          jobType = "RunNotebook",
+          jobType = "Execute",
           invokeType = "Manual",
           startTimeUtc = started
         )

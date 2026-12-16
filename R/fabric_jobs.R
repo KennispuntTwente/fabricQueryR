@@ -531,7 +531,10 @@ fabric_job_run <- function(
         }
         if (
           !scalar_text(record$jobType) ||
-            !identical(tolower(record$jobType), tolower(route$job_type))
+            !identical(
+              .fabric_job_run_type(record$jobType, target$item_type),
+              .fabric_job_run_type(route$job_type, target$item_type)
+            )
         ) {
           return(FALSE)
         }
@@ -2972,6 +2975,16 @@ print.fabric_job_instance <- function(x, ...) {
   context
 }
 
+# Notebook history and status use both names for the same operation.
+# Schedule URLs still require the exact schedule type.
+.fabric_job_run_type <- function(value, item_type) {
+  value <- tolower(value)
+  if (identical(value, "execute") && identical(tolower(item_type), "notebook")) {
+    return("runnotebook")
+  }
+  value
+}
+
 # Older records can lack owner fields. Check each available identifier
 # before using the handle's route or sending a schedule to another item.
 .fabric_job_validate_owner <- function(handle, target, response = FALSE) {
@@ -2984,14 +2997,12 @@ print.fabric_job_instance <- function(x, ...) {
     if (!is.character(value) || length(value) != 1L || is.na(value)) {
       return(NULL)
     }
+    if (field == "job_type" && !schedule) {
+      return(.fabric_job_run_type(value, handle$item_type))
+    }
     value <- tolower(value)
     if (field == "item_type") {
       return(gsub("[^a-z0-9]", "", value))
-    }
-    # Notebook runs accept Execute as an alias, but schedule URLs use exact job types.
-    if (field == "job_type" && !schedule && value == "execute" &&
-        identical(tolower(handle$item_type), "notebook")) {
-      return("runnotebook")
     }
     value
   }
