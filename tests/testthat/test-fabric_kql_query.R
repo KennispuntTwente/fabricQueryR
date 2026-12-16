@@ -261,6 +261,39 @@ test_that("KQL database objects and listed tables reject conflicting database na
   expect_error(fabric_kql_read_table(sales, row), class = "fabric_kql_target_conflict")
 })
 
+test_that("a KQL listing distinguishes same-named databases and clusters", {
+  db <- list(
+    id = "11111111-1111-4111-8111-111111111111", type = "KQLDatabase",
+    displayName = "Telemetry", query_service_uri = "https://alpha.kusto.fabric.microsoft.com"
+  )
+  other <- db
+  other$id <- "22222222-2222-4222-8222-222222222222"
+  beta <- "https://beta.kusto.fabric.microsoft.com"
+  httr2::local_mocked_responses(function(req) {
+    owner <- if (startsWith(req$url, beta)) other$id else "Telemetry"
+    kusto_export_test_response(kusto_export_test_table(
+      c(TableName = "String", DatabaseName = "String", Folder = "String", DocString = "String"),
+      list(list("Events", owner, "", ""))
+    ))
+  })
+  first <- fabric_kql_tables(db, detail = FALSE, token = "test")
+  second <- fabric_kql_tables(beta, "Telemetry", detail = FALSE, token = "test")
+  rows <- rbind(first, second)
+  local_mocked_bindings(fabric_kql_query = function(parameters, ...) parameters[[1L]])
+  expect_error(fabric_kql_read_table(other, rows[1, ]), class = "fabric_kql_target_conflict")
+  expect_error(
+    fabric_kql_read_table(beta, rows[1, ], "Telemetry"), class = "fabric_kql_target_conflict"
+  )
+  same <- db
+  same$query_service_uri <- "https://ALPHA.kusto.fabric.microsoft.com:443/v1/rest/query"
+  expect_identical(fabric_kql_read_table(same, rows[1, ]), "Events")
+  same$query_service_uri <- beta
+  expect_error(fabric_kql_read_table(same, rows[2, ]), class = "fabric_kql_target_conflict")
+  same$id <- other$id
+  expect_identical(fabric_kql_read_table(same, rows[2, ]), "Events")
+  expect_identical(fabric_kql_read_table(other, first$name), "Events")
+})
+
 test_that("KQL targets normalize direct and discovered coordinates", {
   direct <- kusto_resolve_target(
     "https://cluster.kusto.fabric.microsoft.com/",

@@ -28,7 +28,9 @@ supplies \code{database}. Despite the argument name, use Fabric's \strong{Query 
 here}
 
 \item{table}{KQL table name, or a record containing a \code{name}, \code{table}, or
-\code{displayName} field.}
+\code{displayName} field. A row from \code{\link[=fabric_kql_tables]{fabric_kql_tables()}} must belong to
+the requested cluster and database. Pass the table name alone to read
+a same-named table elsewhere.}
 
 \item{database}{KQL database display name. Supply it with a copied Query URI
 or an Eventhouse object; omit it when \code{cluster} is a KQLDatabase object}

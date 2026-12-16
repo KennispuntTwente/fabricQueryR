@@ -52,7 +52,7 @@ fabric_kql_tables <- function(
       class = "fabric_kql_tables_error"
     )
   }
-  target <- kusto_resolve_target(
+  target <- kusto_table_source(
     cluster,
     database
   )
@@ -141,6 +141,12 @@ fabric_kql_tables <- function(
     }
   }
 
+  # Carry the source with each row, including after subsetting or combining
+  # listings. Keep the public columns and the original .show tables reply.
+  result$schema_metadata <- lapply(result$schema_metadata, function(metadata) {
+    attr(metadata, "fabric_kql_source") <- target
+    metadata
+  })
   result
 }
 
@@ -277,7 +283,9 @@ kusto_table_schema_metadata <- function(value, error_class) {
 #'
 #' @inheritParams fabric_kql_query
 #' @param table KQL table name, or a record containing a `name`, `table`, or
-#'   `displayName` field.
+#'   `displayName` field. A row from [fabric_kql_tables()] must belong to
+#'   the requested cluster and database. Pass the table name alone to read
+#'   a same-named table elsewhere.
 #' @param columns Optional unique column names to project.
 #' @param limit Optional non-negative whole-number maximum number of rows to
 #'   return, no greater than Kusto's signed 32-bit `take` limit.
@@ -339,10 +347,7 @@ fabric_kql_read_table <- function(
     table_record <- table
   }
   if (!is.null(table_record)) {
-    owner <- fabric_record_value(table_record, "database")
-    if (!is.null(owner)) {
-      kusto_validate_database(owner, kusto_resolve_target(cluster, database)$database)
-    }
+    kusto_validate_table_source(table_record, kusto_table_source(cluster, database))
     table <- fabric_record_value(
       table_record,
       "name",
@@ -626,6 +631,38 @@ fabric_kql_query <- function(
     credential = credential,
     retain_raw_frames = retain_raw_frames
   )
+}
+
+kusto_table_source <- function(cluster, database) {
+  record <- fabric_as_record(cluster)
+  target <- kusto_resolve_target(record %||% cluster, database)
+  if (identical(tolower(fabric_record_value(record, "type") %||% ""), "kqldatabase")) {
+    target$database_id <- fabric_record_value(record, "id")
+  }
+  target
+}
+
+kusto_validate_table_source <- function(record, target) {
+  source <- attr(record[["schema_metadata"]], "fabric_kql_source", exact = TRUE)
+  kusto_validate_database(fabric_record_value(record, "database"), target$database)
+  kusto_validate_database(source$database, target$database)
+  canonical <- function(url) sub(":443/", "/", tolower(url), fixed = TRUE)
+  if (!is.null(source$url) && !identical(canonical(source$url), canonical(target$url))) {
+    .fabric_abort(
+      "The selected table belongs to a different KQL cluster",
+      class = "fabric_kql_target_conflict"
+    )
+  }
+
+  # URI-based listings can expose the database ID only in DatabaseName.
+  id <- source$database_id
+  if (is.null(id) && is.list(record[["raw"]])) {
+    listed <- fabric_record_value(record[["raw"]], "DatabaseName")
+    if (isTRUE(fabric_is_guid(listed)) && tolower(listed) != tolower(target$database)) {
+      id <- listed
+    }
+  }
+  kusto_validate_database(id, target$database_id)
 }
 
 # Resolve a discovery record or service URL plus `database`. Returns a trusted
