@@ -84,7 +84,9 @@
 - [`fabric_items()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_items.md),
   [`fabric_item()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_item.md),
   and `$details()` clear stale discovery errors when a retry succeeds
-  and report the latest error when it fails. Refreshing an item with
+  and report the latest error when it fails. They also reject
+  conflicting details so a later write can’t target a different item.
+  Refreshing an item with
   [`fabric_item()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_item.md)
   also updates Eventhouse database lists and clears the private
   connection label when the SQL endpoint changes.
@@ -103,13 +105,22 @@
 - [`fabric_kql_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_kql_query.md)
   preserves all digits and trailing zeros in decimal columns, even when
   Fabric returns them as numbers. KQL and Spark SQL queries keep large
-  integer IDs exact and flag fractional values in integer columns.
+  integer IDs exact and flag fractional values in integer columns. This
+  also applies to IDs nested in Spark arrays, maps, and structs.
+
+- [`fabric_kql_write_table()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_kql_write_table.md)
+  checks staging settings and column names before creating a table so an
+  invalid write doesn’t leave an empty table. If the reported totals
+  disagree with individual file results, it flags the write as uncertain
+  and keeps the staged OneLake files for review.
 
 - KQL functions now catch conflicting database names and cluster
   addresses before you read, export, or write data in the wrong place. A
   table selected with
   [`fabric_kql_tables()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_kql_tables.md)
   stays tied to its source even when two databases share a name.
+  Accented letters now count as one character each toward Kusto’s name
+  length limit.
 
 - [`fabric_pbi_dax_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_dax_query.md)
   and
@@ -148,10 +159,12 @@
   policy.
 
 - Lakehouse reads, loads, and writes now look up the same default schema
-  when you supply a name, ID, or lightweight discovery result. With a
-  fixed OneLake token, pass the schema or a detailed Lakehouse when
-  reading. For Lakehouses without schemas, reading a listed table no
-  longer looks for a `dbo` folder that doesn’t exist.
+  when you supply a name, ID, or lightweight discovery result. You can
+  also mix names and IDs when reading a listed table or choosing a
+  schema. With a fixed OneLake token, use both IDs and supply the
+  schema, or pass a detailed Lakehouse. In Lakehouses without schemas,
+  listed tables and shortcuts open directly under `Tables/`, even when
+  the catalog lists them under `dbo`.
 
 - Table reads and lookups now catch selections from another Lakehouse,
   Warehouse, or mirrored database, even when both have a table with the
@@ -165,7 +178,8 @@
 - Lakehouse loads and jobs keep the item’s private address when the
   workspace you supply has no address of its own. Lakehouse reads and
   writes also keep the private OneLake address found when looking up a
-  workspace by name.
+  workspace by name. Mirrored database reads use the workspace’s current
+  address even if the database still has an older one.
 
 - If a Lakehouse write loses its connection, the error now helps you
   check the outcome before retrying an append, so you can avoid
