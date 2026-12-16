@@ -2163,45 +2163,22 @@ fabric_kql_write_table <- function(
     kusto_write_validate_decimals(serialized$paths, prepared$schema)
   }
 
-  if (isTRUE(create_if_missing)) {
-    tryCatch(
-      kusto_export_management(
-        management_target,
-        command,
-        credential,
-        deadline = .now() + min(timeout, 60),
-        idempotent = TRUE,
-        operation = "CreateTable"
-      ),
-      error = function(error) {
-        .fabric_abort(
-          paste0(
-            "Kusto could not create or confirm target table '",
-            table,
-            "' before upload"
-          ),
-          class = c(
-            "fabric_kql_table_create_error",
-            "fabric_kql_write_error"
-          ),
-          parent = error
+  if (
+    serialized$file_count > 1L &&
+      length(ingest_if_not_exists)
+  ) {
+    .fabric_abort(
+      c(
+        "Cannot safely apply shared idempotency keys to multiple staged files",
+        "x" = "Staging produced {serialized$file_count} Parquet files",
+        "i" = paste0(
+          "Stage exactly one file per write or omit ",
+          "{.arg ingest_if_not_exists}"
         )
-      }
+      ),
+      class = c("fabric_kql_idempotency_error", "fabric_kql_write_error"),
+      .format = TRUE
     )
-    if (is.null(mapping)) {
-      actual_schema <- kusto_write_table_schema(
-        management_target,
-        table,
-        credential,
-        deadline = .now() + min(timeout, 60)
-      )
-      kusto_write_assert_identity_schema(
-        actual_schema,
-        prepared$schema,
-        prepared$names,
-        column_types
-      )
-    }
   }
 
   # Reacquire configuration after local serialization so service-owned SAS
@@ -2250,23 +2227,6 @@ fabric_kql_write_table <- function(
       include_credentials = FALSE
     )
   }
-  if (
-    serialized$file_count > 1L &&
-      length(ingest_if_not_exists)
-  ) {
-    .fabric_abort(
-      c(
-        "Cannot safely apply shared idempotency keys to multiple staged files",
-        "x" = "Staging produced {serialized$file_count} Parquet files",
-        "i" = paste0(
-          "Stage exactly one file per write or omit ",
-          "{.arg ingest_if_not_exists}"
-        )
-      ),
-      class = c("fabric_kql_idempotency_error", "fabric_kql_write_error"),
-      .format = TRUE
-    )
-  }
   if (identical(staging$method, "Lake")) {
     storage_targets <- lapply(basename(serialized$paths), function(name) {
       target <- storage_directory
@@ -2300,6 +2260,47 @@ fabric_kql_write_table <- function(
       character(1),
       USE.NAMES = FALSE
     )
+  }
+
+  if (isTRUE(create_if_missing)) {
+    tryCatch(
+      kusto_export_management(
+        management_target,
+        command,
+        credential,
+        deadline = .now() + min(timeout, 60),
+        idempotent = TRUE,
+        operation = "CreateTable"
+      ),
+      error = function(error) {
+        .fabric_abort(
+          paste0(
+            "Kusto could not create or confirm target table '",
+            table,
+            "' before upload"
+          ),
+          class = c(
+            "fabric_kql_table_create_error",
+            "fabric_kql_write_error"
+          ),
+          parent = error
+        )
+      }
+    )
+    if (is.null(mapping)) {
+      actual_schema <- kusto_write_table_schema(
+        management_target,
+        table,
+        credential,
+        deadline = .now() + min(timeout, 60)
+      )
+      kusto_write_assert_identity_schema(
+        actual_schema,
+        prepared$schema,
+        prepared$names,
+        column_types
+      )
+    }
   }
 
   # 4 Upload every complete file atomically -------------------------------------------------------
@@ -2710,6 +2711,12 @@ kusto_write_create_table_command <- function(
   columns,
   column_types = NULL
 ) {
+  if (any(columns != trimws(columns))) {
+    .fabric_abort(
+      "Remove leading or trailing spaces from column names before creating a KQL table",
+      class = c("fabric_kql_schema_error", "fabric_kql_write_error")
+    )
+  }
   table <- kusto_write_identifier(table, "table")
   quoted_columns <- vapply(
     columns,

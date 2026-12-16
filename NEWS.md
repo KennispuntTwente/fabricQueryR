@@ -80,6 +80,9 @@ when it shares a server with the live Warehouse.
 columns, even when Fabric returns them as numbers. KQL and Spark SQL queries
 keep large integer IDs exact and flag fractional values in integer columns.
 
+* `fabric_kql_write_table()` checks staging settings and column names
+before creating a table so an invalid write doesn't leave an empty table.
+
 * KQL functions now catch conflicting database names and cluster addresses
 before you read, export, or write data in the wrong place. A table selected
 with `fabric_kql_tables()` stays tied to its source even when two databases

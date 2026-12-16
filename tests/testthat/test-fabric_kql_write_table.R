@@ -606,9 +606,9 @@ test_that("Eventhouse writer creates a missing table before upload", {
     calls[1:5],
     c(
       "configuration",
-      "management",
-      "management",
       "configuration",
+      "management",
+      "management",
       "upload"
     )
   )
@@ -865,7 +865,7 @@ test_that("KQL table creation fails after local staging but before upload", {
     ),
     class = "fabric_kql_table_create_error"
   )
-  expect_equal(configuration_calls, 1L)
+  expect_equal(configuration_calls, 2L)
   expect_equal(upload_calls, 0L)
 })
 
@@ -1051,7 +1051,8 @@ test_that("KQL writer service policy explicitly bypasses the decimal guard", {
     database = "Telemetry",
     create_if_missing = TRUE,
     numeric_policy = "service",
-    token = "test-token"
+    token = "test-token",
+    storage_token = "storage-token"
   ))
   expect_s3_class(error, "fabric_kql_table_create_error")
   expect_identical(reached_creation, TRUE)
@@ -1160,6 +1161,39 @@ test_that("Eventhouse writer submits bounded Parquet batches", {
   expect_length(unique(submitted$source_ids), 3L)
   expect_equal(result$bytes, sum(result$part_bytes))
   expect_equal(result$buffer_bytes, sum(result$part_buffer_bytes))
+})
+
+test_that("invalid KQL staging and column names leave no empty table", {
+  skip_if_not_installed("arrow")
+  created <- FALSE
+  configuration <- kql_write_test_configuration()
+  local_mocked_bindings(
+    kusto_ingestion_configuration = function(...) configuration,
+    kusto_export_management = function(...) {
+      created <<- TRUE
+      stop("Unexpected management request")
+    }
+  )
+  write <- function(data = data.frame(id = 1:2), ...) {
+    fabric_kql_write_table(
+      "https://ingest-cluster.kusto.fabric.microsoft.com",
+      "Orders", data, database = "Telemetry", create_if_missing = TRUE,
+      token = "test-token", ...
+    )
+  }
+
+  expect_error(
+    write(max_rows_per_file = 1, ingest_if_not_exists = "batch", storage_token = "storage"),
+    class = "fabric_kql_idempotency_error"
+  )
+  expect_error(write(), class = "fabric_kql_auth_error")
+  expect_error(
+    write(data.frame(" id " = 1L, check.names = FALSE), storage_token = "storage"),
+    class = "fabric_kql_schema_error"
+  )
+  configuration$max_data_size <- 1
+  expect_error(write(storage_token = "storage"), class = "fabric_kql_size_error")
+  expect_false(created)
 })
 
 test_that("Eventhouse writer rejects unsafe multi-file idempotency", {
