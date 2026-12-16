@@ -20,8 +20,9 @@ from empty objects, and missing records from records with missing fields.
 * `fabric_job_status()` can now look up a data pipeline run by ID without
 you having to know which Fabric API started it.
 
-* Job and schedule functions now catch conflicting IDs and job types
-before you cancel the wrong run or change the wrong schedule.
+* Job and schedule functions now catch conflicting IDs and job types,
+including schedule IDs returned by Fabric, to help prevent changes to the
+wrong run or schedule.
 
 * `FabricSemanticModel` objects now catch workspace mix-ups before you query
 or refresh a model and check that you're tracking the right refresh.

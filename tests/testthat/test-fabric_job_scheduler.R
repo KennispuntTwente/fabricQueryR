@@ -748,6 +748,34 @@ test_that("fetched schedule configurations can be edited and resubmitted", {
   }
 })
 
+test_that("a schedule update rejects mismatched IDs before reusing a response", {
+  id <- "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+  calls <- character()
+  mismatch <- "GET"
+  local_mocked_bindings(
+    .fabric_job_request = function(method, ...) {
+      calls <<- c(calls, method)
+      body <- if (identical(method, mismatch)) {
+        scheduler_test_response()
+      } else {
+        scheduler_test_response(id = toupper(id))
+      }
+      list(status_code = 200L, body = body)
+    }
+  )
+  disable <- function() {
+    fabric_job_schedule_update(scheduler_test_item(), id, enabled = FALSE, token = "test")
+  }
+  expect_error(disable(), class = "fabric_job_schedule_protocol_error")
+  expect_identical(calls, "GET")
+  calls <- character()
+  mismatch <- "PATCH"
+  expect_error(disable(), class = "fabric_job_schedule_protocol_error")
+  expect_identical(calls, c("GET", "PATCH"))
+  mismatch <- NULL
+  expect_identical(tolower(disable()$id), id)
+})
+
 test_that("partial schedule updates preserve service-required fields", {
   calls <- list()
   service_configuration <- scheduler_test_configuration("Daily")

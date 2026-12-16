@@ -575,7 +575,7 @@ fabric_job_schedule_update <- function(
     payload_json = payload_json,
     idempotent = TRUE
   )
-  .fabric_job_schedule_response(result, context, expected_status = 200L)
+  .fabric_job_schedule_response(result, context, expected_status = 200L, expected_id = id)
 }
 
 #' @rdname fabric_job_schedules
@@ -818,10 +818,10 @@ print.fabric_job_schedule <- function(x, ...) {
     context$credential,
     idempotent = TRUE
   )
-  .fabric_job_schedule_response(result, context, expected_status = 200L)
+  .fabric_job_schedule_response(result, context, expected_status = 200L, expected_id = schedule_id)
 }
 
-.fabric_job_schedule_response <- function(result, context, expected_status) {
+.fabric_job_schedule_response <- function(result, context, expected_status, expected_id = NULL) {
   if (
     !identical(result$status_code, expected_status) || !is.list(result$body)
   ) {
@@ -831,6 +831,16 @@ print.fabric_job_schedule <- function(x, ...) {
         expected_status,
         result$status_code
       ),
+      class = c("fabric_job_schedule_protocol_error", "fabric_job_error"),
+      response = result$body
+    )
+  }
+  if (
+    !is.null(expected_id) &&
+      !identical(tolower(result$body[["id"]]), tolower(expected_id))
+  ) {
+    .fabric_abort(
+      "Fabric returned a different schedule ID than requested",
       class = c("fabric_job_schedule_protocol_error", "fabric_job_error"),
       response = result$body
     )
