@@ -1520,6 +1520,35 @@ test_that("Eventhouse writer shares one post-upload deadline", {
   expect_identical(status_clock, clock)
 })
 
+test_that("conflicting KQL source statuses retain the staged files for recovery", {
+  skip_if_not_installed("arrow")
+  removed <- FALSE
+  local_mocked_bindings(
+    kusto_write_table_schema = function(...) c(id = "int"),
+    kusto_ingestion_configuration = function(...) kql_write_test_configuration(),
+    onelake_upload_target = function(...) tibble::tibble(),
+    fabric_kql_ingest = function(...) kql_write_test_ingestion(),
+    fabric_kql_ingestion_status = function(...) {
+      kusto_ingestion_status_record(
+        kusto_ingestion_test_status(succeeded = 1L, details = list(list(status = "Failed"))),
+        list(id = "operation", expected_count = 1L)
+      )
+    },
+    kusto_remove_staging = function(...) {
+      removed <<- TRUE
+      TRUE
+    }
+  )
+  error <- rlang::catch_cnd(fabric_kql_write_table(
+    "https://ingest-cluster.kusto.fabric.microsoft.com",
+    "Orders", data.frame(id = 1L), database = "Telemetry",
+    token = "test-token", storage_token = "storage-token"
+  ))
+  expect_s3_class(error, "fabric_kql_write_ambiguous")
+  expect_true(error$staging_retained)
+  expect_false(removed)
+})
+
 test_that("Eventhouse writer retains its handle when the deadline is spent", {
   skip_if_not_installed("arrow")
   now <- as.POSIXct("2026-08-24 12:00:00", tz = "UTC")

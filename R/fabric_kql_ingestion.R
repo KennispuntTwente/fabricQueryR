@@ -1258,6 +1258,16 @@ kusto_ingestion_status_record <- function(
     payload$details,
     requested = details_requested
   )
+  # Details can be partial, but no category can exceed its reported count.
+  detail_counts <- tabulate(
+    match(tolower(trimws(detail_rows$status)), tolower(documented)),
+    nbins = length(documented)
+  )
+  if (any(detail_counts > c(succeeded, failed, in_progress, canceled))) {
+    kusto_ingestion_protocol_error(
+      "Kusto ingestion counts conflict with the reported source statuses"
+    )
+  }
   safe_payload <- kusto_storage_redact_object(payload)
   structure(
     list(

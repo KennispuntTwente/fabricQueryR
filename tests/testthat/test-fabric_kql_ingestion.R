@@ -909,6 +909,24 @@ test_that("wait timeout is distinct from the running service operation", {
   expect_match(conditionMessage(error), "may still be running", fixed = TRUE)
 })
 
+test_that("ingestion counts must cover the reported source statuses", {
+  context <- list(id = "operation", expected_count = 2L)
+  status <- function(...) {
+    details <- lapply(list(...), function(status) list(status = status))
+    payload <- kusto_ingestion_test_status(succeeded = 2L, details = details)
+    kusto_ingestion_status_record(payload, context)
+  }
+  expect_true(status("Succeeded")$complete)
+  expect_true(status("Succeeded", "succeeded")$complete)
+  for (conflict in c("Failed", "canceled", "InProgress")) {
+    expect_error(status("Succeeded", conflict), class = "fabric_kql_ingestion_protocol_error")
+  }
+  expect_error(
+    status("Succeeded", "Succeeded", "Succeeded"),
+    class = "fabric_kql_ingestion_protocol_error"
+  )
+})
+
 test_that("malformed preview status responses raise protocol errors", {
   target <- list(
     url = "https://ingest-cluster.kusto.fabric.microsoft.com",
