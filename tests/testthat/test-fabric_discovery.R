@@ -343,6 +343,45 @@ test_that("workspace-specific API endpoints route item discovery", {
   expect_match(urls[[2L]], "https://explicit.test/v1/workspaces/", fixed = TRUE)
 })
 
+test_that("item details cannot redirect an existing item to another target", {
+  item <- lakehouse_table_test_item()
+  workspace <- item$workspaceId
+  detail <- item
+  local_mocked_bindings(
+    .httr2_json = function(...) detail,
+    .httr2_collection = function(...) list(item)
+  )
+  get_item <- function(...) fabric_item(workspace, item, token = "token", ...)
+
+  for (field in c("id", "workspaceId", "type")) {
+    detail <- item
+    detail[[field]] <- if (field == "type") "Warehouse" else lakehouse_table_test_operation
+    expect_error(get_item(), class = "fabric_item_target_conflict")
+    expect_warning(retained <- get_item(detail_errors = "record"), "Could not fully enrich")
+    expect_identical(retained$detail_error_class, "fabric_item_target_conflict")
+    expect_identical(retained$id, item$id)
+    expect_identical(retained$workspaceId, workspace)
+    expect_identical(retained$type, item$type)
+  }
+  detail <- list(id = lakehouse_table_test_operation)
+  expect_error(
+    fabric_item(workspace, item$id, detail = FALSE, token = "token"),
+    class = "fabric_item_target_conflict"
+  )
+  expect_warning(
+    listed <- fabric_items(list(id = workspace), detail = TRUE, token = "token")[[1L]],
+    "Could not fully enrich"
+  )
+  expect_identical(listed$detail_error_class, "fabric_item_target_conflict")
+  expect_identical(listed$id, item$id)
+
+  detail <- list(id = NULL, type = "lakehouse", displayName = "Renamed")
+  refreshed <- get_item()
+  expect_identical(refreshed$id, item$id)
+  expect_identical(refreshed$type, item$type)
+  expect_identical(refreshed$displayName, "Renamed")
+})
+
 test_that("plain catalog records keep private routing through item lookups", {
   api <- "https://workspace.z13.api.fabric.microsoft.com"
   dfs <- "https://workspace.z13.dfs.fabric.microsoft.com"

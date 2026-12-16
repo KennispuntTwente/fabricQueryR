@@ -341,6 +341,7 @@ fabric_items <- function(
   # not discard the other items unless the caller requested strict errors
 
   records <- lapply(records, function(record) {
+    fabric_validate_item_workspace(record, ws$id)
     record <- fabric_add_workspace_context(
       record,
       ws,
@@ -557,6 +558,7 @@ fabric_item <- function(
         credential = credential,
         audience = .fabric_audience$fabric
       )
+      fabric_validate_item_identity(record, list(id = item_id, type = supplied$type))
     } else {
       req <- httr2::request(
         paste0(base, "/workspaces/", ws$id, "/items")
@@ -1059,6 +1061,22 @@ fabric_add_workspace_context <- function(
   record
 }
 
+# A workload response may omit identity fields, but must not change the target.
+fabric_validate_item_identity <- function(detail, record) {
+  for (field in c("id", "workspaceId", "type")) {
+    actual <- detail[[field]]
+    expected <- record[[field]]
+    if (is.null(actual) || is.null(expected)) next
+    if (!is.character(actual) || !identical(tolower(actual), tolower(expected))) {
+      .fabric_abort(
+        paste0("Fabric returned a different ", field, " for the requested item"),
+        class = "fabric_item_target_conflict"
+      )
+    }
+  }
+  invisible(TRUE)
+}
+
 # Check that `item` belongs to `workspace_id`. Returns invisibly and prevents a
 # supplied discovery record from being used with the wrong workspace
 fabric_validate_item_workspace <- function(item, workspace_id) {
@@ -1459,6 +1477,9 @@ fabric_enrich_item <- function(
       credential = credential,
       audience = .fabric_audience$fabric
     )
+
+    fabric_validate_item_identity(detail, record)
+    detail[c("id", "workspaceId", "type")] <- NULL
 
     # Preserve workspace context when service details replace record fields
     workspace_name <- record$workspaceDisplayName
