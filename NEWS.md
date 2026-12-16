@@ -118,6 +118,8 @@ require a single write mode. Shortcuts also require a single conflict policy.
 * Lakehouse reads, loads, and writes now look up the same default schema
 when you supply a name, ID, or lightweight discovery result. With a fixed
 OneLake token, pass the schema or a detailed Lakehouse when reading.
+For Lakehouses without schemas, reading a listed table no longer looks
+for a `dbo` folder that doesn't exist.
 
 * Table reads and lookups now catch selections from another Lakehouse,
 Warehouse, or mirrored database, even when both have a table with the same name.

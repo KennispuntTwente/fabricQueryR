@@ -406,6 +406,33 @@ test_that("Lakehouse reader honors a schema-disabled table location", {
   )
 })
 
+test_that("a virtual dbo schema does not add a directory to a Lakehouse read", {
+  item <- lakehouse_table_test_item(default_schema = NULL)
+  item$properties <- list(oneLakeTablesPath = "Tables")
+  record <- list(
+    name = "orders", schema_name = "dbo", catalog_name = item$id,
+    storage_location = "https://onelake.dfs.fabric.microsoft.com/Team/Curated.Lakehouse/Tables/orders"
+  )
+  local_mocked_bindings(
+    .httr2_json = function(req, ...) {
+      if (grepl("/tables?", req$url, fixed = TRUE)) list(tables = list(record)) else record
+    },
+    .fabric_lakehouse_fabric_inventory = function(...) list(),
+    fabric_delta_read_uri = function(table_uri, ...) table_uri
+  )
+  read <- function(lake, row, ...) {
+    fabric_lakehouse_read_table(lake, row, token = "storage", verbose = FALSE, ...)
+  }
+  one <- fabric_lakehouse_table(item, "orders", schema = "dbo", token = "storage")
+  many <- fabric_lakehouse_tables(item, schema = "dbo", detail = FALSE, token = function(...) "test")
+  for (row in list(one, many)) {
+    expect_identical(read(item, row), read(item, "orders"))
+    expect_match(read(item$id, row, workspace = item$workspaceId), "/Tables/orders$")
+    expect_match(read(item, row, schema = "dbo"), "/Tables/dbo/orders$")
+    expect_match(read(lakehouse_table_test_item(), row), "/Tables/dbo/orders$")
+  }
+})
+
 test_that("a fixed token requires verifiable ownership for a GUID-based location", {
   calls <- list()
   lakehouse_id <- "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"

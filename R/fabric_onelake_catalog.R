@@ -606,12 +606,16 @@ fabric_warehouse_table <- function(
     record, c(context$item_id, context$catalog_aliases), table_target$schema,
     context$error_class, table_target$table, require_name = TRUE
   )
+  schema_record <- list(name = table_target$schema)
+  schema_record$lakehouse_schema_enabled <- .fabric_lakehouse_schema_enabled(
+    context$item_target$lakehouse_record
+  )
   row <- .fabric_onelake_table_row(
     record,
     workspace_id = context$workspace_id,
     item_id = context$item_id,
     schema_name = table_target$schema,
-    schema_record = list(name = table_target$schema),
+    schema_record = schema_record,
     fabric_record = .fabric_lakehouse_match_fabric_table(
       record,
       table_target$schema,

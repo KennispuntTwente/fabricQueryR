@@ -400,6 +400,12 @@ fabric_lakehouse_read_table <- function(
       table <- storage_target$table
       # An explicit empty schema keeps a physical Tables/<name> location.
       schema <- storage_target$schema %||% ""
+    } else if (!schema_supplied && identical(table_schema, "dbo")) {
+      # For a schema-less Lakehouse, dbo exists only in the catalog. A
+      # shortcut's source or a name-based URI may not identify a local path.
+      enabled <- .fabric_lakehouse_schema_enabled(lakehouse_record) %||%
+        table_record[["schema_metadata"]][["lakehouse_schema_enabled"]]
+      if (identical(enabled, FALSE)) schema <- ""
     }
   }
   if (schema_supplied || is.null(storage_target)) {
@@ -496,6 +502,7 @@ fabric_lakehouse_tables <- function(
     workspace_id = target$workspace_id,
     item_id = target$lakehouse_id,
     catalog_aliases = .fabric_onelake_catalog_aliases(lakehouse, "Lakehouse"),
+    lakehouse_schema_enabled = .fabric_lakehouse_schema_enabled(target$lakehouse_record),
     schema = schema,
     detail = detail,
     page_size = page_size,
@@ -937,7 +944,8 @@ fabric_lakehouse_write_table <- function(
   table_base,
   fabric_records = list(),
   error_class,
-  catalog_aliases = character()
+  catalog_aliases = character(),
+  lakehouse_schema_enabled = NULL
 ) {
   catalog_url <- paste0(
     table_base,
@@ -981,6 +989,9 @@ fabric_lakehouse_write_table <- function(
   rows <- list()
   for (schema_index in seq_along(schema_names)) {
     schema_name <- schema_names[[schema_index]]
+    if (!is.null(lakehouse_schema_enabled)) {
+      schema_records[[schema_index]]$lakehouse_schema_enabled <- lakehouse_schema_enabled
+    }
     records <- .fabric_onelake_table_pages(
       paste0(catalog_url, "/tables"),
       field = "tables",
@@ -1386,6 +1397,16 @@ fabric_lakehouse_write_table <- function(
 
 # Lightweight discovery omits workload properties. A detailed Lakehouse
 # without a default schema uses the legacy Tables/<name> layout.
+.fabric_lakehouse_schema_enabled <- function(record) {
+  if (!is.null(fabric_record_value(record, "default_schema", "defaultSchema"))) {
+    return(TRUE)
+  }
+  if (.fabric_lakehouse_needs_schema(record) || !length(record$properties)) {
+    return(NULL)
+  }
+  FALSE
+}
+
 .fabric_lakehouse_needs_schema <- function(record) {
   is.null(record) || inherits(record, "fabric_catalog_entry") ||
     (inherits(record, "fabric_item") && !length(record$properties))
