@@ -378,26 +378,22 @@ fabric_job_run <- function(
   if (!is.list(body)) {
     body <- list()
   }
-  body_id <- body$id %||% body$jobInstanceId %||% body$job_instance_id
-  candidates <- unique(c(location_id, body_id))
-  candidates <- candidates[vapply(
-    candidates,
-    function(value) {
-      is.character(value) &&
-        length(value) == 1L &&
-        !is.na(value) &&
-        fabric_is_guid(value)
-    },
-    logical(1)
-  )]
+  body_ids <- Filter(Negate(is.null), body[intersect(
+    names(body), c("id", "jobInstanceId", "job_instance_id")
+  )])
+  valid_id <- function(value) {
+    is.character(value) && length(value) == 1L && !is.na(value) && fabric_is_guid(value)
+  }
+  if (!all(vapply(body_ids, valid_id, logical(1)))) {
+    .fabric_job_recovery_abort(result, target, route, "Fabric returned an invalid job instance ID")
+  }
+  candidates <- c(if (valid_id(location_id)) location_id, unlist(body_ids, use.names = FALSE))
+  candidates <- candidates[!duplicated(tolower(candidates))]
   if (length(candidates) == 1L) {
     return(candidates[[1L]])
   }
   if (length(candidates) > 1L) {
-    .fabric_abort(
-      "Fabric returned conflicting job instance IDs",
-      class = "fabric_job_protocol_error"
-    )
+    .fabric_job_recovery_abort(result, target, route, "Fabric returned conflicting job instance IDs")
   }
   collection_location <- nzchar(location_path) &&
     grepl("/jobs/instances/?$", location_path, ignore.case = TRUE) &&
@@ -434,14 +430,10 @@ fabric_job_run <- function(
       parent = recovery_baseline
     )
   }
-  baseline_ids <- unique(vapply(
+  baseline_ids <- tolower(vapply(
     Filter(
       function(record) {
-        is.list(record) &&
-          is.character(record$id) &&
-          length(record$id) == 1L &&
-          !is.na(record$id) &&
-          fabric_is_guid(record$id)
+        is.list(record) && valid_id(record[["id"]])
       },
       recovery_baseline
     ),
@@ -518,7 +510,8 @@ fabric_job_run <- function(
         if (
           !is.list(record) ||
             !scalar_text(record$id) ||
-            !fabric_is_guid(record$id)
+            !fabric_is_guid(record$id) ||
+            tolower(record$id) %in% baseline_ids
         ) {
           return(FALSE)
         }
@@ -579,12 +572,13 @@ fabric_job_run <- function(
         },
         matches
       )
-      correlated_ids <- unique(vapply(
+      correlated_ids <- tolower(vapply(
         correlated,
         `[[`,
         character(1),
         "id"
       ))
+      correlated_ids <- unique(correlated_ids)
       if (length(correlated_ids) == 1L) {
         return(correlated_ids[[1L]])
       }
@@ -601,8 +595,7 @@ fabric_job_run <- function(
         )
       }
     }
-    ids <- unique(vapply(matches, `[[`, character(1), "id"))
-    ids <- ids[!tolower(ids) %in% tolower(baseline_ids)]
+    ids <- unique(tolower(vapply(matches, `[[`, character(1), "id")))
     if (length(ids) > 1L) {
       .fabric_job_recovery_abort(
         result,

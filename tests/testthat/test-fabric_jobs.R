@@ -856,6 +856,46 @@ test_that("job submission rejects missing or malformed Location headers", {
   )
 })
 
+test_that("submission compares every reported instance ID ignoring GUID case", {
+  id <- "aaaaaaaa-1111-4111-8111-111111111111"
+  body <- list(id = toupper(id), jobInstanceId = id, job_instance_id = id)
+  local_mocked_bindings(.fabric_job_request = function(...) {
+    list(location = paste0("/jobs/instances/", id), body = body, status_code = 202L)
+  })
+  submit <- function() fabric_job_run(job_test_item(), token = "test")
+  expect_identical(submit()$id, id)
+  body$jobInstanceId <- job_test_id
+  expect_error(submit(), "conflicting", class = "fabric_job_accepted_unresolved")
+  body$jobInstanceId <- NULL
+  body$job_instance_id <- c(id, job_test_id)
+  expect_error(submit(), "invalid", class = "fabric_job_accepted_unresolved")
+})
+
+test_that("a matching activity cannot revive an earlier job", {
+  now <- as.POSIXct("2026-08-30 12:00:00", tz = "UTC")
+  prior <- list(
+    id = "aaaaaaaa-1111-4111-8111-111111111111", jobType = "Execute",
+    rootActivityId = job_test_id, startTimeUtc = "2026-08-30T11:59:30Z"
+  )
+  withr::local_options(fabricqueryr.job.recovery_timeout = 2)
+  local_mocked_bindings(
+    .fabric_job_request = function(...) list(
+      status_code = 202L, location = "/jobs/instances?jobType=Execute",
+      activity_id = job_test_id
+    ),
+    .httr2_collection = function(..., deadline = NULL) {
+      if (!is.null(deadline)) prior$id <- toupper(prior$id)
+      list(prior)
+    }
+  )
+  error <- rlang::catch_cnd(fabric_job_run(
+    job_test_item(), parameters = list(label = "unit"), token = "test",
+    .now = function() now, .sleep = function(seconds) { now <<- now + seconds }
+  ))
+  expect_s3_class(error, "fabric_job_accepted_unresolved")
+  expect_length(error$matching_ids, 0L)
+})
+
 test_that("parameterized jobs recover collection Location instance IDs", {
   history_url <- NULL
   history_calls <- 0L

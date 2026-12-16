@@ -22,6 +22,7 @@ you having to know which Fabric API started it.
 
 * `fabric_job_run()` can now find a notebook run in the job history when
 Fabric lists it as `Execute` and leaves the run ID out of its reply.
+It excludes earlier runs so you won't accidentally monitor or cancel one.
 
 * Job and schedule functions now catch conflicting IDs and job types,
 including schedule IDs returned by Fabric, to help prevent changes to the
