@@ -262,6 +262,13 @@ test_that("enhanced refresh builds documented processing controls", {
   expect_match(url, paste0("/groups/", pbi_refresh_workspace_id), fixed = TRUE)
 })
 
+test_that("incremental refresh converts local date-times across midnight to UTC", {
+  local_time <- as.POSIXlt("2026-07-04 00:30:00", tz = "Europe/Amsterdam")
+  for (value in list(local_time, as.POSIXct(local_time))) {
+    expect_identical(.pbi_refresh_effective_date(value), "2026-07-03T22:30:00Z")
+  }
+})
+
 test_that("named enhanced refresh objects serialize as arrays", {
   requests <- list()
   local_mocked_bindings(

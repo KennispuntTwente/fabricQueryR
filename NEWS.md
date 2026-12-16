@@ -32,6 +32,9 @@ wrong run or schedule.
 * `FabricSemanticModel` objects now catch workspace mix-ups before you query
 or refresh a model and check that you're tracking the right refresh.
 
+* `fabric_pbi_refresh()` now converts local `POSIXlt` times to UTC so an
+incremental refresh near midnight uses the right day.
+
 * Deleting a schedule or shortcut and cancelling a refresh now report a
 missing parent item so you can check the target before assuming success.
 

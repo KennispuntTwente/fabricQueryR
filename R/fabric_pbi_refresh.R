@@ -1925,7 +1925,7 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
     if (length(value) != 1L || is.na(value)) {
       .fabric_abort("effective_date must contain one non-missing date-time")
     }
-    return(format(value, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"))
+    return(format(as.POSIXct(value), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"))
   }
   if (
     !is.character(value) ||
