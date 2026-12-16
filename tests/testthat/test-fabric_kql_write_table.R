@@ -1087,6 +1087,14 @@ test_that("KQL management uses the cluster paired with the ingestion target", {
   )
 })
 
+test_that("KQL identifiers use the character limit even with multibyte names", {
+  column <- strrep("\u00e9", 1024L)
+  expect_identical(kusto_write_identifier(column, "data column"), paste0("['", column, "']"))
+  expect_error(kusto_write_identifier(paste0(column, "a"), "data column"), "1,024 characters")
+  expect_error(kusto_ingestion_target_name(strrep("a", 1025L), "table"), "1,024 characters")
+  expect_error(kusto_ingestion_text_vector(column, "tags"), "1,024 bytes")
+})
+
 test_that("KQL table creation protects management endpoint and identifiers", {
   target <- kusto_resolve_ingestion_target(
     "https://ingest.example.test",

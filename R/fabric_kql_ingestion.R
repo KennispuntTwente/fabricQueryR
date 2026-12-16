@@ -1581,10 +1581,10 @@ kusto_ingestion_format <- function(value) {
 # Validate target names separately from general text properties
 kusto_ingestion_target_name <- function(value, name) {
   value <- kusto_ingestion_optional_text(value, name, required = TRUE)
-  if (nchar(value, type = "bytes") > 1024L) {
-    .fabric_abort(sprintf("%s must not exceed 1,024 bytes", name))
+  if (nchar(value, type = "chars") > 1024L) {
+    .fabric_abort(sprintf("%s must not exceed 1,024 characters", name))
   }
-  trimws(value)
+  value
 }
 
 # Validate optional scalar text and reject control characters

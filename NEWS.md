@@ -90,7 +90,8 @@ the write as uncertain and keeps the staged OneLake files for review.
 * KQL functions now catch conflicting database names and cluster addresses
 before you read, export, or write data in the wrong place. A table selected
 with `fabric_kql_tables()` stays tied to its source even when two databases
-share a name.
+share a name. Accented letters now count as one character each toward
+Kusto's name length limit.
 
 * `fabric_pbi_dax_query()` and `fabric_graphql_collect()` convert large JSON
 results to tibbles faster.
