@@ -182,6 +182,7 @@ fabric_onelake_table_exists <- function(
   )
   protocol_base <- .fabric_onelake_protocol_base(table_api_base, protocol)
   context <- list(
+    record = fabric_as_record(item),
     workspace_id = target$workspace_id,
     item_id = target$item_id,
     protocol = protocol,

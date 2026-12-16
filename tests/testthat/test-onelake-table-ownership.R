@@ -27,6 +27,44 @@ test_that("catalog lookups and reads check the selected row's item and workspace
   )
 })
 
+test_that("Lakehouse display names must resolve to the table's catalog owner", {
+  item <- lakehouse_table_test_item()
+  row <- tibble::tibble(
+    name = "orders", schema = "sales",
+    schema_metadata = list(list(item_id = item$id, workspace_id = item$workspaceId))
+  )
+  local_mocked_bindings(
+    .httr2_collection = function(...) list(item),
+    fabric_onelake_read_delta_table = function(...) list(...)
+  )
+  read <- function(token) fabric_lakehouse_read_table(
+    "Curated.Lakehouse", row, workspace = item$workspaceId, token = token
+  )
+  callback <- function(audience) "test"
+  expect_identical(read(callback)$lakehouse_name, item$id)
+  expect_error(read("storage"), class = "fabric_onelake_table_target_conflict")
+  item$id <- lakehouse_table_test_operation
+  expect_error(read(callback), class = "fabric_onelake_table_target_conflict")
+})
+
+test_that("a named external storage path cannot replace a GUID owner's local table", {
+  item <- lakehouse_table_test_item()
+  item$workspaceDisplayName <- "Team"
+  row <- tibble::tibble(
+    name = "orders", schema = "sales",
+    schema_metadata = list(list(item_id = item$id, workspace_id = item$workspaceId)),
+    location = "https://onelake.dfs.fabric.microsoft.com/Other/Remote.Lakehouse/Tables/finance/ledger"
+  )
+  local_mocked_bindings(fabric_onelake_read_delta_table = function(...) list(...))
+  read <- fabric_lakehouse_read_table(item, row, token = "test")
+  expect_identical(read$table_path, "orders")
+  expect_identical(read$schema, "sales")
+  row$location <- "https://onelake.dfs.fabric.microsoft.com/Team/Curated.Warehouse/Tables/finance/ledger"
+  expect_identical(fabric_lakehouse_read_table(item, row, token = "test")$table_path, "orders")
+  row$location <- "https://onelake.dfs.fabric.microsoft.com/Team/Curated.Lakehouse/Tables/orders"
+  expect_identical(fabric_lakehouse_read_table(item, row, token = "test")$schema, "")
+})
+
 test_that("mirrored reads use the local name of a table with external storage", {
   local_mocked_bindings(fabric_onelake_read_delta_table = function(...) list(...))
   item <- mirrored_database_test_item()

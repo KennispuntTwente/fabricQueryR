@@ -369,7 +369,7 @@ test_that("Lakehouse reader honors a schema-disabled table location", {
   )
 })
 
-test_that("Lakehouse reader retains text targets for schema-disabled tables", {
+test_that("a fixed token requires verifiable ownership for a GUID-based location", {
   calls <- list()
   lakehouse_id <- "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
   workspace_id <- "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
@@ -391,11 +391,11 @@ test_that("Lakehouse reader retains text targets for schema-disabled tables", {
     }
   )
 
-  fabric_lakehouse_read_table(
-    "Legacy.Lakehouse",
-    table,
-    workspace = "Workspace",
-    token = "storage-token"
+  expect_error(
+    fabric_lakehouse_read_table(
+      "Legacy.Lakehouse", table, workspace = "Workspace", token = "storage-token"
+    ),
+    class = "fabric_onelake_table_target_conflict"
   )
   fabric_lakehouse_read_table(
     lakehouse_id,
@@ -404,8 +404,8 @@ test_that("Lakehouse reader retains text targets for schema-disabled tables", {
     token = "storage-token"
   )
 
-  expect_identical(calls[[1L]]$lakehouse_name, "Legacy.Lakehouse")
-  expect_identical(calls[[2L]]$lakehouse_name, lakehouse_id)
+  expect_length(calls, 1L)
+  expect_identical(calls[[1L]]$lakehouse_name, lakehouse_id)
   expect_true(all(vapply(
     calls,
     function(call) identical(call$schema, ""),

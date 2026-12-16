@@ -29,7 +29,9 @@ returned by \code{\link[=fabric_lakehouses]{fabric_lakehouses()}}. A discovered 
 because it carries its workspace ID and default schema.}
 
 \item{table}{Table name or one row returned by \code{\link[=fabric_lakehouse_tables]{fabric_lakehouse_tables()}}.
-A row must belong to this Lakehouse. To read a table with the same name
+A row must belong to this Lakehouse. With a fixed OneLake token, pass a
+discovered Lakehouse or both GUIDs for rows identified by GUIDs.
+To read a table with the same name
 in a different Lakehouse, pass its name instead.}
 
 \item{workspace}{Workspace GUID, exact display name, or discovered workspace.

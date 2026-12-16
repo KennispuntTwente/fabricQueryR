@@ -245,7 +245,9 @@ NULL
 #'   returned by [fabric_lakehouses()]. A discovered object is recommended
 #'   because it carries its workspace ID and default schema.
 #' @param table Table name or one row returned by [fabric_lakehouse_tables()].
-#'   A row must belong to this Lakehouse. To read a table with the same name
+#'   A row must belong to this Lakehouse. With a fixed OneLake token, pass a
+#'   discovered Lakehouse or both GUIDs for rows identified by GUIDs.
+#'   To read a table with the same name
 #'   in a different Lakehouse, pass its name instead.
 #' @param workspace Workspace GUID, exact display name, or discovered workspace.
 #'   Omit it when `lakehouse` is a discovered object containing `workspaceId`.
@@ -368,12 +370,33 @@ fabric_lakehouse_read_table <- function(
   if (!is.null(table_record)) {
     table <- fabric_record_value(table_record, "name", "table")
     table_schema <- fabric_record_value(table_record, "schema")
+    origin <- .fabric_onelake_table_owner(table_record)
+    if (is.character(lakehouse) && length(lakehouse) == 1L &&
+        !fabric_is_guid(lakehouse) && any(fabric_is_guid(c(origin$item, origin$workspace)))) {
+      credential <- fabric_credential(tenant_id, client_id, token, auth_args)
+      if (credential$type %in% c("AzureAuth", "callback")) {
+        lakehouse_record <- list(
+          displayName = sub("\\.Lakehouse$", "", lakehouse, ignore.case = TRUE),
+          workspaceDisplayName = if (is.character(workspace)) workspace
+        )
+        resolved <- .fabric_lakehouse_target(
+          lakehouse_record$displayName,
+          workspace, credential, fabric_api_base(api_base %||% .fabric_api_base),
+          use_workspace_endpoint = is.null(api_base)
+        )
+        lakehouse <- resolved$lakehouse_id
+        workspace <- resolved$workspace_record %||% resolved$workspace_id
+      }
+    }
     target <- list(
+      record = lakehouse_record,
       item_id = lakehouse_record$id %||% lakehouse,
       workspace_id = fabric_record_value(lakehouse_record, "workspaceId", "workspace_id") %||%
         fabric_as_record(workspace)$id %||% workspace
     )
-    storage_target <- .fabric_onelake_table_storage(table_record, target, lakehouse_read = TRUE)
+    storage_target <- .fabric_onelake_table_storage(
+      table_record, target, lakehouse_read = TRUE, origin = origin
+    )
     if (!schema_supplied && !is.null(storage_target)) {
       table <- storage_target$table
       # An explicit empty schema keeps a physical Tables/<name> location.

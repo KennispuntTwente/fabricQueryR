@@ -115,6 +115,7 @@ look up the default schema so reads, loads, and writes use the same table.
 
 * Table reads and lookups now catch selections from another Lakehouse,
 Warehouse, or mirrored database, even when both have a table with the same name.
+Reads keep a shortcut's local name when its target is in another item.
 
 * `fabric_warehouse_read_table()` uses the schema in raw OneLake table
 records so it doesn't read a same-named table in `dbo`.

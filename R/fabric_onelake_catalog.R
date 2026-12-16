@@ -417,9 +417,8 @@ fabric_warehouse_table <- function(
   list(table = table, schema = schema)
 }
 
-# A shortcut's physical location can differ from its catalog owner. Check the
-# owner first and only use a physical path local to that item.
-.fabric_onelake_table_storage <- function(table, target, lakehouse_read = FALSE) {
+# Catalog ownership takes precedence over a shortcut's physical location.
+.fabric_onelake_table_owner <- function(table) {
   record <- if (is.data.frame(table)) fabric_as_record(table) else table
   if (!is.list(record)) {
     return(NULL)
@@ -433,28 +432,49 @@ fabric_warehouse_table <- function(
     catalog <- fabric_record_value(raw, "catalog_name")
   }
   catalog <- catalog %||% fabric_record_value(record, "catalog_name")
+  list(
+    item = catalog %||% storage$item,
+    workspace = owner %||% if (is.null(catalog)) storage$workspace,
+    storage = storage
+  )
+}
 
-  # Names and GUIDs cannot be compared without an extra discovery request.
-  different <- function(left, right) {
-    if (!is.character(left) || !is.character(right) ||
-        length(left) != 1L || length(right) != 1L || is.na(left) || is.na(right)) {
-      return(FALSE)
-    }
-    identical(fabric_is_guid(left), fabric_is_guid(right)) && tolower(left) != tolower(right)
+.fabric_onelake_table_storage <- function(
+  table, target, lakehouse_read = FALSE, origin = .fabric_onelake_table_owner(table)
+) {
+  if (is.null(origin)) {
+    return(NULL)
   }
+  record <- target$record %||% target$item_target$record %||%
+    target$item_target$lakehouse_record
+  item_type <- if (lakehouse_read) "Lakehouse" else fabric_record_value(record, "type")
   item_name <- function(value) {
-    sub("\\.(Lakehouse|Warehouse|MirroredDatabase)$", "", value, ignore.case = TRUE)
+    if (is.null(value)) return(NULL)
+    if (is.null(item_type) || !tolower(item_type) %in% c("lakehouse", "warehouse", "mirroreddatabase")) {
+      return(value)
+    }
+    sub(paste0("\\.", item_type, "$"), "", value, ignore.case = TRUE)
   }
-  stored_item <- item_name(storage$item)
+  item <- c(target$item_id, fabric_record_value(record, "displayName"))
+  workspace <- c(target$workspace_id, fabric_record_value(record, "workspaceDisplayName"))
+  matches <- function(value, choices) {
+    if (is.null(value)) return(TRUE)
+    if (!is.character(value) || length(value) != 1L || is.na(value)) return(FALSE)
+    if (fabric_is_guid(value)) choices <- choices[1L]
+    tolower(value) %in% tolower(choices)
+  }
   if (
-    different(catalog %||% stored_item, item_name(target$item_id)) ||
-      different(owner %||% storage$workspace, target$workspace_id)
+    !matches(item_name(origin$item), item_name(item)) ||
+      !matches(origin$workspace, workspace)
   ) {
     .fabric_abort(
       if (lakehouse_read) {
-        "The table belongs to a different Lakehouse or workspace"
+        paste(
+          "The table belongs to a different Lakehouse or workspace or its owner cannot be verified.",
+          "Supply the discovered Lakehouse or both GUIDs."
+        )
       } else {
-        "The table belongs to a different OneLake item or workspace"
+        "The table belongs to a different OneLake item or workspace, or its owner cannot be verified"
       },
       class = c(
         "fabric_onelake_table_target_conflict",
@@ -462,7 +482,9 @@ fabric_warehouse_table <- function(
       )
     )
   }
-  if (different(catalog, stored_item) || different(owner, storage$workspace)) {
+  storage <- origin$storage
+  if (is.null(storage) || !matches(item_name(storage$item), item_name(item)) ||
+      !matches(storage$workspace, workspace)) {
     return(NULL)
   }
   storage
