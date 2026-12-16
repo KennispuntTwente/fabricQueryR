@@ -40,6 +40,10 @@
   query or refresh a model and check that you’re tracking the right
   refresh.
 
+- [`fabric_pbi_refresh()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_refresh.md)
+  now converts local `POSIXlt` times to UTC so an incremental refresh
+  near midnight uses the right day.
+
 - Deleting a schedule or shortcut and cancelling a refresh now report a
   missing parent item so you can check the target before assuming
   success.
@@ -98,11 +102,14 @@
 
 - [`fabric_kql_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_kql_query.md)
   preserves all digits and trailing zeros in decimal columns, even when
-  Fabric returns them as numbers. It also flags fractional values in
-  integer columns instead of silently dropping the fraction.
+  Fabric returns them as numbers. KQL and Spark SQL queries keep large
+  integer IDs exact and flag fractional values in integer columns.
 
 - KQL functions now catch conflicting database names and cluster
-  addresses before you read, export, or write data in the wrong place.
+  addresses before you read, export, or write data in the wrong place. A
+  table selected with
+  [`fabric_kql_tables()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_kql_tables.md)
+  stays tied to its source even when two databases share a name.
 
 - [`fabric_pbi_dax_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_dax_query.md)
   and
@@ -143,19 +150,22 @@
 - Lakehouse reads, loads, and writes now look up the same default schema
   when you supply a name, ID, or lightweight discovery result. With a
   fixed OneLake token, pass the schema or a detailed Lakehouse when
-  reading.
+  reading. For Lakehouses without schemas, reading a listed table no
+  longer looks for a `dbo` folder that doesn’t exist.
 
 - Table reads and lookups now catch selections from another Lakehouse,
   Warehouse, or mirrored database, even when both have a table with the
-  same name. Reads keep a shortcut’s local name when its target is in
-  another item.
+  same name. Lakehouse reads keep a shortcut’s local name even when
+  another table shares the name of its target.
 
 - [`fabric_warehouse_read_table()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_warehouse_read_table.md)
   uses the schema in raw OneLake table records so it doesn’t read a
   same-named table in `dbo`.
 
 - Lakehouse loads and jobs keep the item’s private address when the
-  workspace you supply has no address of its own.
+  workspace you supply has no address of its own. Lakehouse reads and
+  writes also keep the private OneLake address found when looking up a
+  workspace by name.
 
 - If a Lakehouse write loses its connection, the error now helps you
   check the outcome before retrying an append, so you can avoid

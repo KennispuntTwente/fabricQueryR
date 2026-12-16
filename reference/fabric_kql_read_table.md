@@ -45,7 +45,10 @@ fabric_kql_read_table(
 - table:
 
   KQL table name, or a record containing a `name`, `table`, or
-  `displayName` field.
+  `displayName` field. A row from
+  [`fabric_kql_tables()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_kql_tables.md)
+  must belong to the requested cluster and database. Pass the table name
+  alone to read a same-named table elsewhere.
 
 - database:
 
