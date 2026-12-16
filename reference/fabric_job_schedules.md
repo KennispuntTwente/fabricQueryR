@@ -178,7 +178,8 @@ twice or is skipped during a clock change, the corresponding UTC time is
 ## Details
 
 Schedule deletion is not replayed after an ambiguous transport failure.
-An already absent schedule is treated as deleted.
+A 404 counts as success only if Fabric identifies the schedule as
+missing.
 
 List operations need an item read permission. Create and update require
 item execute and read-write permissions; delete requires item read-write

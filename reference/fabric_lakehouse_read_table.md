@@ -43,8 +43,10 @@ fabric_lakehouse_read_table(
 
   Table name or one row returned by
   [`fabric_lakehouse_tables()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_lakehouse_tables.md).
-  A row must belong to this Lakehouse. To read a table with the same
-  name in a different Lakehouse, pass its name instead.
+  A row must belong to this Lakehouse. With a fixed OneLake token, pass
+  a discovered Lakehouse or both GUIDs for rows identified by GUIDs. To
+  read a table with the same name in a different Lakehouse, pass its
+  name instead.
 
 - workspace:
 
@@ -54,10 +56,10 @@ fabric_lakehouse_read_table(
 - schema:
 
   Optional schema. A table record supplies the physical location or
-  schema. Otherwise, lightweight Lakehouse objects look up the default
-  through Fabric. With a fixed OneLake token, supply the schema, use
-  `""` for a table directly under `Tables/`, or pass a detailed
-  Lakehouse.
+  schema. For a name, GUID or lightweight Lakehouse, the reader looks up
+  the default through Fabric. With a fixed OneLake token, supply the
+  schema, use `""` for a table directly under `Tables/`, or pass a
+  detailed Lakehouse.
 
 - columns:
 

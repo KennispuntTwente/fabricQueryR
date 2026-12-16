@@ -28,7 +28,9 @@
 
 - [`fabric_job_run()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_run.md)
   can now find a notebook run in the job history when Fabric lists it as
-  `Execute` and leaves the run ID out of its reply.
+  `Execute` and leaves the run ID out of its reply. It excludes earlier
+  runs so you won’t accidentally monitor or cancel one. If Fabric gives
+  no way to identify the new run, it tells you immediately.
 
 - Job and schedule functions now catch conflicting IDs and job types,
   including schedule IDs returned by Fabric, to help prevent changes to
@@ -37,6 +39,10 @@
 - `FabricSemanticModel` objects now catch workspace mix-ups before you
   query or refresh a model and check that you’re tracking the right
   refresh.
+
+- Deleting a schedule or shortcut and cancelling a refresh now report a
+  missing parent item so you can check the target before assuming
+  success.
 
 - [`fabric_job_schedule_config()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_schedule_config.md)
   now sends start and end times in the schedule’s time zone. Previously,
@@ -92,7 +98,8 @@
 
 - [`fabric_kql_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_kql_query.md)
   preserves all digits and trailing zeros in decimal columns, even when
-  Fabric returns them as numbers.
+  Fabric returns them as numbers. It also flags fractional values in
+  integer columns instead of silently dropping the fraction.
 
 - KQL functions now catch conflicting database names and cluster
   addresses before you read, export, or write data in the wrong place.
@@ -108,7 +115,9 @@
 
 - [`fabric_function_invoke()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_function_invoke.md)
   reports the HTTP error even when Fabric sends an empty response, so
-  you can identify sign-in and permission problems.
+  you can identify sign-in and permission problems. It also rejects
+  infinite values and `NaN` so they can’t reach a function as missing
+  inputs.
 
 ### JSON results
 
@@ -131,14 +140,19 @@
   require a single write mode. Shortcuts also require a single conflict
   policy.
 
-- Lakehouses found by
-  [`fabric_catalog_search()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_catalog_search.md)
-  or with `detail = FALSE` now look up the default schema so reads,
-  loads, and writes use the same table.
+- Lakehouse reads, loads, and writes now look up the same default schema
+  when you supply a name, ID, or lightweight discovery result. With a
+  fixed OneLake token, pass the schema or a detailed Lakehouse when
+  reading.
 
 - Table reads and lookups now catch selections from another Lakehouse,
   Warehouse, or mirrored database, even when both have a table with the
-  same name.
+  same name. Reads keep a shortcut’s local name when its target is in
+  another item.
+
+- [`fabric_warehouse_read_table()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_warehouse_read_table.md)
+  uses the schema in raw OneLake table records so it doesn’t read a
+  same-named table in `dbo`.
 
 - Lakehouse loads and jobs keep the item’s private address when the
   workspace you supply has no address of its own.
@@ -148,8 +162,8 @@
   duplicate rows.
 
 - Table listings with `detail = TRUE` use the latest column information.
-  OneLake existence checks flag invalid listings that could make a
-  schema or table appear missing.
+  OneLake lookups and existence checks flag conflicting results so a
+  table in another schema or catalog can’t be mistaken for yours.
 
 - [`fabric_onelake_delete()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_onelake_files.md)
   no longer retries a deletion after a lost response, so it won’t delete

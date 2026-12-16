@@ -129,7 +129,9 @@ atomic vector is converted to a named list; use
 when it must remain a JSON array. Supply datetimes as ISO 8601 strings
 with an explicit timezone and the desired fractional seconds. R
 `POSIXct` and `POSIXlt` objects are rejected, including inside lists and
-data frames, to avoid lossy JSON conversion.
+data frames, to avoid lossy JSON conversion. Use `NA` or `NULL` for JSON
+null. Infinite values and `NaN` raise an error before the function is
+called.
 
 ## Permissions and authentication
 

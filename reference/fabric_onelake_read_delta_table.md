@@ -50,9 +50,9 @@ fabric_onelake_read_delta_table(
   Schema containing the table, or `NULL`. Warehouses and mirrored
   databases default to `"dbo"` when discovery provides no default. Use
   `""` for a physical table directly below `Tables/` without a schema
-  directory. Lightweight Lakehouses look up the default through Fabric.
-  With a fixed OneLake token, specify the schema or use a detailed
-  Lakehouse.
+  directory. For a Lakehouse name, GUID or lightweight object, the
+  reader looks up the default through Fabric. With a fixed OneLake
+  token, specify the schema or use a detailed Lakehouse.
 
 - item_type:
 

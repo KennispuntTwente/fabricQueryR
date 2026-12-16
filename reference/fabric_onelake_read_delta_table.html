@@ -89,8 +89,9 @@ Warehouse and mirrored database items are also accepted</p></dd>
 <dd><p>Schema containing the table, or <code>NULL</code>. Warehouses and mirrored
 databases default to <code>"dbo"</code> when discovery provides no default. Use <code>""</code>
 for a physical table directly below <code>Tables/</code> without a schema directory.
-Lightweight Lakehouses look up the default through Fabric. With a fixed
-OneLake token, specify the schema or use a detailed Lakehouse.</p></dd>
+For a Lakehouse name, GUID or lightweight object, the reader looks up
+the default through Fabric. With a fixed OneLake token, specify the
+schema or use a detailed Lakehouse.</p></dd>
 
 
 <dt id="arg-item-type">item_type<a class="anchor" aria-label="anchor" href="#arg-item-type"></a></dt>
