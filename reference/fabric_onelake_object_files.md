@@ -131,7 +131,8 @@ fabric_onelake_write_file(
   when reading. For legacy files whose empty fields mean missing, read
   with `na = c("", "NA")`. Any literal text matching a chosen missing
   marker is also read as missing; choose the same custom marker for
-  writing and reading when needed.
+  writing and reading when needed. When writing CSV, the marker cannot
+  contain commas, double quotes, or line breaks.
 
 - col_types:
 

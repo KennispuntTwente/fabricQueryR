@@ -141,7 +141,8 @@ Omit it when <code>item</code> is a discovered object containing <code>workspace
 <code>"Execute"</code> operation for data pipelines and knows the usual values for
 notebooks and Spark job definitions, so normally omit this unless running
 another item type. Set <code>job_type = "Pipeline"</code> for a data pipeline only when
-explicitly using Fabric's legacy core job endpoint</p></dd>
+explicitly using Fabric's legacy core job endpoint. When checking a data
+pipeline by instance ID, omit <code>job_type</code> to accept either kind of run.</p></dd>
 
 
 <dt id="arg-item-type">item_type<a class="anchor" aria-label="anchor" href="#arg-item-type"></a></dt>

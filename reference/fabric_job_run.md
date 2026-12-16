@@ -102,7 +102,9 @@ fabric_job_cancel(
   operation for data pipelines and knows the usual values for notebooks
   and Spark job definitions, so normally omit this unless running
   another item type. Set `job_type = "Pipeline"` for a data pipeline
-  only when explicitly using Fabric's legacy core job endpoint
+  only when explicitly using Fabric's legacy core job endpoint. When
+  checking a data pipeline by instance ID, omit `job_type` to accept
+  either kind of run.
 
 - item_type:
 

@@ -15,17 +15,28 @@
   sign-in.
 
 - [`fabric_livy_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_livy_query.md)
-  keeps ordinary JSON intact even when it resembles a Spark table. You
-  can tell nested arrays from single values, empty arrays from empty
-  objects, and missing records from records with missing fields.
+  keeps ordinary JSON fields from PySpark, SparkR, and Scala even when
+  the result looks like a Spark SQL table. You can tell nested arrays
+  from single values, empty arrays from empty objects, and missing
+  records from records with missing fields.
 
 ### Jobs and schedules
 
-- Job and schedule functions now catch conflicting IDs and job types
-  before you cancel the wrong run or change the wrong schedule.
+- [`fabric_job_status()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_run.md)
+  can now look up a data pipeline run by ID without you having to know
+  which Fabric API started it.
 
-- `FabricSemanticModel` objects now catch mix-ups before you check, wait
-  for, or cancel another model’s refresh.
+- [`fabric_job_run()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_run.md)
+  can now find a notebook run in the job history when Fabric lists it as
+  `Execute` and leaves the run ID out of its reply.
+
+- Job and schedule functions now catch conflicting IDs and job types,
+  including schedule IDs returned by Fabric, to help prevent changes to
+  the wrong run or schedule.
+
+- `FabricSemanticModel` objects now catch workspace mix-ups before you
+  query or refresh a model and check that you’re tracking the right
+  refresh.
 
 - [`fabric_job_schedule_config()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_schedule_config.md)
   now sends start and end times in the schedule’s time zone. Previously,
@@ -83,8 +94,8 @@
   preserves all digits and trailing zeros in decimal columns, even when
   Fabric returns them as numbers.
 
-- KQL database objects now reject a conflicting database name before
-  ingestion so you don’t write to the wrong database.
+- KQL functions now catch conflicting database names and cluster
+  addresses before you read, export, or write data in the wrong place.
 
 - [`fabric_pbi_dax_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_dax_query.md)
   and
@@ -112,6 +123,10 @@
 
 ### OneLake
 
+- [`fabric_onelake_write_file()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_onelake_object_files.md)
+  rejects missing value markers that could split a CSV row or add an
+  extra column.
+
 - To prevent accidental overwrites, Lakehouse and Warehouse writes now
   require a single write mode. Shortcuts also require a single conflict
   policy.
@@ -121,9 +136,9 @@
   or with `detail = FALSE` now look up the default schema so reads,
   loads, and writes use the same table.
 
-- [`fabric_lakehouse_read_table()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_lakehouse_read_table.md)
-  catches table selections from another Lakehouse before you read the
-  wrong data.
+- Table reads and lookups now catch selections from another Lakehouse,
+  Warehouse, or mirrored database, even when both have a table with the
+  same name.
 
 - Lakehouse loads and jobs keep the item’s private address when the
   workspace you supply has no address of its own.
