@@ -643,7 +643,8 @@ kusto_table_source <- function(cluster, database) {
 }
 
 kusto_validate_table_source <- function(record, target) {
-  source <- attr(record[["schema_metadata"]], "fabric_kql_source", exact = TRUE)
+  metadata <- fabric_table_metadata(record, "schema_metadata")
+  source <- attr(metadata, "fabric_kql_source", exact = TRUE)
   kusto_validate_database(fabric_record_value(record, "database"), target$database)
   kusto_validate_database(source$database, target$database)
   canonical <- function(url) sub(":443/", "/", tolower(url), fixed = TRUE)
@@ -656,8 +657,9 @@ kusto_validate_table_source <- function(record, target) {
 
   # URI-based listings can expose the database ID only in DatabaseName.
   id <- source$database_id
-  if (is.null(id) && is.list(record[["raw"]])) {
-    listed <- fabric_record_value(record[["raw"]], "DatabaseName")
+  raw <- fabric_table_metadata(record, "raw")
+  if (is.null(id) && is.list(raw)) {
+    listed <- fabric_record_value(raw, "DatabaseName")
     if (isTRUE(fabric_is_guid(listed)) && tolower(listed) != tolower(target$database)) {
       id <- listed
     }

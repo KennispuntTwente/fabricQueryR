@@ -1187,6 +1187,17 @@ fabric_as_record <- function(value) {
   NULL
 }
 
+# as.list() on a one-row inventory keeps each list-column wrapped in a list.
+# Read the same metadata (including its source attributes) from either form.
+fabric_table_metadata <- function(record, field) {
+  value <- record[[field]]
+  if (is.list(value) && is.null(names(value)) && length(value) == 1L &&
+      is.list(value[[1L]])) {
+    return(value[[1L]])
+  }
+  value
+}
+
 # Read the first present field named in `...` from `record`. Returns that value
 # or `NULL`, allowing helpers to accept API and R-style field names
 fabric_record_value <- function(record, ...) {

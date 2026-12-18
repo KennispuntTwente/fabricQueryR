@@ -90,8 +90,8 @@ the write as uncertain and keeps the staged OneLake files for review.
 * KQL functions now catch conflicting database names and cluster addresses
 before you read, export, or write data in the wrong place. A table selected
 with `fabric_kql_tables()` stays tied to its source even when two databases
-share a name. Accented letters now count as one character each toward
-Kusto's name length limit.
+share a name or you convert the row to a list. Accented letters now count
+as one character each toward Kusto's name length limit.
 
 * `fabric_pbi_dax_query()` and `fabric_graphql_collect()` convert large JSON
 results to tibbles faster.
@@ -133,6 +133,7 @@ under `Tables/`, even when the catalog lists them under `dbo`.
 
 * Table reads and lookups now catch selections from another Lakehouse,
 Warehouse, or mirrored database, even when both have a table with the same name.
+This also works with `$sql_read_table()` and rows converted to lists.
 Lakehouse reads keep a shortcut's local name even when another table
 shares the name of its target.
 

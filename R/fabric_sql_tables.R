@@ -140,6 +140,10 @@ fabric_sql_read_table <- function(
   ...
 ) {
   table_target <- .fabric_sql_table_target(table, schema)
+  destination <- .fabric_sql_item_target(server)
+  if (!is.null(destination)) {
+    .fabric_onelake_table_storage(table, destination)
+  }
   columns <- .fabric_sql_projection(columns)
   .fabric_sql_limit(limit)
   selection <- if (is.null(columns)) {
@@ -240,6 +244,8 @@ fabric_sql_read_table <- function(
     )
   }
 
+  # A database override may point at a different catalog on the same server.
+  target <- if (is.null(database)) .fabric_sql_item_target(server)
   rows <- lapply(seq_len(nrow(objects)), function(index) {
     object <- objects[index, , drop = FALSE]
     object_columns <- list()
@@ -259,6 +265,10 @@ fabric_sql_read_table <- function(
     } else {
       NA_character_
     }
+    raw <- as.list(object)
+    if (!is.null(target)) {
+      attr(raw, "fabric_sql_source") <- target[c("item_id", "workspace_id")]
+    }
     list(
       name = as.character(object$object_name[[1L]]),
       schema = as.character(object$schema_name[[1L]]),
@@ -270,7 +280,7 @@ fabric_sql_read_table <- function(
       type = as.character(object$object_type[[1L]]),
       definition = definition,
       columns = object_columns,
-      raw = as.list(object)
+      raw = raw
     )
   })
   .fabric_sql_object_tibble(rows)
@@ -450,6 +460,16 @@ fabric_sql_read_table <- function(
       ),
       dots
     )
+  )
+}
+
+.fabric_sql_item_target <- function(server) {
+  record <- fabric_as_record(server)
+  if (is.null(record)) return(NULL)
+  list(
+    record = record,
+    item_id = fabric_record_value(record, "id"),
+    workspace_id = fabric_record_value(record, "workspaceId", "workspace_id")
   )
 }
 

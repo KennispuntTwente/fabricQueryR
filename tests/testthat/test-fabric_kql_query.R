@@ -287,6 +287,12 @@ test_that("a KQL listing distinguishes same-named databases and clusters", {
   same <- db
   same$query_service_uri <- "https://ALPHA.kusto.fabric.microsoft.com:443/v1/rest/query"
   expect_identical(fabric_kql_read_table(same, rows[1, ]), "Events")
+  selected <- as.list(rows[1, ])
+  expect_identical(fabric_kql_read_table(same, selected), "Events")
+  expect_error(fabric_kql_read_table(other, selected), class = "fabric_kql_target_conflict")
+  expect_error(
+    fabric_kql_read_table(beta, selected, "Telemetry"), class = "fabric_kql_target_conflict"
+  )
   same$query_service_uri <- beta
   expect_error(fabric_kql_read_table(same, rows[2, ]), class = "fabric_kql_target_conflict")
   same$id <- other$id

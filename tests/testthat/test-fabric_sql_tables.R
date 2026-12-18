@@ -325,6 +325,55 @@ test_that("generic SQL table reads safely quote table records", {
   expect_true(queried$idempotent)
 })
 
+test_that("SQL and Warehouse reads check the owner of listed tables and views", {
+  source <- warehouse_write_test_warehouse()
+  other <- source
+  other$id <- "abababab-1111-4111-8111-111111111111"
+  elsewhere <- source
+  elsewhere$workspaceId <- "abababab-2222-4222-8222-222222222222"
+  reads <- 0L
+  local_mocked_bindings(
+    fabric_sql_require_backend = function(...) invisible(TRUE),
+    fabric_sql_query = function(sql, ...) {
+      if (grepl("INFORMATION_SCHEMA", sql, fixed = TRUE)) {
+        return(tibble::tibble(
+          schema_name = "sales", object_name = "Orders", object_type = "BASE TABLE"
+        ))
+      }
+      reads <<- reads + 1L
+      sql
+    }
+  )
+  row <- .fabric_onelake_table_tibble(list(.fabric_onelake_table_row(
+    list(name = "Orders"), source$workspaceId, source$id, "sales", list(), NULL
+  )))
+  located <- row
+  located$location <- paste0(
+    "abfss://", source$workspaceId, "@onelake.dfs.fabric.microsoft.com/",
+    source$id, "/Tables/sales/Orders"
+  )
+  sql <- fabric_sql_tables(source, detail = FALSE, token = "test")
+  view <- fabric_sql_views(source, detail = FALSE, token = "test")
+  dest <- FabricWarehouse$new(other)
+  for (table in list(row, located, sql, view)) {
+    for (selection in list(table, as.list(table))) {
+      before <- reads
+      expect_error(dest$sql_read_table(selection, token = "test"),
+                   class = "fabric_onelake_table_target_conflict")
+      expect_error(dest$read_table(selection, token = "test"),
+                   class = "fabric_onelake_table_target_conflict")
+      expect_error(fabric_sql_read_table(elsewhere, selection, token = "test"),
+                   class = "fabric_onelake_table_target_conflict")
+      expect_identical(reads, before)
+      expect_identical(
+        fabric_sql_read_table(source, selection, token = "test"),
+        "SELECT * FROM [sales].[Orders]"
+      )
+    }
+  }
+  expect_identical(dest$sql_read_table("Orders", token = "test"), "SELECT * FROM [dbo].[Orders]")
+})
+
 test_that("SQL table helpers validate before executing queries", {
   calls <- 0L
   local_mocked_bindings(

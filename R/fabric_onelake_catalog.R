@@ -467,14 +467,16 @@ fabric_warehouse_table <- function(
     return(NULL)
   }
   storage <- .fabric_onelake_table_storage_target(record)
-  metadata <- record[["schema_metadata"]]
-  raw <- record[["raw"]]
+  metadata <- fabric_table_metadata(record, "schema_metadata")
+  raw <- fabric_table_metadata(record, "raw")
+  source <- attr(raw, "fabric_sql_source", exact = TRUE)
   catalog <- if (is.list(metadata)) fabric_record_value(metadata, "item_id", "catalog_name")
   owner <- if (is.list(metadata)) fabric_record_value(metadata, "workspace_id")
   if (is.null(catalog) && is.list(raw)) {
     catalog <- fabric_record_value(raw, "catalog_name")
   }
-  catalog <- catalog %||% fabric_record_value(record, "catalog_name")
+  catalog <- catalog %||% fabric_record_value(record, "catalog_name") %||% source$item_id
+  owner <- owner %||% source$workspace_id
   list(
     item = catalog %||% storage$item,
     workspace = owner %||% if (is.null(catalog)) storage$workspace,
