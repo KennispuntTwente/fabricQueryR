@@ -1420,7 +1420,7 @@ graphql_resolve_endpoint <- function(
     }
 
     if (!is.null(endpoint)) {
-      return(graphql_validate_endpoint(endpoint))
+      return(fabric_check_item_endpoint(graphql_validate_endpoint(endpoint), record, workspace_id))
     }
     workspace_id <- workspace_id %||%
       record_workspace_id

@@ -471,6 +471,7 @@ fabric_operation_result <- function(
   structure(
     list(
       id = urls$id,
+      .scope = urls$scope,
       location = urls$location,
       status_url = urls$status_url,
       result_url = urls$result_url,
@@ -800,10 +801,11 @@ fabric_operation_result <- function(
   api_base_supplied,
   override_auth
 ) {
-  if (inherits(operation, "fabric_operation_state")) {
-    operation <- operation$operation
-  }
-  if (inherits(operation, "fabric_operation_result")) {
+  if (inherits(operation, c("fabric_operation_state", "fabric_operation_result"))) {
+    if (!is.null(operation[["id"]]) &&
+        !identical(tolower(operation[["id"]]), tolower(operation$operation$id))) {
+      .fabric_operation_abort_protocol("The operation and its result have different IDs")
+    }
     operation <- operation$operation
   }
 
@@ -827,9 +829,11 @@ fabric_operation_result <- function(
         operation_id = handle$id,
         location = handle$result_url %||% handle$status_url,
         current_url = handle$status_url,
+        scope = .fabric_operation_scope(handle),
         api_base = handle$api_base,
         result_expected = handle$result_expected
       )
+      handle$.scope <- urls$scope
       handle$status_url <- urls$status_url
       handle$result_url <- urls$result_url
       handle$result_expected <- urls$result_expected
@@ -889,6 +893,7 @@ fabric_operation_result <- function(
   handle <- structure(
     list(
       id = urls$id,
+      .scope = urls$scope,
       location = urls$location,
       status_url = urls$status_url,
       result_url = urls$result_url,
@@ -915,7 +920,8 @@ fabric_operation_result <- function(
   location,
   current_url,
   api_base,
-  result_expected = NULL
+  result_expected = NULL,
+  scope = fabric_route_scope(current_url)
 ) {
   if (!is.null(result_expected)) {
     .fabric_operation_logical(result_expected, "result_expected")
@@ -935,6 +941,12 @@ fabric_operation_result <- function(
       location,
       current_url,
       api_base
+    )
+  }
+  returned <- fabric_route_scope(parsed$url)
+  if (fabric_scope_conflict(returned, scope)) {
+    .fabric_operation_abort_protocol(
+      "The operation Location belongs to a different workspace or item"
     )
   }
   id <- operation_id %||% parsed$id
@@ -980,6 +992,7 @@ fabric_operation_result <- function(
   }
   list(
     id = id,
+    scope = utils::modifyList(scope, returned),
     location = if (is.null(parsed)) location else parsed$url,
     status_url = status_url,
     result_url = result_url,
@@ -1118,8 +1131,21 @@ fabric_operation_result <- function(
   )
 }
 
-# Apply a status response Location without confusing state and result endpoints
-# Returns an updated operation handle while retaining its validated identity
+# Retain known parent IDs even across a hop to a core operations URL.
+.fabric_operation_scope <- function(operation) {
+  current <- fabric_route_scope(operation$status_url)
+  scope <- operation$.scope %||% current
+  owner <- list(
+    workspace_id = operation[["workspace_id"]],
+    item_id = operation[["lakehouse_id"]] %||% operation[["item_id"]]
+  )
+  if (fabric_scope_conflict(scope, owner) || fabric_scope_conflict(current, owner) ||
+      fabric_scope_conflict(current, scope)) {
+    .fabric_operation_abort_protocol("The operation URL and handle have different owners")
+  }
+  utils::modifyList(utils::modifyList(current, scope), Filter(Negate(is.null), owner))
+}
+
 .fabric_operation_update_urls <- function(operation, response) {
   location <- httr2::resp_header(response, "location")
   operation_id <- httr2::resp_header(response, "x-ms-operation-id") %||%
@@ -1138,6 +1164,7 @@ fabric_operation_result <- function(
     operation_id = operation_id,
     location = location,
     current_url = operation$status_url,
+    scope = .fabric_operation_scope(operation),
     api_base = operation$api_base,
     result_expected = operation$result_expected
   )
@@ -1148,6 +1175,7 @@ fabric_operation_result <- function(
       response = response
     )
   }
+  operation$.scope <- urls$scope
   operation$location <- urls$location
   operation$status_url <- urls$status_url
   operation$result_url <- urls$result_url

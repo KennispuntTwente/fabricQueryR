@@ -943,6 +943,12 @@
       "The service returned a continuation URL on a different origin"
     )
   }
+  if (fabric_scope_conflict(fabric_route_scope(candidate), fabric_route_scope(origin_url))) {
+    .fabric_abort(
+      "The continuation URL belongs to a different workspace, item or job type",
+      class = "fabric_pagination_target_conflict"
+    )
+  }
   candidate
 }
 

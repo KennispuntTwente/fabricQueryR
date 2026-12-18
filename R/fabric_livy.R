@@ -353,7 +353,9 @@ fabric_livy_resolve_url <- function(livy_url) {
       ))
     }
   }
-  fabric_livy_validate_endpoint(livy_url)
+  url <- fabric_livy_validate_endpoint(livy_url)
+  if (!is.null(discovered)) fabric_check_item_endpoint(url, discovered)
+  url
 }
 
 # Validate `livy_url`. Returns a normalized HTTPS URL.
