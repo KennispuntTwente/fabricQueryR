@@ -117,8 +117,8 @@ This also applies to IDs nested in Spark arrays, maps, and structs.
 * `fabric_kql_write_table()` checks staging settings and column names
 before creating a table so an invalid write doesn't leave an empty table.
 When staging in OneLake, each write reserves a new folder so cleanup
-leaves existing files alone. If Kusto reports unexpected files or
-conflicting results, the staged files stay available for review.
+leaves existing files alone. If Kusto reports unexpected files, invalid
+file counts, or conflicting results, the staged files stay available for review.
 
 * KQL functions now catch conflicting database names and cluster addresses
 before you read, export, or write data in the wrong place. A table selected

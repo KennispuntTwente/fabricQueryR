@@ -950,7 +950,7 @@ kusto_ingestion_submit <- function(
       )
     }
   )
-  operation_id <- payload$ingestionOperationId
+  operation_id <- if (is.list(payload)) payload[["ingestionOperationId"]]
   kusto_ingestion_operation_id(
     operation_id,
     message = paste0(
@@ -1227,12 +1227,13 @@ kusto_ingestion_status_record <- function(
   request_id = NULL,
   details_requested = TRUE
 ) {
-  if (!is.list(payload) || !is.list(payload$status)) {
+  status <- if (is.list(payload)) payload[["status"]]
+  if (!is.list(status)) {
     kusto_ingestion_protocol_error(
       "Kusto ingestion status response has no status object"
     )
   }
-  status_names <- names(payload$status)
+  status_names <- names(status)
   if (
     is.null(status_names) ||
       anyNA(status_names) ||
@@ -1244,21 +1245,20 @@ kusto_ingestion_status_record <- function(
     )
   }
   counts <- vapply(
-    payload$status,
+    status,
     function(value) {
-      parsed <- suppressWarnings(as.numeric(value))
       if (
-        length(parsed) != 1L ||
-          is.na(parsed) ||
-          !is.finite(parsed) ||
-          parsed < 0 ||
-          parsed != floor(parsed)
+        !is.numeric(value) ||
+          length(value) != 1L ||
+          !is.finite(value) ||
+          value < 0 ||
+          value != floor(value)
       ) {
         kusto_ingestion_protocol_error(
           "Kusto ingestion status contains an invalid count"
         )
       }
-      parsed
+      value
     },
     numeric(1)
   )
@@ -1310,7 +1310,7 @@ kusto_ingestion_status_record <- function(
     complete
   )
   detail_rows <- kusto_ingestion_details(
-    payload$details,
+    payload[["details"]],
     requested = details_requested
   )
   # Details can be partial. Check each supplied result before tabulate()

@@ -1571,7 +1571,7 @@ test_that("Eventhouse writer shares one post-upload deadline", {
   expect_identical(status_clock, clock)
 })
 
-test_that("conflicting KQL source statuses retain the staged files for recovery", {
+test_that("invalid KQL status reports retain the staged files for recovery", {
   skip_if_not_installed("arrow")
   removed <- FALSE
   local_mocked_bindings(
@@ -1582,7 +1582,7 @@ test_that("conflicting KQL source statuses retain the staged files for recovery"
     fabric_kql_ingest = function(...) kql_write_test_ingestion(),
     fabric_kql_ingestion_status = function(...) {
       kusto_ingestion_status_record(
-        kusto_ingestion_test_status(succeeded = 1L, details = list(detail)),
+        report,
         list(id = "operation", expected_count = 1L,
              ingestion = list(sources = list(url = "https://example.test/part.parquet")))
       )
@@ -1592,11 +1592,13 @@ test_that("conflicting KQL source statuses retain the staged files for recovery"
       TRUE
     }
   )
-  for (detail in list(
+  reports <- lapply(list(
     list(status = "Failed"), list(status = "Rejected"),
     list(status = "Succeeded", url = "https://example.test/other.parquet"),
     list(status = "Succeeded", failureStatus = "Permanent")
-  )) {
+  ), function(detail) kusto_ingestion_test_status(succeeded = 1L, details = list(detail)))
+  reports[[length(reports) + 1L]] <- kusto_ingestion_test_status(succeeded = TRUE)
+  for (report in reports) {
     error <- rlang::catch_cnd(fabric_kql_write_table(
       "https://ingest-cluster.kusto.fabric.microsoft.com",
       "Orders", data.frame(id = 1L), database = "Telemetry",

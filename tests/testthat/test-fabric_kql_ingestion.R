@@ -1000,12 +1000,20 @@ test_that("malformed preview status responses raise protocol errors", {
     ),
     class = "fabric_kql_ingestion_protocol_error"
   )
+  for (count in list(-1L, 0.5, Inf, NA_real_, TRUE, FALSE, list(1L), "1")) {
+    malformed <- kusto_ingestion_test_status(succeeded = count)
+    expect_error(
+      kusto_ingestion_status_record(malformed, context),
+      "invalid count",
+      class = "fabric_kql_ingestion_protocol_error"
+    )
+  }
   malformed <- kusto_ingestion_test_status(succeeded = 1L)
-  malformed$status$Succeeded <- -1L
+  names(malformed)[names(malformed) == "status"] <- "statusSummary"
   expect_error(
     kusto_ingestion_status_record(malformed, context),
-    "invalid count",
-    fixed = TRUE
+    "no status object",
+    class = "fabric_kql_ingestion_protocol_error"
   )
   unknown <- kusto_ingestion_test_status(succeeded = 1L)
   unknown$status$Queued <- 1L
