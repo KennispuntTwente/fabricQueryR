@@ -32,13 +32,14 @@ fabric_warehouse_read_table(
 \code{\link[=fabric_item]{fabric_item()}}, or its name or GUID when \code{workspace} is supplied.}
 
 \item{table}{Warehouse table name, or a record containing a \code{name}, \code{table},
-or \code{displayName} field.}
+or \code{displayName} field. A selected row must belong to this Warehouse.
+Pass \code{row$name} to look up the name in another Warehouse or schema.}
 
 \item{workspace}{Workspace name, GUID, or discovery object containing
 \code{warehouse}. May be omitted when \code{warehouse} is a discovery object.}
 
-\item{schema}{Warehouse schema. Defaults to \code{"dbo"}; a table record can
-supply its schema when this argument is omitted.}
+\item{schema}{Warehouse schema. A listing row supplies its own schema.
+The default for a bare table name is \code{"dbo"}.}
 
 \item{columns}{Optional unique column names to project.}
 

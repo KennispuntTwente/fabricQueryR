@@ -246,12 +246,13 @@ NULL
 #' @param table Table name or one row returned by [fabric_lakehouse_tables()].
 #'   A row must belong to this Lakehouse. With a fixed OneLake token, pass a
 #'   discovered Lakehouse or both GUIDs for rows identified by GUIDs.
-#'   To read a table with the same name
-#'   in a different Lakehouse, pass its name instead.
+#'   To select the same name in another Lakehouse or schema, pass `row$name`
+#'   and the desired `schema`.
 #' @param workspace Workspace GUID, exact display name, or discovered workspace.
 #'   Omit it when `lakehouse` is a discovered object containing `workspaceId`.
-#' @param schema Optional schema. A table record supplies the physical location
-#'   or schema. For a name, GUID or lightweight Lakehouse, the reader looks up
+#' @param schema Optional schema. A listing row supplies its local table name
+#'   and schema, even if a shortcut points to another table in this Lakehouse.
+#'   For a name, GUID or lightweight Lakehouse, the reader looks up
 #'   the default through Fabric. With a fixed OneLake token, supply the schema, use `""`
 #'   for a table directly under `Tables/`, or pass a detailed Lakehouse.
 #' @param columns Optional unique column names to project before collection.

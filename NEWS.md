@@ -2,6 +2,10 @@
 
 ## Spark
 
+* Livy checks session, statement, and batch IDs before updating a handle.
+A high-concurrency session also keeps its original Spark session and REPL
+once Fabric assigns them.
+
 * `fabric_livy_query()` and `$livy_query()` on `FabricLakehouse` objects accept
 `high_concurrency = TRUE` to share Spark compute with other workloads. Use
 `session_tag` to help Fabric group related queries.
@@ -19,6 +23,10 @@ from empty objects, and missing records from records with missing fields.
 fields named `schema` and `values`.
 
 ## Jobs and schedules
+
+* Jobs, refreshes, and long-running operations check workspace and item IDs
+in returned URLs. Schedule pagination stops if a link changes the item or
+job type. If a submission was accepted, check its history before retrying.
 
 * `fabric_job_status()` can now look up a data pipeline run by ID without
 you having to know which Fabric API started it.
@@ -50,6 +58,16 @@ change are rejected. For existing schedules, R warns and shows `NA`
 instead of guessing the UTC time.
 
 ## Discovery and connections
+
+* Keep the full row when selecting a table from a listing. Readers now check
+the selected table's service, name, and schema. SQL listings also keep the
+server, port, and database used for discovery, even when you override the
+item's default database. To look up the same name elsewhere, pass
+`row$name` and specify the desired schema.
+
+* KQL checks the database and table before using a returned schema. Ingestion
+handles retain the submitting item's IDs. Resetting R's random seed no longer
+repeats generated source IDs, and nested source records must have one row.
 
 * `fabric_catalog_search()` skips table entries and returns the workspaces and
 items it finds. It preserves workspace-specific addresses and adds Livy and

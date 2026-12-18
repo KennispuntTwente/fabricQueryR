@@ -109,7 +109,8 @@ use a discovered default schema when available, otherwise \code{"dbo"}.}
 every table.}
 
 \item{table}{Table name, or a one-row record containing \code{name} and optionally
-\code{schema}.}
+\code{schema}. Keep the full listing row to check its owner. Pass \code{row$name}
+to look up the name in another database or schema.}
 
 \item{version}{Specific Delta table version to read, or \code{NULL} for latest.}
 

@@ -33,7 +33,9 @@
 #'
 #' `sources` can be a character vector of storage connection strings, a data
 #' frame with `url`, `source_id`, and optional `raw_size` columns, or a list of
-#' records with those fields. The camel-case service names `sourceId` and
+#' records with those fields. Each data frame inside a list must have exactly
+#' one row. Pass a multi-row data frame directly to submit all its rows.
+#' The camel-case service names `sourceId` and
 #' `rawSize` are also accepted. Character inputs use the parallel `source_ids`
 #' and `raw_sizes` arguments
 #'

@@ -72,7 +72,11 @@ read-only status, and idempotency are controlled by these helpers and
 cannot be supplied here.}
 
 \item{table}{Table or view name, or a one-row data frame or named list
-containing \code{name} and optionally \code{schema}.}
+containing \code{name} and optionally \code{schema}. Keep the full listing row to
+check its owner. A SQL row must match the server, port, and database
+used to list it, including any explicit database override. A OneLake
+row requires a matching discovered item. To look up the same name in
+another database or schema, pass \code{row$name} and the desired \code{schema}.}
 
 \item{columns}{Optional unique column names to project.}
 
@@ -84,7 +88,8 @@ tibble or a single-use Arrow stream.}
 \value{
 \code{fabric_sql_tables()} and \code{fabric_sql_views()} return a tibble with
 object \code{name}, \code{schema}, \code{full_name}, \code{type}, optional view \code{definition},
-list-column \code{columns}, and the unmodified discovery row in \code{raw}.
+list-column \code{columns}, and the discovery fields in \code{raw}. Each raw
+record carries its source as an attribute.
 \code{fabric_sql_read_table()} returns a tibble or \code{nanoarrow_array_stream}.
 }
 \description{

@@ -141,9 +141,10 @@ fabric_warehouse_tables <- function(
 #' @inheritParams fabric_warehouse_write_table
 #' @inheritParams fabric_sql_query
 #' @param table Warehouse table name, or a record containing a `name`, `table`,
-#'   or `displayName` field.
-#' @param schema Warehouse schema. Defaults to `"dbo"`; a table record can
-#'   supply its schema when this argument is omitted.
+#'   or `displayName` field. A selected row must belong to this Warehouse.
+#'   Pass `row$name` to look up the name in another Warehouse or schema.
+#' @param schema Warehouse schema. A listing row supplies its own schema.
+#'   The default for a bare table name is `"dbo"`.
 #' @param columns Optional unique column names to project.
 #' @param limit Optional non-negative maximum number of rows to return.
 #' @param api_base Fabric REST API base used when a Warehouse name or GUID must

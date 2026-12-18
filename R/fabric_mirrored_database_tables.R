@@ -13,7 +13,8 @@
 #' @param schema Optional schema filter. The singular metadata and read helpers
 #'   use a discovered default schema when available, otherwise `"dbo"`.
 #' @param table Table name, or a one-row record containing `name` and optionally
-#'   `schema`.
+#'   `schema`. Keep the full listing row to check its owner. Pass `row$name`
+#'   to look up the name in another database or schema.
 #' @param detail Whether table discovery should retrieve column metadata for
 #'   every table.
 #' @param page_size Optional maximum records requested per OneLake metadata

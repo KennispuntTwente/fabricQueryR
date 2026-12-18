@@ -163,7 +163,9 @@ staging and can create the target with \code{create_if_missing = TRUE}.
 
 \code{sources} can be a character vector of storage connection strings, a data
 frame with \code{url}, \code{source_id}, and optional \code{raw_size} columns, or a list of
-records with those fields. The camel-case service names \code{sourceId} and
+records with those fields. Each data frame inside a list must have exactly
+one row. Pass a multi-row data frame directly to submit all its rows.
+The camel-case service names \code{sourceId} and
 \code{rawSize} are also accepted. Character inputs use the parallel \code{source_ids}
 and \code{raw_sizes} arguments
 
