@@ -837,14 +837,29 @@ print.fabric_job_schedule <- function(x, ...) {
       response = result$body
     )
   }
-  if (
-    !is.null(expected_id) &&
-      !identical(tolower(result$body[["id"]]), tolower(expected_id))
-  ) {
+  id <- result$body[["id"]]
+  location <- result[["location"]]
+  valid_id <- is.character(id) && length(id) == 1L && fabric_is_guid(id)
+  matches_request <- is.null(expected_id) || identical(tolower(id), tolower(expected_id))
+  matches_location <- is.null(location) || (
+    identical(tolower(id), tolower(fabric_location_id(location, "schedules"))) &&
+      !fabric_scope_conflict(fabric_route_scope(location), context)
+  )
+  if (!valid_id || !matches_request || !matches_location) {
+    created <- identical(expected_status, 201L)
     .fabric_abort(
-      "Fabric returned a different schedule ID than requested",
+      if (created) {
+        paste(
+          "Fabric accepted the schedule but returned an inconsistent identity.",
+          "Check schedules before retrying."
+        )
+      } else {
+        "Fabric returned a different schedule ID or target than requested"
+      },
       class = c("fabric_job_schedule_protocol_error", "fabric_job_error"),
-      response = result$body
+      response = result$body,
+      accepted = created,
+      location = location
     )
   }
   schedule <- .fabric_job_schedule_record(result$body, context)
@@ -921,7 +936,7 @@ print.fabric_job_schedule <- function(x, ...) {
 }
 
 .fabric_job_schedule_record <- function(body, context) {
-  .fabric_job_guid(body$id, "schedule ID")
+  .fabric_job_guid(body[["id"]], "schedule ID")
   .fabric_schedule_flag(body$enabled, "schedule enabled")
   configuration <- body$configuration
   configuration_names <- names(configuration)
@@ -976,7 +991,7 @@ print.fabric_job_schedule <- function(x, ...) {
   }
   structure(
     list(
-      id = body$id,
+      id = body[["id"]],
       workspace_id = context$workspace_id,
       item_id = context$item_id,
       item_type = context$item_type,

@@ -39,9 +39,9 @@ Fabric lists it as `Execute` and leaves the run ID out of its reply.
 It excludes earlier runs so you won't accidentally monitor or cancel one.
 If Fabric gives no way to identify the new run, it tells you immediately.
 
-* Job and schedule functions now catch conflicting IDs and job types,
-including schedule IDs returned by Fabric, to help prevent changes to the
-wrong run or schedule.
+* Job and schedule functions now catch conflicting IDs and job types.
+After creating a schedule, the package checks that the returned link and
+schedule agree before you can update or delete it.
 
 * `FabricSemanticModel` objects now catch workspace mix-ups before you query
 or refresh a model and check that you're tracking the right refresh.

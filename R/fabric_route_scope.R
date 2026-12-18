@@ -5,24 +5,37 @@ fabric_route_scope <- function(url) {
   path <- sub("^https?://[^/]+", "", path, ignore.case = TRUE)
   parts <- strsplit(tolower(sub("^/+", "", path)), "/", fixed = TRUE)[[1L]]
   scope <- list()
-  start <- which(parts %in% c("workspaces", "groups", "datasets"))[1L]
-  if (is.na(start)) return(scope)
-  if (parts[start] %in% c("workspaces", "groups")) {
-    if (fabric_is_guid(parts[start + 1L])) scope$workspace_id <- parts[start + 1L]
-    start <- start + 2L
+  jobs <- match("jobs", parts)
+  if (!is.na(jobs) && identical(parts[jobs + 2L], "schedules")) {
+    scope$job_type <- parts[jobs + 1L]
   }
   collections <- c(
     "items", "lakehouses", "warehouses", "mirroreddatabases", "notebooks",
     "sparkjobdefinitions", "datapipelines", "graphqlapis", "semanticmodels",
     "sqldatabases", "kqldatabases", "eventhouses", "datasets"
   )
+  start <- which(parts %in% c("workspaces", "groups", collections))[1L]
+  if (is.na(start)) return(scope)
+  if (parts[start] %in% c("workspaces", "groups")) {
+    if (fabric_is_guid(parts[start + 1L])) scope$workspace_id <- parts[start + 1L]
+    start <- start + 2L
+  }
   if (parts[start] %in% collections && fabric_is_guid(parts[start + 1L])) {
     scope$item_id <- parts[start + 1L]
   }
-  if (identical(parts[start + 2L], "jobs") && identical(parts[start + 4L], "schedules")) {
-    scope$job_type <- parts[start + 3L]
-  }
   scope
+}
+
+# A parent item can also end in a GUID. Only the requested collection
+# identifies the resource created by a submission.
+fabric_location_id <- function(url, collection) {
+  if (!is.character(url) || length(url) != 1L || is.na(url)) return(NULL)
+  path <- sub("[?#].*$", "", url)
+  path <- sub("^https?://[^/]+", "", path, ignore.case = TRUE)
+  parts <- strsplit(sub("/+$", "", path), "/", fixed = TRUE)[[1L]]
+  n <- length(parts)
+  if (n < 2L || tolower(parts[n - 1L]) != collection || !fabric_is_guid(parts[n])) return(NULL)
+  parts[n]
 }
 
 fabric_scope_conflict <- function(scope, expected) {

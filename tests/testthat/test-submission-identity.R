@@ -56,3 +56,27 @@ test_that("a refresh detail cannot cancel an inconsistent embedded handle", {
     expect_error(fabric_pbi_refresh_cancel(detail), class = "fabric_pbi_refresh_protocol_error")
   }
 })
+
+test_that("a created schedule must match its Location and the requested target", {
+  withr::local_options(list(warnPartialMatchDollar = TRUE))
+  item <- scheduler_test_item()
+  body <- scheduler_test_response(id = "aaaaaaaa-1111-4111-8111-111111111111")
+  path <- paste("/v1/workspaces", item$workspaceId, "items", item$id, "jobs/RunNotebook",
+                "schedules", toupper(body$id), sep = "/")
+  local_mocked_bindings(.fabric_job_request = function(...) {
+    list(status_code = 201L, location = location, body = body)
+  })
+  create <- function() fabric_job_schedule_create(item, scheduler_test_configuration(),
+                                                  enabled = FALSE, token = "offline")
+  location <- paste0("https://api.fabric.microsoft.com", path, "/?version=1")
+  expect_identical(create()$id, body$id)
+  for (field in c(toupper(body$id), item$workspaceId, item$id, "RunNotebook", "schedules")) {
+    location <- sub(field, operation_test_id, path, fixed = TRUE)
+    err <- expect_error(create(), class = "fabric_job_schedule_protocol_error")
+    expect_true(err$accepted)
+  }
+  location <- NULL
+  expect_identical(create()$id, body$id)
+  names(body)[1L] <- "identifier"
+  expect_error(create(), class = "fabric_job_schedule_protocol_error")
+})
