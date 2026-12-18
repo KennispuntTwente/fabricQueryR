@@ -4,9 +4,9 @@
 
 ### Spark
 
-- Livy checks session, statement, and batch IDs before updating a
-  handle. A high-concurrency session also keeps its original Spark
-  session and REPL once Fabric assigns them.
+- Livy checks the exact session, statement, and batch IDs when
+  connecting to a run or updating it. A high-concurrency session also
+  keeps its original Spark session and REPL once Fabric assigns them.
 
 - [`fabric_livy_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_livy_query.md)
   and `$livy_query()` on `FabricLakehouse` objects accept
@@ -29,13 +29,13 @@
 
 ### Jobs and schedules
 
-- The scheduling examples now start with a disabled schedule and a
-  future start time so you can review it before the notebook runs.
+- Scheduling examples use a future start and leave the schedule disabled
+  for review so the notebook won’t run immediately.
 
-- Jobs, refreshes, and long-running operations check workspace and item
-  IDs in returned URLs. Schedule pagination stops if a link changes the
-  item or job type. If a submission was accepted, check its history
-  before retrying.
+- Jobs, refreshes, and long-running operations check the workspace and
+  item in returned links. Jobs and refreshes also check that the link
+  identifies the run. Check history before retrying an accepted
+  submission.
 
 - [`fabric_job_status()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_run.md)
   can now look up a data pipeline run by ID without you having to know
@@ -44,16 +44,16 @@
 - [`fabric_job_run()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_run.md)
   can now find a notebook run in the job history when Fabric lists it as
   `Execute` and leaves the run ID out of its reply. It excludes earlier
-  runs so you won’t accidentally monitor or cancel one. If Fabric gives
-  no way to identify the new run, it tells you immediately.
+  runs and checks the workspace and item so you won’t accidentally
+  monitor or cancel another run. If Fabric gives no way to identify the
+  new run, it tells you immediately.
 
-- Job and schedule functions now catch conflicting IDs and job types,
-  including schedule IDs returned by Fabric, to help prevent changes to
-  the wrong run or schedule.
+- When you create or list schedules, the package checks the returned IDs
+  and job types to help prevent changes to the wrong schedule.
 
 - `FabricSemanticModel` objects now catch workspace mix-ups before you
-  query or refresh a model and check that you’re tracking the right
-  refresh.
+  query or refresh a model. Refresh history requires the exact request
+  ID so you can track the right refresh.
 
 - [`fabric_pbi_refresh()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_refresh.md)
   now converts local `POSIXlt` times to UTC so an incremental refresh
@@ -74,15 +74,16 @@
 
 ### Discovery and connections
 
-- Table rows now keep their source when you combine listings, drop the
-  `raw` column, or use a raw OneLake record directly. Readers check the
+- Table rows keep their source when you combine listings, drop the `raw`
+  column, or use a raw OneLake record directly. Readers check the
   table’s source, name, and schema. SQL reads also check the server,
   port, and database you used to list the table, including any database
   override. To look up the same name elsewhere, pass `row$name` and the
   desired schema.
 
-- Discovery now matches field names exactly when looking up IDs and
-  endpoints, so a field like `identifier` can’t be mistaken for `id`.
+- Discovery and catalog searches now match field names exactly so a
+  field like `workspaceIdentifier` can’t change which workspace you
+  connect to.
 
 - KQL checks the database and table before using a returned schema.
   Ingestion handles retain the submitting item’s IDs. Resetting R’s
@@ -143,11 +144,10 @@
 
 - [`fabric_kql_write_table()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_kql_write_table.md)
   checks staging settings and column names before creating a table so an
-  invalid write doesn’t leave an empty table. Each write reserves its
-  own OneLake folder so cleanup leaves existing folders alone. If
-  individual file results are unclear or conflict with the reported
-  totals, it flags the write as uncertain and keeps the staged OneLake
-  files for review.
+  invalid write doesn’t leave an empty table. When staging in OneLake,
+  each write reserves a new folder so cleanup leaves existing files
+  alone. If Kusto reports unexpected files or conflicting results, the
+  staged files stay available for review.
 
 - KQL functions now catch conflicting database names and cluster
   addresses before you read, export, or write data in the wrong place. A
