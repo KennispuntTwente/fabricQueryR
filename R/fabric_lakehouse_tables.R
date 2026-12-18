@@ -1420,15 +1420,15 @@ fabric_lakehouse_write_table <- function(
   if (!is.null(fabric_record_value(record, "default_schema", "defaultSchema"))) {
     return(TRUE)
   }
-  if (.fabric_lakehouse_needs_schema(record) || !length(record$properties)) {
+  if (.fabric_lakehouse_needs_schema(record)) {
     return(NULL)
   }
   FALSE
 }
 
 .fabric_lakehouse_needs_schema <- function(record) {
-  is.null(record) || inherits(record, "fabric_catalog_entry") ||
-    (inherits(record, "fabric_item") && !length(record$properties))
+  properties <- record[["properties"]]
+  inherits(record, "fabric_catalog_entry") || !is.list(properties) || !length(properties)
 }
 
 .fabric_lakehouse_load_schema <- function(target, credential) {

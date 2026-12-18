@@ -1189,6 +1189,31 @@ test_that("lightweight Lakehouses use the same schema for reads and loads", {
   expect_length(calls, 8L)
 })
 
+test_that("lightweight lists and single rows resolve the Lakehouse schema", {
+  record <- unclass(lakehouse_table_test_item())
+  record$properties <- NULL
+  token <- function(audience) "test"
+  local_mocked_bindings(
+    .httr2_json = function(...) list(properties = list(defaultSchema = "dbo")),
+    .fabric_operation_submit = function(request, ...) list(url = request$url),
+    fabric_delta_read_uri = function(table_uri, ...) tibble::tibble(uri = table_uri)
+  )
+  for (item in list(record, as.data.frame(record))) {
+    load <- fabric_lakehouse_load_table(item, "orders", "Files/orders.csv", token = token)
+    expect_match(load$url, "/schemas/dbo/tables/orders/load", fixed = TRUE)
+    read <- fabric_lakehouse_read_table(item, "orders", token = token, verbose = FALSE)
+    expect_match(read$uri, "/Tables/dbo/orders$")
+    expect_error(
+      fabric_lakehouse_read_table(item, "orders", token = "storage", verbose = FALSE),
+      class = "fabric_multi_audience_auth_error"
+    )
+    legacy <- fabric_lakehouse_read_table(
+      item, "orders", schema = "", token = "storage", verbose = FALSE
+    )
+    expect_match(legacy$uri, "/Tables/orders$")
+  }
+})
+
 test_that("catalog writes check schema information before touching staging", {
   skip_if_not_installed("arrow")
   item <- lakehouse_table_test_item(default_schema = NULL)

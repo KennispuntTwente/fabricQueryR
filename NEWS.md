@@ -162,9 +162,10 @@ split a CSV row or add an extra column.
 * To prevent accidental overwrites, Lakehouse and Warehouse writes now
 require a single write mode. Shortcuts also require a single conflict policy.
 
-* Lakehouse reads, loads, and writes now look up the same default schema
-when you supply a name, ID, or lightweight discovery result. You can also
-mix names and IDs when reading a listed table or choosing a schema.
+* Lakehouse reads, loads, and writes now use the same default schema
+whether you supply a name, ID, or lightweight discovery result, even
+after converting the result to a list or a single-row data frame.
+You can also mix names and IDs when reading a listed table or choosing a schema.
 With a fixed OneLake token, use both IDs and supply the schema, or pass
 a detailed Lakehouse.
 In Lakehouses without schemas, listed tables and shortcuts open directly

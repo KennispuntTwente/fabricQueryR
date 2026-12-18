@@ -210,6 +210,7 @@ test_that("Delta discovery records enforce type and workspace ownership", {
 
   non_schema_lakehouse <- warehouse
   non_schema_lakehouse$type <- "Lakehouse"
+  non_schema_lakehouse$properties <- list(list(oneLakeTablesPath = "Tables"))
   resolved_lakehouse <- fabric_delta_resolve_public_target(
     "table",
     workspace,
