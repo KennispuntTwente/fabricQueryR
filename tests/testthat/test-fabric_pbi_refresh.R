@@ -488,6 +488,14 @@ test_that("refresh payload validation enforces Power BI contracts", {
   expect_identical(partial_batch$payload$applyRefreshPolicy, FALSE)
 })
 
+test_that("refresh history requires the requestId field", {
+  withr::local_options(list(warnPartialMatchDollar = TRUE))
+  row <- list(requestIdentifier = pbi_refresh_id)
+  expect_error(.pbi_refresh_history_id(row), class = "fabric_pbi_refresh_protocol_error")
+  row$requestId <- operation_test_id
+  expect_identical(.pbi_refresh_history_id(row), operation_test_id)
+})
+
 test_that("refresh response IDs are validated and reconciled", {
   expect_identical(
     .pbi_refresh_response_id(list(

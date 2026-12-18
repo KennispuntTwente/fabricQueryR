@@ -1252,7 +1252,7 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
 # Validate one request ID from the refresh-history collection
 .pbi_refresh_history_id <- function(value) {
   .pbi_refresh_object(value, "refresh history entry")
-  refresh_id <- value$requestId
+  refresh_id <- value[["requestId"]]
   if (
     !is.character(refresh_id) ||
       length(refresh_id) != 1L ||

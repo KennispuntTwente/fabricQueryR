@@ -46,7 +46,8 @@ When you create or list schedules, the package checks the returned links
 to help prevent changes to the wrong schedule.
 
 * `FabricSemanticModel` objects now catch workspace mix-ups before you query
-or refresh a model and check that you're tracking the right refresh.
+or refresh a model. Refresh history requires the exact request ID so you
+can track the right refresh.
 
 * `fabric_pbi_refresh()` now converts local `POSIXlt` times to UTC so an
 incremental refresh near midnight uses the right day.
