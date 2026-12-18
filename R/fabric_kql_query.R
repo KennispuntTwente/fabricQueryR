@@ -147,13 +147,10 @@ fabric_kql_tables <- function(
 
   # Carry the source with each row, including after subsetting or combining
   # listings. Keep the public columns and the original .show tables reply.
-  result$raw <- lapply(seq_len(nrow(result)), function(i) {
-    fabric_bind_table(result$raw[[i]], "kql", result$name[[i]], owner = target)
-  })
-  result$schema_metadata <- lapply(result$schema_metadata, function(metadata) {
-    attr(metadata, "fabric_kql_source") <- target
-    metadata
-  })
+  sources <- lapply(result$name, function(name) fabric_table_source("kql", name, owner = target))
+  bind <- function(value, source) structure(value, fabric_table_source = source)
+  result$raw <- Map(bind, result$raw, sources)
+  result$schema_metadata <- Map(bind, result$schema_metadata, sources)
   result
 }
 
@@ -380,7 +377,7 @@ fabric_kql_read_table <- function(
   token = NULL,
   auth_args = list()
 ) {
-  reference <- fabric_table_reference(table, kql = TRUE)
+  reference <- fabric_table_reference(table, service = "kql")
   if (!is.null(reference$record)) {
     kusto_validate_table_source(reference, kusto_table_source(cluster, database))
     table <- reference$name
@@ -686,16 +683,15 @@ kusto_validate_table_source <- function(reference, target) {
     )
   }
 
-  # URI-based listings can expose the database ID only in DatabaseName.
-  id <- source$database_id
+  # Older URI-based listings can expose the ID only in DatabaseName.
   raw <- fabric_table_metadata(record, "raw")
-  if (is.null(id) && is.list(raw)) {
-    listed <- fabric_record_value(raw, "DatabaseName")
-    if (isTRUE(fabric_is_guid(listed)) && tolower(listed) != tolower(target$database)) {
-      id <- listed
-    }
+  if (is.list(raw)) {
+    kusto_check_database_names(
+      raw[["DatabaseName"]], target$database, source$database_id %||% target$database_id,
+      "fabric_kql_read_error"
+    )
   }
-  kusto_validate_database(id, target$database_id)
+  kusto_validate_database(source$database_id, target$database_id)
   if (!is.null(source$workspace_id) && !is.null(target$workspace_id) &&
       !identical(tolower(source$workspace_id), tolower(target$workspace_id))) {
     .fabric_abort(

@@ -6,12 +6,14 @@ test_that("a table selection retains its owner across catalogs and row conversio
     query_service_uri = "https://alpha.kusto.fabric.microsoft.com"
   )
   b <- "bbbbbbbb-2222-4222-8222-222222222222"
-  # Use a distinct owner for each service. All destination names are identical
-  # to the matching source names, but all destination IDs and SQL catalogs differ.
+  # Each inventory lists Orders. Change the destination IDs and SQL catalog.
   mirror <- mirrored_database_test_item()
   mirror$id <- "33333333-3333-4333-8333-333333333333"
   mirror$one_lake_tables_path <- NULL
-  alt <- function(record, id) {record$id <- id; record}
+  alt <- function(record, id) {
+    record$id <- id
+    record
+  }
   other_lake <- alt(lake, b)
   other_mirror <- alt(mirror, "44444444-4444-4444-8444-444444444444")
   other_wh <- alt(wh, "55555555-5555-4555-8555-555555555555")
@@ -19,18 +21,19 @@ test_that("a table selection retains its owner across catalogs and row conversio
   other_db <- alt(db, "66666666-6666-4666-8666-666666666666")
   other_db$query_service_uri <- "https://beta.kusto.fabric.microsoft.com"
   hit <- function(...) "used"
-  local_mocked_bindings(.httr2_json = function(...) list(name = "Orders", schema_name = "sales"),
-       fabric_sql_require_backend = function(...) NULL,
-       fabric_sql_query = function(sql, ...) {
-         if (grepl("INFORMATION_SCHEMA", sql)) {
-           return(tibble::tibble(schema_name = "sales", object_name = "Orders", object_type = "BASE TABLE"))
-         }
-         hit()
-       },
-       fabric_onelake_read_delta_table = hit, fabric_kql_query = hit,
-       kusto_execute_management = function(...) list(tables = list(tibble::tibble(
-         TableName = "Orders", DatabaseName = db$id, Folder = "", DocString = ""
-       ))))
+  local_mocked_bindings(
+    .httr2_json = function(...) list(name = "Orders", schema_name = "sales"),
+    fabric_sql_require_backend = function(...) NULL,
+    fabric_sql_query = function(sql, ...) {
+      if (!grepl("INFORMATION_SCHEMA", sql)) return(hit())
+      tibble::tibble(schema_name = "sales", object_name = "Orders", object_type = "BASE TABLE")
+    },
+    fabric_onelake_read_delta_table = hit,
+    fabric_kql_query = hit,
+    kusto_execute_management = function(...) list(tables = list(tibble::tibble(
+      TableName = "Orders", DatabaseName = db$id, Folder = "", DocString = ""
+    )))
+  )
   rows <- list(
     Lake = fabric_lakehouse_table(lake, "Orders", schema = "sales", token = "offline"),
     WH = fabric_warehouse_table(wh, "Orders", schema = "sales", token = "offline"),
@@ -53,7 +56,10 @@ test_that("a table selection retains its owner across catalogs and row conversio
 
   foreign <- readers(other_lake, other_wh, other_mirror, other_db)
   for (label in names(rows)) {
-    for (row in list(rows[[label]], as.list(rows[[label]]))) {
+    full <- rows[[label]]
+    projected <- full
+    projected$raw <- NULL
+    for (row in list(full, as.list(full), projected, as.list(projected))) {
       expect_identical(own[[label]](row), "used")
       for (dest in names(foreign)) {
         expect_error(
@@ -93,9 +99,29 @@ test_that("SQL selections bind the effective database, port and table", {
   expect_error(read(rows[1, ], database = "Alternate"), class = "fabric_table_target_conflict")
   expect_error(read(as.list(rows[2, ])), class = "fabric_table_target_conflict")
   expect_error(fabric_warehouse_read_table(wh, b, token = "offline"), class = "fabric_table_target_conflict")
+  mixed <- a
+  mixed$columns <- b$columns
+  expect_error(read(mixed), class = "fabric_table_target_conflict")
   expect_error(read(a, port = 1444L), class = "fabric_table_target_conflict")
   expect_error(read(a, schema = "other"), class = "fabric_table_target_conflict")
   expect_error(read(list(name = "Orders", table = "Ledger")), class = "fabric_table_target_conflict")
   a$name <- "Ledger"
   expect_error(read(a), class = "fabric_table_target_conflict")
+})
+
+test_that("legacy metadata still identifies a selection after a package upgrade", {
+  wh <- warehouse_write_test_warehouse()
+  owner <- list(workspace_id = wh$workspaceId, item_id = wh$id)
+  sql <- list(name = "Orders", raw = structure(list(), fabric_sql_source = owner))
+  kql <- list(name = "Orders", schema_metadata = structure(list(), fabric_kql_source = list(
+    url = "https://alpha.kusto.fabric.microsoft.com/v2/rest/query", database = "Events"
+  )))
+  local_mocked_bindings(fabric_sql_query = function(sql, ...) sql)
+  expect_identical(fabric_sql_read_table(wh, sql), "SELECT * FROM [dbo].[Orders]")
+  expect_error(fabric_sql_read_table(wh, kql), class = "fabric_table_target_conflict")
+  expect_error(fabric_sql_read_table(wh$sql_server, sql), class = "fabric_table_target_conflict")
+  external <- list(name = "Orders", type = "External", schema = "sales",
+                   location = "https://onelake.dfs.fabric.microsoft.com/Team/A.Lakehouse/Tables/Orders")
+  expect_error(fabric_lakehouse_read_table("A", external, workspace = "Team", token = "offline"),
+               class = "fabric_table_target_conflict")
 })

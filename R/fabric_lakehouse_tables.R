@@ -1196,6 +1196,10 @@ fabric_lakehouse_write_table <- function(
   resolved_schema <- record$schema_name %||% schema_name
   schema_record$item_id <- item_id
   schema_record$workspace_id <- workspace_id
+  source <- fabric_table_source(
+    "onelake", as.character(record$name), as.character(resolved_schema),
+    list(item_id = item_id, workspace_id = workspace_id)
+  )
   list(
     name = as.character(record$name),
     schema = as.character(resolved_schema),
@@ -1230,11 +1234,8 @@ fabric_lakehouse_write_table <- function(
     created_at = .fabric_onelake_epoch_ms(record$created_at),
     updated_at = .fabric_onelake_epoch_ms(record$updated_at),
     columns = record$columns %||% list(),
-    schema_metadata = schema_record,
-    raw = fabric_bind_table(
-      record, "onelake", as.character(record$name), as.character(resolved_schema),
-      list(item_id = item_id, workspace_id = workspace_id)
-    ),
+    schema_metadata = structure(schema_record, fabric_table_source = source),
+    raw = structure(record, fabric_table_source = source),
     fabric_raw = fabric_record
   )
 }

@@ -484,6 +484,10 @@ fabric_warehouse_table <- function(
     catalog <- fabric_record_value(raw, "catalog_name")
   }
   catalog <- catalog %||% fabric_record_value(record, "catalog_name")
+  type <- fabric_record_value(record, "type", "table_type")
+  if (is.null(catalog) && identical(tolower(type), "external") && !is.null(storage)) {
+    fabric_table_conflict("An external table's storage path cannot establish its catalog owner.")
+  }
   list(
     item = catalog %||% storage$item,
     workspace = owner %||% if (is.null(catalog)) storage$workspace,
@@ -541,7 +545,7 @@ fabric_warehouse_table <- function(
         "The table belongs to a different OneLake item or workspace, or its owner cannot be verified"
       },
       class = c(
-        "fabric_onelake_table_target_conflict",
+        "fabric_onelake_table_target_conflict", "fabric_table_target_conflict",
         if (lakehouse_read) c("fabric_lakehouse_read_error", "fabric_delta_error")
       )
     )

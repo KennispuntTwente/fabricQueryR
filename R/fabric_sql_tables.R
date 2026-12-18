@@ -144,7 +144,7 @@ fabric_sql_read_table <- function(
   token = NULL,
   ...
 ) {
-  reference <- fabric_table_reference(table, schema)
+  reference <- fabric_table_reference(table, schema, service = "sql")
   table_target <- list(table = reference$name, schema = reference$schema %||% "dbo")
   .fabric_sql_name(table_target$table, "table")
   .fabric_sql_name(table_target$schema, "schema")
@@ -277,6 +277,7 @@ fabric_sql_read_table <- function(
     }
     name <- as.character(object$object_name[[1L]])
     schema_name <- as.character(object$schema_name[[1L]])
+    source <- fabric_table_source("sql", name, schema_name, owner)
     list(
       name = name,
       schema = schema_name,
@@ -287,8 +288,8 @@ fabric_sql_read_table <- function(
       ),
       type = as.character(object$object_type[[1L]]),
       definition = definition,
-      columns = object_columns,
-      raw = fabric_bind_table(as.list(object), "sql", name, schema_name, owner)
+      columns = structure(object_columns, fabric_table_source = source),
+      raw = structure(as.list(object), fabric_table_source = source)
     )
   })
   .fabric_sql_object_tibble(rows)
