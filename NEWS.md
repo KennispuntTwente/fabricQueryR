@@ -111,6 +111,9 @@ an empty response, so you can identify sign-in and permission problems.
 It also rejects infinite values and `NaN` so they can't reach a function
 as missing inputs.
 
+* Fabric errors keep their original diagnostics even when R treats
+warnings about partial name matches as errors.
+
 ## JSON results
 
 * Long text in a result no longer causes later IDs and decimal values to

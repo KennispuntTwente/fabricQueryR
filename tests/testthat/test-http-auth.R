@@ -841,6 +841,24 @@ test_that("HTTP retries honor Fabric isRetriable decisions", {
   expect_identical(calls, 1L)
 })
 
+test_that("strict R settings keep flat, nested and plural error fields distinct", {
+  withr::local_options(warnPartialMatchDollar = TRUE, warn = 2L)
+  nested <- list(code = "ItemNotFound", isRetriable = FALSE)
+  for (body in list(
+    list(errorCode = "ItemNotFound", isRetriable = FALSE),
+    list(error = nested)
+  )) {
+    response <- json_response(404L, body)
+    expect_false(.httr2_response_is_retriable(response))
+    expect_identical(.fabric_job_error_code(body), "ItemNotFound")
+    expect_null(.httr2_allow_absent(.httr2_stop_http(response), "ItemNotFound"))
+  }
+  plural <- json_response(404L, list(errors = list(nested)))
+  expect_null(.httr2_response_is_retriable(plural))
+  error <- expect_error(.httr2_stop_http(plural), class = "fabric_http_error")
+  expect_null(error$error_code)
+})
+
 test_that("Fabric HTTP errors expose stable structured metadata", {
   response <- json_response(
     status = 400L,

@@ -745,7 +745,7 @@ fabric_operation_result <- function(
   }
 
   safe_body <- .httr2_redact_object(body)
-  safe_error <- safe_body$error %||% safe_body$Error
+  safe_error <- safe_body[["error"]] %||% safe_body[["Error"]]
   error <- if (is.list(safe_error)) safe_error else NULL
   request_id <- httr2::resp_header(response, "x-ms-request-id") %||%
     httr2::resp_header(response, "request-id") %||%

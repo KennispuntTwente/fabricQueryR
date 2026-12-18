@@ -702,6 +702,12 @@
   )
 }
 
+# Only the exact "error" field holds a nested error, unlike "errors" or "errorCode".
+.httr2_nested_error <- function(payload) {
+  nested <- payload[["error"]]
+  if (is.list(nested)) nested else list()
+}
+
 # Compose a helpful error from `resp` with safe endpoint, status, request IDs,
 # headers, and body. This function raises a typed condition and does not return
 .httr2_stop_http <- function(resp, prefix = "HTTP request failed") {
@@ -739,12 +745,10 @@
   }
 
   # Fabric may place error details at the top level or inside `error`
-  nested_error <- if (is.list(payload$error)) payload$error else list()
-  error_code <- payload$errorCode %||% nested_error$code %||% NULL
-  is_retriable <- payload$isRetriable %||%
-    nested_error$isRetriable %||%
-    NULL
-  rid <- rid %||% payload$requestId %||% nested_error$requestId %||% NULL
+  nested_error <- .httr2_nested_error(payload)
+  error_code <- payload[["errorCode"]] %||% nested_error[["code"]]
+  is_retriable <- payload[["isRetriable"]] %||% nested_error[["isRetriable"]]
+  rid <- rid %||% payload[["requestId"]] %||% nested_error[["requestId"]]
 
   # Redact sensitive response headers before attaching them to the condition
   headers <- httr2::resp_headers(resp)
@@ -872,8 +876,7 @@
   if (inherits(payload, "try-error") || !is.list(payload)) {
     return(NULL)
   }
-  nested <- if (is.list(payload$error)) payload$error else list()
-  value <- payload$isRetriable %||% nested$isRetriable
+  value <- payload[["isRetriable"]] %||% .httr2_nested_error(payload)[["isRetriable"]]
   if (is.logical(value) && length(value) == 1L && !is.na(value)) {
     value
   } else {

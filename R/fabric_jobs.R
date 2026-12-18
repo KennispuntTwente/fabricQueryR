@@ -1383,8 +1383,8 @@ print.fabric_job_instance <- function(x, ...) {
   if (!is.list(body)) {
     return(NULL)
   }
-  nested <- if (is.list(body$error)) body$error else list()
-  code <- body$errorCode %||% nested$code %||% body$code
+  nested <- .httr2_nested_error(body)
+  code <- body[["errorCode"]] %||% nested[["code"]] %||% body[["code"]]
   if (is.character(code) && length(code) == 1L && nzchar(code)) {
     code
   } else {
