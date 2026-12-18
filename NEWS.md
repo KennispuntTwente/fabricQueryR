@@ -22,6 +22,9 @@ from empty objects, and missing records from records with missing fields.
 * Spark SQL keeps nested decimals exact even when the data includes
 fields named `schema` and `values`.
 
+* Both Livy table formats now raise an error when Spark reports a
+truncated result. You can inspect the rows it returned in `partial_data`.
+
 ## Jobs and schedules
 
 * Scheduling examples use a future start and leave the schedule disabled

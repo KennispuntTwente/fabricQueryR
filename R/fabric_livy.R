@@ -1442,21 +1442,13 @@ fabric_livy_parse_sql_json <- function(value, strict_sql = TRUE) {
       class = "fabric_livy_protocol_error"
     )
   }
-  headers <- lapply(fields, function(field) {
+  value[["headers"]] <- lapply(fields, function(field) {
     list(
       name = if (is.list(field)) field[["name"]] else NULL,
       type = if (is.list(field)) field[["type"]] else NULL
     )
   })
-  out <- fabric_livy_parse_table(list(headers = headers, data = value$data))
-  if (isTRUE(value[["truncated"]])) {
-    .fabric_abort(
-      "Livy truncated the Spark SQL result. Use a bounded query or export the data to OneLake for a complete extraction.",
-      class = "fabric_livy_partial_error",
-      partial_data = out
-    )
-  }
-  out
+  fabric_livy_parse_table(value)
 }
 
 # Convert a Livy table object into a tibble. Returns typed columns plus the Spark
@@ -1540,6 +1532,13 @@ fabric_livy_parse_table <- function(value) {
     nrow = length(rows)
   )
   attr(out, "spark_schema") <- headers
+  if (isTRUE(value[["truncated"]])) {
+    .fabric_abort(
+      "Livy truncated the table. Use a bounded query or export the data to OneLake for a complete extraction.",
+      class = "fabric_livy_partial_error",
+      partial_data = out
+    )
+  }
   out
 }
 

@@ -14,6 +14,19 @@ test_that("Livy reports SQL truncation with inspectable partial data", {
   expect_identical(fabric_livy_parse_sql_json(value)$id, 1L)
 })
 
+test_that("Livy table output reports truncation for decoded and encoded tables", {
+  mime <- "application/vnd.livy.table.v1+json"
+  parse <- function(value) fabric_livy_parse_output_data(stats::setNames(list(value), mime))
+  table <- '{"headers":[{"name":"id","type":"int"}],"data":[[1]],"truncated":true}'
+  for (value in list(table, jsonlite::parse_json(table, simplifyVector = FALSE))) {
+    error <- expect_error(parse(value), class = "fabric_livy_partial_error")
+    expect_identical(error$partial_data$id, 1L)
+    expect_identical(attr(error$partial_data, "spark_schema")[[1L]]$name, "id")
+  }
+  expect_identical(parse(sub("true", "false", table))$id, 1L)
+  expect_identical(parse(sub("truncated", "truncatedRows", table))$id, 1L)
+})
+
 test_that("Livy decodes signed binary arrays including empty and NULL values", {
   expect_identical(
     fabric_livy_convert_column(
