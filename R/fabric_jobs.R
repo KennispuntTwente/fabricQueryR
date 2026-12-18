@@ -362,7 +362,7 @@ fabric_job_run <- function(
   .sleep = Sys.sleep,
   .now = Sys.time
 ) {
-  location <- result$location
+  location <- result[["location"]]
   location_path <- if (
     is.character(location) &&
       length(location) == 1L &&
@@ -373,7 +373,13 @@ fabric_job_run <- function(
   } else {
     ""
   }
-  location_id <- sub(".*/", "", sub("/+$", "", location_path))
+  location_id <- fabric_location_id(location_path, "instances")
+  if (nzchar(location_path) && is.null(location_id) &&
+      !grepl("(^|/)instances/?$", location_path, ignore.case = TRUE)) {
+    .fabric_job_recovery_abort(
+      result, target, route, "Fabric returned a Location header without a valid job instance ID"
+    )
+  }
   body <- result$body %||% list()
   if (!is.list(body)) {
     body <- list()
@@ -404,7 +410,7 @@ fabric_job_run <- function(
   if (!all(vapply(body_ids, valid_id, logical(1)))) {
     .fabric_job_recovery_abort(result, target, route, "Fabric returned an invalid job instance ID")
   }
-  candidates <- c(if (valid_id(location_id)) location_id, unlist(body_ids, use.names = FALSE))
+  candidates <- c(location_id, unlist(body_ids, use.names = FALSE))
   candidates <- candidates[!duplicated(tolower(candidates))]
   if (length(candidates) == 1L) {
     return(candidates[[1L]])
@@ -421,7 +427,7 @@ fabric_job_run <- function(
     } else {
       "Fabric returned a Location header without a valid job instance ID"
     }
-    .fabric_abort(message, class = "fabric_job_protocol_error")
+    .fabric_job_recovery_abort(result, target, route, message)
   }
   history_url <- .fabric_job_history_url(api_base, target)
   if (is.null(recovery_baseline)) {

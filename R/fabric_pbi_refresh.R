@@ -1179,45 +1179,32 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
 
 # Extract and validate the request ID returned by refresh submission
 .pbi_refresh_response_id <- function(response, target = NULL) {
-  location <- response$location
-  location_id <- if (
-    is.character(location) &&
-      length(location) == 1L &&
-      nzchar(location)
-  ) {
+  location <- response[["location"]]
+  unresolved <- function(message) {
+    .fabric_abort(
+      paste(message, "Check refresh history before retrying."),
+      class = c("fabric_pbi_refresh_protocol_error", "fabric_pbi_refresh_error"),
+      accepted = TRUE
+    )
+  }
+  location_id <- fabric_location_id(location, "refreshes")
+  if (!is.null(location)) {
+    if (is.null(location_id)) {
+      unresolved("Power BI accepted the refresh without a valid refresh Location.")
+    }
     scope <- fabric_route_scope(location)
     expected <- list(workspace_id = target$workspace_id, item_id = target$dataset_id)
     if (fabric_scope_conflict(scope, expected) ||
         (isTRUE(target$my_workspace) && !is.null(scope$workspace_id))) {
-      .pbi_refresh_protocol_abort(
-        "the accepted refresh Location refers to another workspace or dataset"
-      )
+      unresolved("The accepted refresh Location refers to another workspace or dataset.")
     }
-    path <- sub("[?#].*$", "", location)
-    sub(".*/", "", sub("/+$", "", path))
-  } else {
-    NULL
   }
-  refresh_id <- response$request_id %||% location_id
-  if (
-    !is.character(refresh_id) ||
-      length(refresh_id) != 1L ||
-      !fabric_is_guid(refresh_id)
-  ) {
-    .fabric_abort(
-      "Power BI accepted the refresh without a valid refresh request ID",
-      class = c("fabric_pbi_refresh_protocol_error", "fabric_pbi_refresh_error")
-    )
+  refresh_id <- response[["request_id"]] %||% location_id
+  if (!is.character(refresh_id) || length(refresh_id) != 1L || !fabric_is_guid(refresh_id)) {
+    unresolved("Power BI accepted the refresh without a valid refresh request ID.")
   }
-  if (
-    !is.null(location_id) &&
-      fabric_is_guid(location_id) &&
-      !identical(tolower(location_id), tolower(refresh_id))
-  ) {
-    .fabric_abort(
-      "Power BI returned conflicting refresh IDs in response headers",
-      class = c("fabric_pbi_refresh_protocol_error", "fabric_pbi_refresh_error")
-    )
+  if (!is.null(location_id) && !identical(tolower(location_id), tolower(refresh_id))) {
+    unresolved("Power BI returned conflicting refresh IDs in response headers.")
   }
   refresh_id
 }

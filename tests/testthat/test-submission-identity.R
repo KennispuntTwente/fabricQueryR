@@ -80,3 +80,33 @@ test_that("a created schedule must match its Location and the requested target",
   names(body)[1L] <- "identifier"
   expect_error(create(), class = "fabric_job_schedule_protocol_error")
 })
+
+test_that("a parent or unrelated GUID cannot become a job instance ID", {
+  nb <- job_test_item()
+  parent <- paste("/v1/workspaces", nb$workspaceId, "notebooks", nb$id, sep = "/")
+  local_mocked_bindings(
+    .httr2_collection = function(...) list(),
+    .fabric_job_request = function(...) list(status_code = 202L, location = location)
+  )
+  run <- function() fabric_job_run(nb, token = "offline")
+  for (location in c(parent, paste0(parent, "/?beta=false"), paste0("/operations/", job_test_id))) {
+    err <- expect_error(run(), class = "fabric_job_accepted_unresolved")
+    expect_true(err$accepted)
+  }
+  location <- paste0(parent, "/jobs/execute/instances/", job_test_id, "?beta=true")
+  expect_identical(run()$id, job_test_id)
+  expect_error(.fabric_job_history_instance(list(identifier = job_test_id), list()), "instance ID")
+})
+
+test_that("Power BI requires a refresh resource when it supplies a Location", {
+  h <- pbi_refresh_test_handle()
+  parent <- paste("/v1.0/myorg/groups", h$workspace_id, "datasets", h$dataset_id, sep = "/")
+  for (location in c(parent, paste0(parent, "/?beta=false"), paste0("/operations/", h$id))) {
+    err <- expect_error(.pbi_refresh_response_id(list(location = location), h),
+                        class = "fabric_pbi_refresh_protocol_error")
+    expect_true(err$accepted)
+  }
+  expect_identical(.pbi_refresh_response_id(list(request_id = h$id), h), h$id)
+  location <- paste0(parent, "/refreshes/", h$id, "/?detail=true")
+  expect_identical(.pbi_refresh_response_id(list(location = location), h), h$id)
+})

@@ -760,12 +760,12 @@ print.fabric_job_schedule <- function(x, ...) {
 }
 
 .fabric_job_history_instance <- function(body, context) {
-  .fabric_job_guid(body$id, "job instance ID")
-  job_type <- body$jobType %||% context$job_type
+  .fabric_job_guid(body[["id"]], "job instance ID")
+  job_type <- body[["jobType"]] %||% context$job_type
   credential_reference <- .fabric_job_credential_reference(context$credential)
   handle <- structure(
     list(
-      id = body$id,
+      id = body[["id"]],
       workspace_id = context$workspace_id,
       item_id = context$item_id,
       item_type = context$item_type,

@@ -27,9 +27,10 @@ fields named `schema` and `values`.
 * The scheduling examples now start with a disabled schedule and a future
 start time so you can review it before the notebook runs.
 
-* Jobs, refreshes, and long-running operations check workspace and item IDs
-in returned URLs. Schedule pagination stops if a link changes the item or
-job type. If a submission was accepted, check its history before retrying.
+* Jobs, refreshes, and long-running operations check the workspace and item
+in returned links. An incomplete link can no longer make the package track
+an item ID as a run or refresh. Check history before retrying an accepted
+submission.
 
 * `fabric_job_status()` can now look up a data pipeline run by ID without
 you having to know which Fabric API started it.
@@ -40,8 +41,8 @@ It excludes earlier runs so you won't accidentally monitor or cancel one.
 If Fabric gives no way to identify the new run, it tells you immediately.
 
 * Job and schedule functions now catch conflicting IDs and job types.
-After creating a schedule, the package checks that the returned link and
-schedule agree before you can update or delete it.
+When you create or list schedules, the package checks the returned links
+to help prevent changes to the wrong schedule.
 
 * `FabricSemanticModel` objects now catch workspace mix-ups before you query
 or refresh a model and check that you're tracking the right refresh.
