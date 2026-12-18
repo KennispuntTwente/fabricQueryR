@@ -55,3 +55,43 @@ test_that("progressive fragments cannot replace a complete DataTable", {
     "without a TableHeader"
   )
 })
+
+test_that("a lightweight database must match the ingestion's original item and workspace", {
+  db <- list(
+    id = "aaaaaaaa-1111-4111-8111-111111111111", type = "KQLDatabase", displayName = "Events",
+    workspaceId = "cccccccc-3333-4333-8333-333333333333",
+    ingestion_service_uri = "https://ingest-alpha.kusto.fabric.microsoft.com"
+  )
+  calls <- 0L
+  local_mocked_bindings(
+    kusto_ingestion_submit = function(...) list(operation_id = "test_op"),
+    .httr2_perform = function(req, ...) {
+      calls <<- calls + 1L
+      kusto_ingestion_test_response(kusto_ingestion_test_status(succeeded = 1L))
+    }
+  )
+  handle <- fabric_kql_ingest(db, "Orders", "https://example.test/test.csv", format = "csv", token = "offline")
+  db$ingestion_service_uri <- NULL
+  db$id <- toupper(db$id)
+  status <- FabricKqlDatabase$new(db)$ingestion_status(handle)
+  expect_identical(status$state, "Succeeded")
+  for (field in c("id", "workspaceId")) {
+    other <- db
+    other[[field]] <- "bbbbbbbb-2222-4222-8222-222222222222"
+    expect_error(FabricKqlDatabase$new(other)$ingestion_wait(status), class = "fabric_kql_target_conflict")
+  }
+  status$operation_id <- "other"
+  expect_error(fabric_kql_ingestion_status(status), "different operations")
+  expect_identical(calls, 1L)
+})
+
+test_that("nested sources cannot silently lose rows or repeat generated IDs under set.seed", {
+  sources <- data.frame(url = paste0("https://example.test/", c("one.csv", "two.csv")))
+  normalize <- function(x) kusto_ingestion_sources(x, NULL, NULL)
+  expect_length(normalize(sources), 2L)
+  expect_length(normalize(list(sources[1, , drop = FALSE])), 1L)
+  expect_error(normalize(list(sources)), "exactly one row")
+  expect_error(normalize(list(sources[0, , drop = FALSE])), "exactly one row")
+  id <- function(url) withr::with_seed(42, normalize(url)[[1]]$source_id)
+  expect_false(identical(id(sources$url[1]), id(sources$url[2])))
+})

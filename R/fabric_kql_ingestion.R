@@ -559,6 +559,10 @@ kusto_ingestion_item_target <- function(record) {
     )
   }
   list(
+    owner = list(
+      type = type, item_id = fabric_record_value(record, "id"),
+      workspace_id = fabric_item_workspace_id(record)
+    ),
     url = fabric_record_value(record, "ingestion_service_uri", "ingestionServiceUri"),
     database = if (type == "kqldatabase") {
       fabric_record_value(record, "database_name", "displayName", "display_name")
@@ -569,6 +573,18 @@ kusto_ingestion_item_target <- function(record) {
 # Compare only known fields so lightweight discovery can still resume a handle.
 kusto_validate_ingestion_owner <- function(handle, record) {
   item <- kusto_ingestion_item_target(record)
+  # An Eventhouse and its database have different item IDs.
+  fields <- c("workspace_id", if (identical(item$owner$type, handle$owner$type)) "item_id")
+  for (field in fields) {
+    expected <- handle$owner[[field]]
+    actual <- item$owner[[field]]
+    if (!is.null(expected) && !is.null(actual) && !identical(tolower(expected), tolower(actual))) {
+      .fabric_abort(
+        "This ingestion belongs to a different KQL item or workspace",
+        class = c("fabric_kql_target_conflict", "fabric_kql_ingestion_error")
+      )
+    }
+  }
   origin <- function(url) sub("(:443)?/*$", "", tolower(trimws(url)))
   if (
     !is.null(item$url) && !is.null(handle$endpoint) &&
@@ -642,6 +658,7 @@ kusto_resolve_ingestion_target <- function(
     ))
   }
   list(
+    owner = if (!is.null(record)) item$owner,
     url = endpoint,
     database = database,
     table = table
@@ -711,7 +728,10 @@ kusto_ingestion_sources <- function(sources, source_ids, raw_sizes) {
 
   normalized <- lapply(unname(records), function(record) {
     if (is.data.frame(record)) {
-      record <- as.list(record[1L, , drop = FALSE])
+      if (nrow(record) != 1L) {
+        .fabric_abort("Each nested source record must contain exactly one row")
+      }
+      record <- as.list(record)
     }
     list(
       url = kusto_ingestion_source_url(
@@ -849,25 +869,10 @@ kusto_ingestion_source_url <- function(value) {
   value
 }
 
-# Generate a version-4-shaped GUID not already present in `exclude`. Returns a
-# lowercase identifier used only for source correlation, not cryptography
+# Generate a UUID independently of the caller's R random seed.
 kusto_ingestion_source_id <- function(exclude = character()) {
-  hex <- c(as.character(0:9), letters[1:6])
   repeat {
-    value <- sample(hex, 32L, replace = TRUE)
-    value[[13L]] <- "4"
-    value[[17L]] <- sample(c("8", "9", "a", "b"), 1L)
-    id <- paste0(
-      paste0(value[1:8], collapse = ""),
-      "-",
-      paste0(value[9:12], collapse = ""),
-      "-",
-      paste0(value[13:16], collapse = ""),
-      "-",
-      paste0(value[17:20], collapse = ""),
-      "-",
-      paste0(value[21:32], collapse = "")
-    )
+    id <- uuid::UUIDgenerate(use.time = FALSE)
     if (!tolower(id) %in% tolower(exclude)) {
       return(id)
     }
@@ -1008,6 +1013,7 @@ kusto_ingestion_handle <- function(
       id = operation_id,
       operation_id = operation_id,
       endpoint = target$url,
+      owner = target$owner,
       database = target$database,
       table = target$table,
       source_count = length(blobs),
@@ -1038,9 +1044,17 @@ kusto_ingestion_context <- function(
   override_auth
 ) {
   if (inherits(ingestion, "fabric_kql_ingestion_status")) {
+    for (field in c("operation_id", "database", "table")) {
+      if (!identical(ingestion[[field]], ingestion$ingestion[[field]])) {
+        kusto_ingestion_protocol_error("The status and ingestion handle describe different operations")
+      }
+    }
     ingestion <- ingestion$ingestion
   }
   if (inherits(ingestion, "fabric_kql_ingestion")) {
+    if (!is.null(ingestion$operation_id) && !identical(ingestion$operation_id, ingestion$id)) {
+      kusto_ingestion_protocol_error("The ingestion handle contains conflicting operation IDs")
+    }
     if (!is.null(cluster) || !is.null(database) || !is.null(table)) {
       .fabric_abort(
         "cluster, database, and table cannot be combined with an ingestion handle"

@@ -51,7 +51,8 @@ Imports:
     nanoarrow (>= 0.8.0),
     reticulate (>= 1.41),
     rlang (>= 0.4.10),
-    utils
+    utils,
+    uuid
 URL: https://github.com/kennispunttwente/fabricQueryR, https://kennispunttwente.github.io/fabricQueryR/
 BugReports: https://github.com/kennispunttwente/fabricQueryR/issues
 Depends: 
