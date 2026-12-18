@@ -488,6 +488,8 @@ fabric_warehouse_table <- function(
     item = catalog %||% storage$item,
     workspace = owner %||% if (is.null(catalog)) storage$workspace,
     sql = source$sql,
+    name = reference$name,
+    schema = reference$schema,
     storage = storage
   )
 }
@@ -547,6 +549,13 @@ fabric_warehouse_table <- function(
   storage <- origin$storage
   if (is.null(storage) || !matches(item_name(storage$item), item_name(item)) ||
       !matches(storage$workspace, workspace)) {
+    return(NULL)
+  }
+  # A local shortcut can point at another table in the same item. Use
+  # storage to infer a flat layout only when it describes the selected name.
+  if (!identical(storage$table, origin$name) ||
+      (!is.null(storage$schema) && !is.null(origin$schema) &&
+       !identical(storage$schema, origin$schema))) {
     return(NULL)
   }
   storage

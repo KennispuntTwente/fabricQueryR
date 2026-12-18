@@ -952,7 +952,7 @@ fabric_delta_target_uri <- function(target) {
     "@",
     host,
     "/",
-    utils::URLencode(target$item, reserved = TRUE)
+    utils::URLencode(target$item, reserved = TRUE, repeated = TRUE)
   )
 
   if (!nzchar(target$path)) {

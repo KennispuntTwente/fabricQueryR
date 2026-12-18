@@ -156,3 +156,36 @@ test_that("mirrored reads use the local name of a table with external storage", 
   expect_identical(read$table_path, "orders")
   expect_identical(read$schema, "sales")
 })
+
+test_that("a local shortcut retains its catalog name and owner after projection", {
+  lake <- lakehouse_table_test_item("sales")
+  other <- lake
+  other$id <- lakehouse_table_test_operation
+  location <- function(item, path) {
+    paste("https://onelake.dfs.fabric.microsoft.com", item$workspaceId, item$id, "Tables", path, sep = "/")
+  }
+  local_mocked_bindings(
+    .httr2_json = function(...) list(
+      name = "orders", schema_name = "sales", table_type = "External", storage_location = path
+    ),
+    fabric_onelake_read_delta_table = function(...) list(...)
+  )
+  for (path in c(location(lake, "private/ledger"), location(lake, "private/orders"),
+                 location(other, "private/ledger"))) {
+    row <- fabric_lakehouse_table(lake, "orders", token = "offline")
+    row$schema_metadata <- NULL
+    read <- fabric_lakehouse_read_table(lake, as.list(row), token = "offline")
+    expect_identical(read$table_path, "orders")
+    expect_identical(read$schema, "sales")
+    expect_error(fabric_lakehouse_read_table(other, row, token = "offline"),
+                 class = "fabric_onelake_table_target_conflict")
+  }
+})
+
+test_that("Delta encodes literal percent sequences like the DFS client", {
+  for (item in c("Test%20Case", "Test Case")) {
+    target <- onelake_resolve_target("Team", item, "Tables/dbo/Orders", "Lakehouse")
+    suffix <- sub("^https://[^/]+/Team/", "", onelake_path_url(target))
+    expect_true(endsWith(fabric_delta_target_uri(target), suffix))
+  }
+})
