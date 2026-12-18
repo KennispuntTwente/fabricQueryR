@@ -59,11 +59,14 @@ instead of guessing the UTC time.
 
 ## Discovery and connections
 
-* Keep the full row when selecting a table from a listing. Readers now check
-the selected table's service, name, and schema. SQL listings also keep the
-server, port, and database used for discovery, even when you override the
-item's default database. To look up the same name elsewhere, pass
-`row$name` and specify the desired schema.
+* Table rows now keep their source when you combine listings or drop the
+`raw` column. Readers check the table's source, name, and schema. SQL reads
+also check the server, port, and database you used to list the table,
+including any database override. To look up the same name elsewhere, pass
+`row$name` and the desired schema.
+
+* Discovery now matches field names exactly when looking up IDs and
+endpoints, so a field like `identifier` can't be mistaken for `id`.
 
 * KQL checks the database and table before using a returned schema. Ingestion
 handles retain the submitting item's IDs. Resetting R's random seed no longer
