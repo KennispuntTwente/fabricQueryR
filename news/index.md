@@ -20,6 +20,9 @@
   from single values, empty arrays from empty objects, and missing
   records from records with missing fields.
 
+- Spark SQL keeps nested decimals exact even when the data includes
+  fields named `schema` and `values`.
+
 ### Jobs and schedules
 
 - [`fabric_job_status()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_run.md)
@@ -81,12 +84,15 @@
   point to `$details()` or `fabric_item(detail = TRUE)` when a
   discovered item lacks the endpoint needed to connect.
 
+- Item records accept both `workspaceId` and `workspace_id`. If they
+  disagree, the operation stops before it can use the wrong workspace.
+
 - [`fabric_items()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_items.md),
   [`fabric_item()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_item.md),
   and `$details()` clear stale discovery errors when a retry succeeds
-  and report the latest error when it fails. They also reject
-  conflicting details so a later write can’t target a different item.
-  Refreshing an item with
+  and report the latest error when it fails. Discovery, jobs, and
+  Lakehouse loads reject conflicting details so a run or write can’t end
+  up in the wrong workspace, item, or schema. Refreshing an item with
   [`fabric_item()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_item.md)
   also updates Eventhouse database lists and clears the private
   connection label when the SQL endpoint changes.
@@ -110,17 +116,20 @@
 
 - [`fabric_kql_write_table()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_kql_write_table.md)
   checks staging settings and column names before creating a table so an
-  invalid write doesn’t leave an empty table. If the reported totals
-  disagree with individual file results, it flags the write as uncertain
-  and keeps the staged OneLake files for review.
+  invalid write doesn’t leave an empty table. If individual file results
+  are unclear or conflict with the reported totals, it flags the write
+  as uncertain and keeps the staged OneLake files for review.
 
 - KQL functions now catch conflicting database names and cluster
   addresses before you read, export, or write data in the wrong place. A
   table selected with
   [`fabric_kql_tables()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_kql_tables.md)
-  stays tied to its source even when two databases share a name.
-  Accented letters now count as one character each toward Kusto’s name
-  length limit.
+  stays tied to its source even when two databases share a name or you
+  convert the row to a list. Accented letters now count as one character
+  each toward Kusto’s name length limit.
+
+- KQL rejects leading and trailing spaces in table and column names so a
+  typo can’t silently select a different table or column.
 
 - [`fabric_pbi_dax_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_dax_query.md)
   and
@@ -136,6 +145,9 @@
   you can identify sign-in and permission problems. It also rejects
   infinite values and `NaN` so they can’t reach a function as missing
   inputs.
+
+- Fabric errors keep their original diagnostics even when R treats
+  warnings about partial name matches as errors.
 
 ### JSON results
 
@@ -168,7 +180,8 @@
 
 - Table reads and lookups now catch selections from another Lakehouse,
   Warehouse, or mirrored database, even when both have a table with the
-  same name. Lakehouse reads keep a shortcut’s local name even when
+  same name. This also works with `$sql_read_table()` and rows converted
+  to lists. Lakehouse reads keep a shortcut’s local name even when
   another table shares the name of its target.
 
 - [`fabric_warehouse_read_table()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_warehouse_read_table.md)
