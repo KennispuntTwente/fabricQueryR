@@ -135,6 +135,9 @@ so a typo can't silently select a different table or column.
 * `fabric_pbi_dax_query()` and `fabric_graphql_collect()` convert large JSON
 results to tibbles faster.
 
+* The DAX guide explains how to check for missing rows when Power BI
+reaches its 15 MB limit for JSON results.
+
 * `fabric_graphql_collect()` now flags a path to a single object so its
 fields don't end up as separate rows.
 

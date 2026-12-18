@@ -18,9 +18,14 @@
 #'
 #' @section Choosing a response format:
 #' Keep `api = "json"` for ordinary queries and broad compatibility. It returns
-#' one result table and is available to Pro, PPU, and capacity-backed models
-#' Results are limited by Power BI; 'fabricQueryR' raises an error instead of
-#' silently returning a partial result. Very large whole numbers are returned as
+#' one result table and is available to Pro, PPU, and capacity-backed models.
+#' Power BI limits each JSON query to 100,000 rows, 1,000,000 values, or
+#' 15 MB, whichever comes first. If Power BI reports truncation,
+#' `fabric_pbi_dax_query()` raises an error. At the size limit, Power BI can
+#' finish the current row and stop without reporting an error. For complete
+#' results, check the expected row count or query smaller ranges.
+#'
+#' Very large whole numbers are returned as
 #' character values so they are not rounded. Mixed JSON scalar types form list
 #' columns. In those columns, an oversized number uses a `fabric_pbi_variant`
 #' cell with `type = "integer"` and an exact character `value`, distinguishing
@@ -120,7 +125,7 @@
 #'   no column metadata and return a zero-row, zero-column tibble. Arrow results
 #'   preserve the column schema even when there are no rows.
 #'   Missing results and service-reported errors or truncation raise an error.
-#'   Arrow results respect `arrow_options$resultSetRowCountLimit`; the service
+#'   Arrow results respect `arrow_options$resultSetRowCountLimit`. The service
 #'   default is 1,000,000 rows. Intentional row limits do not raise an error.
 #'   Reaching the cap does not establish whether more rows exist. For complete
 #'   extraction, verify expected row counts or query bounded partitions
