@@ -27,3 +27,25 @@ test_that("shortcut responses respect the requested path and name policy", {
   expect_error(create("Abort"), class = "fabric_shortcut_protocol_error")
   expect_identical(create("GenerateUniqueName")$name, "orders_1")
 })
+
+test_that("discovery cannot substitute a similarly prefixed field for an ID or endpoint", {
+  withr::local_options(list(warnPartialMatchDollar = TRUE))
+  expect_null(fabric_as_record(list(identifier = catalog_test_item_id)))
+  expect_null(fabric_item_workspace_id(list(
+    propertiesBackup = list(workspaceId = catalog_test_workspace_id)
+  )))
+  lake <- lakehouse_table_test_item()
+  lake$properties <- list(
+    defaultSchemaBackup = "other",
+    sqlEndpointProperties = list(
+      identifier = catalog_test_item_id, connectionStringOld = "old.example"
+    )
+  )
+  result <- fabric_add_derived_targets(lake, .fabric_api_base)
+  expect_null(result[["default_schema"]])
+  expect_null(result[["sql_endpoint_id"]])
+  expect_null(result[["sql_server"]])
+  local_mocked_bindings(.httr2_json = function(...) fail("unexpected SQL endpoint lookup"))
+  private <- "https://workspace.z13.api.fabric.microsoft.com/v1"
+  expect_identical(fabric_enrich_private_sql_target(lake, NULL, private), lake)
+})

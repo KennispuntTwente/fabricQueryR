@@ -1193,7 +1193,7 @@ fabric_as_record <- function(value) {
     }))
   }
 
-  if (is.list(value) && !is.null(value$id)) {
+  if (is.list(value) && !is.null(value[["id"]])) {
     return(value)
   }
   NULL
@@ -1226,7 +1226,7 @@ fabric_record_value <- function(record, ...) {
     if (!is.null(value) && length(value) == 1L && !is.na(value)) {
       return(value)
     }
-    properties <- record$properties
+    properties <- record[["properties"]]
     if (is.list(properties)) {
       value <- properties[[key]]
       if (!is.null(value) && length(value) == 1L && !is.na(value)) {
@@ -1557,18 +1557,18 @@ fabric_enrich_private_sql_target <- function(record, credential, api_base) {
     return(record)
   }
 
-  type <- tolower(record$type %||% "")
+  type <- tolower(record[["type"]] %||% "")
   route <- NULL
   item_id <- NULL
   if (identical(type, "warehouse")) {
     route <- "warehouses"
-    item_id <- record$id
+    item_id <- record[["id"]]
   } else if (identical(type, "warehousesnapshot")) {
     route <- "warehouses"
-    item_id <- record$properties$parentWarehouseId
+    item_id <- record[["properties"]][["parentWarehouseId"]]
   } else if (type %in% c("lakehouse", "mirroreddatabase")) {
     route <- "sqlEndpoints"
-    item_id <- record$properties$sqlEndpointProperties$id
+    item_id <- record[["properties"]][["sqlEndpointProperties"]][["id"]]
   }
 
   if (is.null(route) || is.null(item_id)) {
@@ -1582,7 +1582,7 @@ fabric_enrich_private_sql_target <- function(record, credential, api_base) {
   req <- httr2::request(paste0(
     api_base,
     "/workspaces/",
-    record$workspaceId,
+    fabric_item_workspace_id(record),
     "/",
     route,
     "/",
@@ -1596,7 +1596,7 @@ fabric_enrich_private_sql_target <- function(record, credential, api_base) {
     credential = credential,
     audience = .fabric_audience$fabric
   )
-  connection_string <- response$connectionString
+  connection_string <- response[["connectionString"]]
   if (
     !is.character(connection_string) ||
       length(connection_string) != 1L ||
@@ -1616,9 +1616,9 @@ fabric_enrich_private_sql_target <- function(record, credential, api_base) {
   snapshot <- type == "warehousesnapshot"
   if (snapshot || is.null(private$database)) {
     original <- if (route == "warehouses") {
-      record$properties$connectionString
+      record[["properties"]][["connectionString"]]
     } else {
-      record$properties$sqlEndpointProperties$connectionString
+      record[["properties"]][["sqlEndpointProperties"]][["connectionString"]]
     }
     catalog <- fabric_discovery_sql_catalog(original, NULL)
     if (snapshot) {
@@ -1642,9 +1642,9 @@ fabric_enrich_private_sql_target <- function(record, credential, api_base) {
   }
 
   if (type %in% c("warehouse", "warehousesnapshot")) {
-    record$properties$connectionString <- connection_string
+    record[["properties"]]$connectionString <- connection_string
   } else {
-    record$properties$sqlEndpointProperties$connectionString <- connection_string
+    record[["properties"]][["sqlEndpointProperties"]]$connectionString <- connection_string
   }
   record$sql_private_link_type <- "Workspace"
   record
@@ -1657,8 +1657,8 @@ fabric_add_derived_targets <- function(record, api_base) {
 
   # Keep the API properties intact while adding stable, R-friendly field names
 
-  properties <- record$properties %||% list()
-  type <- tolower(record$type %||% "")
+  properties <- record[["properties"]] %||% list()
+  type <- tolower(record[["type"]] %||% "")
   record$properties <- properties
 
   # 2 Add workload-specific targets ----------------------------------------------------------------
@@ -1667,56 +1667,56 @@ fabric_add_derived_targets <- function(record, api_base) {
 
   if (type == "lakehouse") {
     # Lakehouses expose OneLake paths, a SQL endpoint, and a Livy endpoint
-    sql <- properties$sqlEndpointProperties %||% list()
-    record$default_schema <- properties$defaultSchema
-    record$one_lake_tables_path <- properties$oneLakeTablesPath
-    record$one_lake_files_path <- properties$oneLakeFilesPath
-    record$sql_server <- sql$connectionString
+    sql <- properties[["sqlEndpointProperties"]] %||% list()
+    record$default_schema <- properties[["defaultSchema"]]
+    record$one_lake_tables_path <- properties[["oneLakeTablesPath"]]
+    record$one_lake_files_path <- properties[["oneLakeFilesPath"]]
+    record$sql_server <- sql[["connectionString"]]
     record$sql_database <- fabric_discovery_sql_catalog(
-      record$sql_server, record$displayName
+      record[["sql_server"]], record[["displayName"]]
     )
-    record$sql_endpoint_id <- sql$id
-    record$sql_endpoint_status <- sql$provisioningStatus
+    record$sql_endpoint_id <- sql[["id"]]
+    record$sql_endpoint_status <- sql[["provisioningStatus"]]
     record$livy_url <- paste0(
       api_base,
       "/workspaces/",
-      record$workspaceId,
+      fabric_item_workspace_id(record),
       "/lakehouses/",
-      record$id,
+      record[["id"]],
       "/livyapi/versions/2023-12-01/sessions"
     )
   } else if (type == "mirroreddatabase") {
     # Mirrored databases expose OneLake tables and a read-only SQL endpoint
-    sql <- properties$sqlEndpointProperties %||% list()
-    record$default_schema <- properties$defaultSchema
-    record$one_lake_tables_path <- properties$oneLakeTablesPath
-    record$sql_server <- sql$connectionString
+    sql <- properties[["sqlEndpointProperties"]] %||% list()
+    record$default_schema <- properties[["defaultSchema"]]
+    record$one_lake_tables_path <- properties[["oneLakeTablesPath"]]
+    record$sql_server <- sql[["connectionString"]]
     record$sql_database <- fabric_discovery_sql_catalog(
-      record$sql_server, record$displayName
+      record[["sql_server"]], record[["displayName"]]
     )
-    record$sql_endpoint_id <- sql$id
-    record$sql_endpoint_status <- sql$provisioningStatus
+    record$sql_endpoint_id <- sql[["id"]]
+    record$sql_endpoint_status <- sql[["provisioningStatus"]]
   } else if (type %in% c("warehouse", "warehousesnapshot")) {
     # Use the display name when the endpoint does not specify a SQL catalog
-    record$sql_server <- properties$connectionString
+    record$sql_server <- properties[["connectionString"]]
     record$sql_database <- fabric_discovery_sql_catalog(
-      record$sql_server, record$displayName
+      record[["sql_server"]], record[["displayName"]]
     )
   } else if (type == "sqldatabase") {
     # SQL databases publish server and database names separately
-    record$sql_connection_string <- properties$connectionString
-    record$sql_server <- properties$serverFqdn
-    record$sql_database <- properties$databaseName
+    record$sql_connection_string <- properties[["connectionString"]]
+    record$sql_server <- properties[["serverFqdn"]]
+    record$sql_database <- properties[["databaseName"]]
   } else if (type == "semanticmodel") {
     # Semantic models need an XMLA-style server plus the model catalog name
-    workspace_name <- record$workspaceDisplayName
+    workspace_name <- record[["workspaceDisplayName"]]
     if (!is.null(workspace_name) && !is.na(workspace_name)) {
-      workspace_type <- tolower(record$workspaceType %||% "")
+      workspace_type <- tolower(record[["workspaceType"]] %||% "")
       personal <- workspace_type %in% c("personal", "personalgroup")
 
       server <- if (personal) {
-        tenant_id <- record$workspaceTenantId
-        owner <- record$workspaceOwner
+        tenant_id <- record[["workspaceTenantId"]]
+        owner <- record[["workspaceOwner"]]
 
         if (is.null(tenant_id) || is.null(owner)) {
           NULL
@@ -1740,23 +1740,23 @@ fabric_add_derived_targets <- function(record, api_base) {
           "Data Source=",
           server,
           ";Initial Catalog=",
-          fabric_quote_connection_value(record$displayName),
+          fabric_quote_connection_value(record[["displayName"]]),
           ";"
         )
       }
     }
   } else if (type %in% c("eventhouse", "kqldatabase")) {
     # KQL workloads publish query and ingestion endpoints
-    record$query_service_uri <- properties$queryServiceUri
-    record$ingestion_service_uri <- properties$ingestionServiceUri
+    record$query_service_uri <- properties[["queryServiceUri"]]
+    record$ingestion_service_uri <- properties[["ingestionServiceUri"]]
   } else if (type == "graphqlapi") {
     # GraphQL items use the standard Fabric API route
     record$graphql_endpoint <- paste0(
       api_base,
       "/workspaces/",
-      record$workspaceId,
+      fabric_item_workspace_id(record),
       "/graphqlapis/",
-      record$id,
+      record[["id"]],
       "/graphql"
     )
   }
