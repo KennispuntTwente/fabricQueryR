@@ -116,6 +116,19 @@ test_that("job submission checks the workspace and type of a named item", {
   found <- job_test_item("DataPipeline")
   expect_error(submit(item$displayName), "different item type", class = "fabric_job_protocol_error")
   expect_error(submit(found), "different item type", class = "fabric_job_context_error")
+  found <- item
+  names(found)[names(found) == "id"] <- "idAlias"
+  expect_error(submit(item$displayName), "item ID", class = "fabric_job_protocol_error")
+  found <- c(item, list(id = job_test_id))
+  expect_error(submit(item$displayName), class = "fabric_job_protocol_error")
+  found <- c(item, list(type = "DataPipeline"))
+  expect_error(submit(item$displayName), class = "fabric_job_protocol_error")
+  found <- item
+  names(found)[names(found) == "type"] <- "typeAlias"
+  expect_error(
+    fabric_job_run(item$displayName, workspace = item$workspaceId, token = "test"),
+    "job_type"
+  )
   expect_identical(requests, 0L)
 })
 

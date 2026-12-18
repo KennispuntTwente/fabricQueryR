@@ -69,8 +69,8 @@ source, name, and schema. SQL reads also check the server, port, and
 database you used to list the table, including any database override.
 To look up the same name elsewhere, pass `row$name` and the desired schema.
 
-* Discovery and catalog searches now match field names exactly so a field
-like `workspaceIdentifier` can't change which workspace you connect to.
+* Discovery, catalog searches, and jobs started by name now match field
+names exactly so similarly named fields can't redirect a connection or run.
 
 * KQL checks the database and table before using a returned schema. Ingestion
 handles retain the submitting item's IDs. Resetting R's random seed no longer

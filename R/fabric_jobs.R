@@ -1504,13 +1504,19 @@ print.fabric_job_instance <- function(x, ...) {
         audience = .fabric_audience$fabric
       )
       found <- fabric_unique_name(records, item, "item")
+      if (sum(names(found) == "id") != 1L || sum(names(found) == "type") > 1L) {
+        .fabric_abort(
+          "Fabric returned a missing or ambiguous item ID or a duplicate item type",
+          class = "fabric_job_protocol_error"
+        )
+      }
       .fabric_job_validate_owner(
         list(workspace_id = workspace_id, item_type = item_type),
         list(workspace_id = fabric_item_workspace_id(found), item_type = found[["type"]]),
         response = TRUE
       )
-      item_id <- found$id
-      resolved_type <- item_type %||% found$type
+      item_id <- found[["id"]]
+      resolved_type <- item_type %||% found[["type"]]
     }
   }
   .fabric_job_nonempty(item_id, "item ID")
