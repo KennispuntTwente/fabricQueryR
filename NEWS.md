@@ -15,6 +15,9 @@ Scala even when the result looks like a Spark SQL table.
 You can tell nested arrays from single values, empty arrays
 from empty objects, and missing records from records with missing fields.
 
+* Spark SQL keeps nested decimals exact even when the data includes
+fields named `schema` and `values`.
+
 ## Jobs and schedules
 
 * `fabric_job_status()` can now look up a data pipeline run by ID without

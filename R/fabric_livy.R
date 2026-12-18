@@ -1304,6 +1304,23 @@ fabric_livy_is_sql_result <- function(value) {
 
 .fabric_livy_integer_types <- c("byte", "short", "int", "integer", "long", "bigint")
 
+# Ordinary Spark structs can themselves have fields called schema and values.
+# Only unwrap positional values when the descriptors match the declared fields.
+fabric_livy_struct_envelope <- function(value, fields) {
+  schema <- value[["schema"]]
+  cells <- value[["values"]]
+  if (length(value) != 2L || !is.list(schema) || !is.list(cells) ||
+      !is.null(names(schema)) || !is.null(names(cells)) ||
+      length(schema) != length(fields) || length(cells) != length(fields)) {
+    return(FALSE)
+  }
+  all(vapply(seq_along(fields), function(i) {
+    descriptor <- schema[[i]]
+    is.list(descriptor) && is.character(descriptor[["name"]]) &&
+      identical(descriptor[["name"]], fields[[i]][["name"]])
+  }, logical(1)))
+}
+
 # Restore exact numeric columns of a single Livy table or Spark SQL result.
 fabric_livy_restore_numeric_tokens <- function(value, lexical, livy_table) {
   if (!is.list(value) || !is.list(lexical)) {
@@ -1365,11 +1382,7 @@ fabric_livy_numeric_cell <- function(value, type, lexical = NULL) {
   if (!is.list(type) || !is.list(value) || is.null(kind)) {
     return(value)
   }
-  if (
-    identical(kind, "struct") &&
-      is.list(value[["schema"]]) &&
-      is.list(value[["values"]])
-  ) {
+  if (identical(kind, "struct") && fabric_livy_struct_envelope(value, type$fields)) {
     value["values"] <- list(fabric_livy_numeric_cell(value$values, type, lexical$values))
     return(value)
   }

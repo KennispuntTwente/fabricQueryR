@@ -3087,6 +3087,25 @@ test_that("invalid Livy code cannot allocate a session", {
   }
   expect_identical(requests, 0L)
 })
+test_that("struct fields named schema and values keep their own decimal types", {
+  decimal <- "12345678901234567890.123456789012345"
+  for (extra in c(FALSE, TRUE)) {
+    raw <- paste0(
+      '{"schema":{"type":"struct","fields":[{"name":"s","type":',
+      '{"type":"struct","fields":[',
+      '{"name":"schema","type":{"type":"array","elementType":"string"}},',
+      '{"name":"values","type":{"type":"array","elementType":"decimal(38,15)"}}',
+      if (extra) ',{"name":"amount","type":"decimal(38,15)"}',
+      ']}}]},"data":[[{"schema":["version","unit"],"values":[', decimal, ',null]',
+      if (extra) paste0(',"amount":', decimal),
+      '}]]}'
+    )
+    result <- fabric_livy_parse_sql_json(raw)$s[[1L]]
+    expect_identical(result$values, list(decimal, NULL))
+    if (extra) expect_identical(result$amount, decimal)
+  }
+})
+
 test_that("Livy restores decimal tokens in Fabric struct envelopes", {
   raw <- paste0(
     '{"schema":{"type":"struct","fields":[{"name":"s","type":',
