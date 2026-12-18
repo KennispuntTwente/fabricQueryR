@@ -157,7 +157,7 @@ fabric_kql_tables <- function(
 # Fabric may report an internal GUID in place of a database display name.
 # Reconcile comparable identities before replacing the listing's DatabaseName.
 kusto_check_database_names <- function(values, database, database_id, error_class) {
-  if (anyNA(values) || any(!nzchar(values))) {
+  if (anyNA(values) || !all(nzchar(values))) {
     .fabric_abort("Kusto returned an invalid database name", class = error_class)
   }
   ids <- unique(tolower(c(database_id, database, values)))

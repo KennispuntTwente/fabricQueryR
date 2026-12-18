@@ -53,7 +53,7 @@ fabric_table_reference <- function(table, schema = NULL, service = "onelake") {
   if (is.character(table)) return(list(name = table, schema = schema))
   record <- if (is.data.frame(table)) fabric_as_record(table) else table
   keys <- names(record)
-  if (!is.list(record) || is.null(keys) || anyNA(keys) || any(!nzchar(keys)) ||
+  if (!is.list(record) || is.null(keys) || anyNA(keys) || !all(nzchar(keys)) ||
       anyDuplicated(keys) || (!is.null(record[["id"]]) &&
         (!is.null(record[["type"]]) || !is.null(record[["displayName"]])))) {
     fabric_table_conflict("Expected a table name or a single table record.", service)
