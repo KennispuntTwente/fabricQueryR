@@ -1,0 +1,35 @@
+test_that("a rejected Livy poll leaves the original execution target and state intact", {
+  a <- "aaaaaaaa-1111-4111-8111-111111111111"
+  b <- "bbbbbbbb-2222-4222-8222-222222222222"
+  url <- "https://example.test/livy"
+  reply <- list(id = a, state = "starting")
+  local_mocked_bindings(fabric_livy_json = function(method, url, ...) {
+    if (method == "POST") {
+      expect_match(url, "/backing/repls/repl/statements$")
+      return(list(id = 1L, state = "running"))
+    }
+    reply
+  })
+  session <- fabric_livy_session_attach(url, a, high_concurrency = TRUE,
+                                        token = "offline", verbose = FALSE)
+  batch <- fabric_livy_batch_attach(url, a, token = "offline", verbose = FALSE)
+  reply <- list(id = toupper(a), state = "idle", sessionId = "backing", replId = "repl")
+  initial <- session$status()
+  for (change in list(list(id = b), list(sessionId = "other"), list(replId = "other"))) {
+    reply <- utils::modifyList(initial, change)
+    reply$state <- "dead"
+    expect_error(session$status(), class = "fabric_livy_protocol_error")
+    expect_identical(session$status(refresh = FALSE), initial)
+    expect_identical(session$state, "idle")
+  }
+  statement <- session$submit("SELECT 1", "sql")
+  reply <- list(id = 2L, state = "available")
+  expect_error(statement$status(), class = "fabric_livy_protocol_error")
+  expect_identical(statement$state, "running")
+  reply$id <- "1"
+  expect_identical(statement$status()$state, "available")
+  reply <- list(id = b, state = "dead")
+  expect_error(batch$status(), class = "fabric_livy_protocol_error")
+  expect_identical(batch$status(refresh = FALSE)$id, a)
+  expect_identical(batch$state, "starting")
+})

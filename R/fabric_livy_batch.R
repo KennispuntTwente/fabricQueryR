@@ -368,12 +368,14 @@ FabricLivyBatch <- R6::R6Class(
     status = function(refresh = TRUE, deadline = NULL) {
       fabric_livy_check_flag(refresh, "refresh")
       if (isTRUE(refresh)) {
-        self$response <- fabric_livy_json(
+        response <- fabric_livy_json(
           "GET",
           self$url,
           fabric_livy_handle_credential(private$credential_ref),
           deadline = deadline
         )
+        fabric_livy_validate_id(response[["id"]], self$id, "batch")
+        self$response <- response
         self$state <- self$response$state %||% self$state
       }
       self$response

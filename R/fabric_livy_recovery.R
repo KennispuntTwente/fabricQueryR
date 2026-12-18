@@ -428,6 +428,27 @@ fabric_livy_optional_count <- function(value, name) {
   as.integer(value)
 }
 
+# Polls can omit identifiers. Compare any returned ID before mutating a
+# live handle, including Livy's numeric statement IDs and Fabric GUIDs.
+fabric_livy_validate_id <- function(value, expected, kind) {
+  if (is.null(value)) return(invisible(NULL))
+  valid <- (is.character(value) || is.numeric(value)) && length(value) == 1L &&
+    !is.na(value) && nzchar(as.character(value))
+  if (valid && !is.null(expected)) {
+    value <- as.character(value)
+    expected <- as.character(expected)
+    valid <- identical(value, expected) ||
+      (fabric_is_guid(value) && identical(tolower(value), tolower(expected)))
+  }
+  if (!valid) {
+    .fabric_abort(
+      paste("Livy returned an invalid or conflicting", kind, "ID"),
+      class = "fabric_livy_protocol_error"
+    )
+  }
+  invisible(NULL)
+}
+
 fabric_livy_validate_attached_response <- function(response, id, kind) {
   if (
     !is.list(response) ||

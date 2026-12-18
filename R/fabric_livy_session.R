@@ -595,10 +595,23 @@ FabricLivySession <- R6::R6Class(
     # Copy fields from one Livy response onto the session and return that
     # response invisibly. Status-changing public methods use this after a call
     update = function(response) {
+      fabric_livy_validate_id(response[["id"]], self$id, "session")
+      if (self$high_concurrency) {
+        # The acquisition ID is distinct from the eventual execution target.
+        fabric_livy_validate_id(response[["sessionId"]], self$session_id, "backing session")
+        fabric_livy_validate_id(response[["replId"]], self$repl_id, "REPL")
+        if (is.null(self$session_id) &&
+            xor(is.null(response[["sessionId"]]), is.null(response[["replId"]]))) {
+          .fabric_abort(
+            "Livy returned an incomplete high-concurrency session and REPL pair",
+            class = "fabric_livy_protocol_error"
+          )
+        }
+      }
       self$response <- response
       self$state <- response$state %||% self$state
-      self$session_id <- response$sessionId %||% self$session_id
-      self$repl_id <- response$replId %||% self$repl_id
+      self$session_id <- response[["sessionId"]] %||% self$session_id
+      self$repl_id <- response[["replId"]] %||% self$repl_id
       invisible(response)
     },
 
@@ -825,7 +838,9 @@ FabricLivyStatement <- R6::R6Class(
         if (length(query)) {
           request$query <- query
         }
-        self$response <- do.call(fabric_livy_json, request)
+        response <- do.call(fabric_livy_json, request)
+        fabric_livy_validate_id(response[["id"]], self$id, "statement")
+        self$response <- response
         self$state <- self$response$state %||% self$state
       }
       self$response
