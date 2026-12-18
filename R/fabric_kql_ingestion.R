@@ -1258,11 +1258,24 @@ kusto_ingestion_status_record <- function(
     payload$details,
     requested = details_requested
   )
-  # Details can be partial, but no category can exceed its reported count.
-  detail_counts <- tabulate(
-    match(tolower(trimws(detail_rows$status)), tolower(documented)),
-    nbins = length(documented)
-  )
+  # Details can be partial. Check each supplied result before tabulate()
+  # can silently drop an unknown state and leave an apparent success.
+  categories <- match(tolower(trimws(detail_rows$status)), tolower(documented))
+  if (anyNA(categories)) {
+    kusto_ingestion_protocol_error("Kusto reported a missing or unknown source status")
+  }
+  detail_rows$status <- documented[categories]
+  present <- function(x) !is.na(x) & nzchar(trimws(x))
+  failure <- present(detail_rows$error_code) | present(detail_rows$failure_status)
+  if (any(failure & detail_rows$status != "Failed")) {
+    kusto_ingestion_protocol_error("Kusto reported failure fields for a source that did not fail")
+  }
+  reported <- tolower(detail_rows$source_id[present(detail_rows$source_id)])
+  submitted <- tolower(context$ingestion$sources$source_id)
+  if (anyDuplicated(reported) || (length(submitted) && !all(reported %in% submitted))) {
+    kusto_ingestion_protocol_error("Kusto reported duplicate or unrelated ingestion sources")
+  }
+  detail_counts <- tabulate(categories, nbins = length(documented))
   if (any(detail_counts > c(succeeded, failed, in_progress, canceled))) {
     kusto_ingestion_protocol_error(
       "Kusto ingestion counts conflict with the reported source statuses"

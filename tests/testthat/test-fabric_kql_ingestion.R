@@ -586,7 +586,6 @@ test_that("ingestion submission errors redact storage credentials", {
 })
 
 test_that("ingestion status redacts every storage credential suffix", {
-  source_id <- "11111111-1111-4111-8111-111111111111"
   secret_urls <- c(
     "https://account.blob.core.windows.net/c/a.csv;bare-account-key",
     paste0(
@@ -601,13 +600,15 @@ test_that("ingestion status redacts every storage credential suffix", {
       "item/Files/f.csv;impersonate"
     )
   )
+  source_ids <- sprintf("11111111-1111-4111-8111-%012d", seq_along(secret_urls))
   response <- kusto_ingestion_test_status(
-    succeeded = length(secret_urls),
+    failed = length(secret_urls),
     details = lapply(seq_along(secret_urls), function(index) {
       list(
-        sourceId = source_id,
+        sourceId = source_ids[[index]],
         url = secret_urls[[index]],
-        status = paste("Succeeded from", secret_urls[[index]]),
+        status = "Failed",
+        details = paste("Failed to load", secret_urls[[index]]),
         startTime = "2026-08-14T10:00:00Z",
         lastUpdated = "2026-08-14T10:01:00Z"
       )
@@ -626,6 +627,7 @@ test_that("ingestion status redacts every storage credential suffix", {
 
   status <- fabric_kql_ingestion_status(
     "operation;123",
+    error_on_failure = FALSE,
     cluster = "https://ingest-cluster.kusto.fabric.microsoft.com",
     database = "Telemetry",
     table = "Raw",
@@ -636,12 +638,12 @@ test_that("ingestion status redacts every storage credential suffix", {
   )
 
   expect_s3_class(status, "fabric_kql_ingestion_status")
-  expect_equal(status$state, "Succeeded")
+  expect_equal(status$state, "Failed")
   expect_true(status$complete)
-  expect_equal(status$succeeded, length(secret_urls))
+  expect_equal(status$failed, length(secret_urls))
   expect_s3_class(status$start_time, "POSIXct")
-  expect_equal(status$details$source_id, rep(source_id, length(secret_urls)))
-  displayed <- paste(status$details$url, status$details$status, collapse = " ")
+  expect_equal(status$details$source_id, source_ids)
+  displayed <- paste(status$details$url, status$details$message, collapse = " ")
   raw <- jsonlite::toJSON(status$raw, auto_unbox = TRUE)
   secrets <- c(
     "bare-account-key",
@@ -654,6 +656,7 @@ test_that("ingestion status redacts every storage credential suffix", {
   expect_false(any(vapply(secrets, grepl, logical(1), displayed, fixed = TRUE)))
   expect_false(any(vapply(secrets, grepl, logical(1), raw, fixed = TRUE)))
   expect_true(all(grepl("<redacted>", status$details$url, fixed = TRUE)))
+  expect_true(all(grepl("<redacted>", status$details$message, fixed = TRUE)))
   expect_equal(status$request_id, "status-request-id")
   expect_equal(audiences, "https://api.kusto.windows.net/.default")
   # libcurl versions differ in whether semicolons in paths stay escaped.
@@ -925,6 +928,32 @@ test_that("ingestion counts must cover the reported source statuses", {
     status("Succeeded", "Succeeded", "Succeeded"),
     class = "fabric_kql_ingestion_protocol_error"
   )
+})
+
+test_that("KQL ingestion checks each reported result before confirming success", {
+  id <- "aaaaaaaa-1111-4111-8111-111111111111"
+  other <- "bbbbbbbb-1111-4111-8111-111111111111"
+  context <- list(
+    id = "operation", expected_count = 2L,
+    ingestion = list(sources = tibble::tibble(source_id = c(id, other)))
+  )
+  check <- function(...) {
+    payload <- kusto_ingestion_test_status(succeeded = 2L, details = list(...))
+    kusto_ingestion_status_record(payload, context)
+  }
+  ok <- list(sourceId = toupper(id), status = "succeeded", errorCode = "", failureStatus = NULL)
+  expect_true(check(ok)$complete)
+  expect_true(check(ok, list(sourceId = other, status = "Succeeded"))$complete)
+  expect_error(check(ok, ok), class = "fabric_kql_ingestion_protocol_error")
+  for (bad in list(
+    list(sourceId = id),
+    list(status = "Rejected"),
+    list(status = "Succeeded", failureStatus = "Permanent"),
+    list(status = "Succeeded", errorCode = "BadRequest_MissingMappingFailure"),
+    list(status = "Succeeded", sourceId = "cccccccc-1111-4111-8111-111111111111")
+  )) {
+    expect_error(check(bad), class = "fabric_kql_ingestion_protocol_error")
+  }
 })
 
 test_that("malformed preview status responses raise protocol errors", {

@@ -88,8 +88,8 @@ This also applies to IDs nested in Spark arrays, maps, and structs.
 
 * `fabric_kql_write_table()` checks staging settings and column names
 before creating a table so an invalid write doesn't leave an empty table.
-If the reported totals disagree with individual file results, it flags
-the write as uncertain and keeps the staged OneLake files for review.
+If individual file results are unclear or conflict with the reported totals,
+it flags the write as uncertain and keeps the staged OneLake files for review.
 
 * KQL functions now catch conflicting database names and cluster addresses
 before you read, export, or write data in the wrong place. A table selected

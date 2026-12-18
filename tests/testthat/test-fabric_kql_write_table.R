@@ -1538,7 +1538,7 @@ test_that("conflicting KQL source statuses retain the staged files for recovery"
     fabric_kql_ingest = function(...) kql_write_test_ingestion(),
     fabric_kql_ingestion_status = function(...) {
       kusto_ingestion_status_record(
-        kusto_ingestion_test_status(succeeded = 1L, details = list(list(status = "Failed"))),
+        kusto_ingestion_test_status(succeeded = 1L, details = list(detail)),
         list(id = "operation", expected_count = 1L)
       )
     },
@@ -1547,14 +1547,19 @@ test_that("conflicting KQL source statuses retain the staged files for recovery"
       TRUE
     }
   )
-  error <- rlang::catch_cnd(fabric_kql_write_table(
-    "https://ingest-cluster.kusto.fabric.microsoft.com",
-    "Orders", data.frame(id = 1L), database = "Telemetry",
-    token = "test-token", storage_token = "storage-token"
-  ))
-  expect_s3_class(error, "fabric_kql_write_ambiguous")
-  expect_true(error$staging_retained)
-  expect_false(removed)
+  for (detail in list(
+    list(status = "Failed"), list(status = "Rejected"),
+    list(status = "Succeeded", failureStatus = "Permanent")
+  )) {
+    error <- rlang::catch_cnd(fabric_kql_write_table(
+      "https://ingest-cluster.kusto.fabric.microsoft.com",
+      "Orders", data.frame(id = 1L), database = "Telemetry",
+      token = "test-token", storage_token = "storage-token"
+    ))
+    expect_s3_class(error, "fabric_kql_write_ambiguous")
+    expect_true(error$staging_retained)
+    expect_false(removed)
+  }
 })
 
 test_that("Eventhouse writer retains its handle when the deadline is spent", {
