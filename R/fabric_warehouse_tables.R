@@ -222,22 +222,9 @@ fabric_warehouse_read_table <- function(
   retry_delay = 5,
   sql_token = NULL
 ) {
-  schema_supplied <- !missing(schema)
-  table_record <- fabric_as_record(table)
-  if (is.null(table_record) && is.list(table)) {
-    table_record <- table
-  }
-  if (!is.null(table_record)) {
-    table <- fabric_record_value(
-      table_record,
-      "name",
-      "table",
-      "displayName"
-    )
-    if (!schema_supplied) {
-      schema <- .fabric_sql_record_schema(table_record) %||% schema
-    }
-  }
+  reference <- fabric_table_reference(table, if (!missing(schema)) schema)
+  table <- reference$name
+  schema <- reference$schema %||% schema
 
   result <- match.arg(result)
   backend <- match.arg(backend)
@@ -307,7 +294,11 @@ fabric_warehouse_read_table <- function(
     require_sql = TRUE,
     argument = "warehouse"
   )
-  .fabric_onelake_table_storage(table_record, destination)
+  origin <- .fabric_onelake_table_owner(reference)
+  if (!is.null(origin$sql)) {
+    destination$sql <- .fabric_sql_item_target(destination$record)$sql
+  }
+  .fabric_onelake_table_storage(origin, destination)
 
   fabric_sql_query(
     server = destination$record,

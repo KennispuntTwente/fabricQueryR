@@ -112,9 +112,9 @@ fabric_onelake_table_exists <- function(
   storage_token = NULL
 ) {
   item_record <- fabric_as_record(item)
-  table_target <- .fabric_onelake_table_target(
-    table,
-    schema,
+  reference <- fabric_table_reference(table, schema)
+  table_target <- .fabric_onelake_table_identifiers(
+    reference,
     default_schema = fabric_record_value(
       item_record %||% list(),
       "defaultSchema",
@@ -137,7 +137,7 @@ fabric_onelake_table_exists <- function(
     table_api_base = table_api_base,
     storage_token = storage_token
   )
-  .fabric_onelake_table_storage(table, context)
+  .fabric_onelake_table_storage(.fabric_onelake_table_owner(reference), context)
   .fabric_onelake_exists(
     context,
     schema = table_target$schema,

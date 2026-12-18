@@ -180,11 +180,8 @@ fabric_mirrored_database_table <- function(
     table_api_base,
     storage_token
   )
-  .fabric_onelake_table_storage(table, context)
   table_target <- .fabric_onelake_table_target(
-    table,
-    schema,
-    context$default_schema
+    table, schema, context$default_schema, context = context
   )
   .fabric_onelake_table_detail(context, table_target)
 }
@@ -212,7 +209,6 @@ fabric_mirrored_database_read_table <- function(
   api_base = .fabric_api_base,
   storage_token = NULL
 ) {
-  schema_supplied <- !is.null(schema)
   context <- .fabric_mirrored_database_catalog_context(
     mirrored_database,
     workspace,
@@ -226,23 +222,13 @@ fabric_mirrored_database_read_table <- function(
     storage_token = storage_token
   )
   table_target <- .fabric_onelake_table_target(
-    table,
-    schema,
-    context$default_schema
+    table, schema, context$default_schema, context = context, use_storage = TRUE
   )
-  storage_target <- .fabric_onelake_table_storage(table, context)
-  if (!schema_supplied && !is.null(storage_target)) {
-    table_target <- storage_target
-  }
   fabric_onelake_read_delta_table(
     table_path = table_target$table,
     workspace_name = context$item_target$workspace_record %||% context$workspace_id,
     lakehouse_name = context$item_target$record,
-    schema = if (!schema_supplied && !is.null(storage_target)) {
-      table_target$schema %||% ""
-    } else {
-      table_target$schema
-    },
+    schema = table_target$schema,
     item_type = "MirroredDatabase",
     tenant_id = tenant_id,
     client_id = client_id,

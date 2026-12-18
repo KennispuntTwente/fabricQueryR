@@ -143,6 +143,9 @@ fabric_kql_tables <- function(
 
   # Carry the source with each row, including after subsetting or combining
   # listings. Keep the public columns and the original .show tables reply.
+  result$raw <- lapply(seq_len(nrow(result)), function(i) {
+    fabric_bind_table(result$raw[[i]], "kql", result$name[[i]], owner = target)
+  })
   result$schema_metadata <- lapply(result$schema_metadata, function(metadata) {
     attr(metadata, "fabric_kql_source") <- target
     metadata
@@ -342,18 +345,10 @@ fabric_kql_read_table <- function(
   token = NULL,
   auth_args = list()
 ) {
-  table_record <- fabric_as_record(table)
-  if (is.null(table_record) && is.list(table)) {
-    table_record <- table
-  }
-  if (!is.null(table_record)) {
-    kusto_validate_table_source(table_record, kusto_table_source(cluster, database))
-    table <- fabric_record_value(
-      table_record,
-      "name",
-      "table",
-      "displayName"
-    )
+  reference <- fabric_table_reference(table, kql = TRUE)
+  if (!is.null(reference$record)) {
+    kusto_validate_table_source(reference, kusto_table_source(cluster, database))
+    table <- reference$name
   }
   table <- kusto_ingestion_target_name(table, "table", "fabric_kql_read_error")
   kusto_read_columns(columns)
@@ -642,9 +637,9 @@ kusto_table_source <- function(cluster, database) {
   target
 }
 
-kusto_validate_table_source <- function(record, target) {
-  metadata <- fabric_table_metadata(record, "schema_metadata")
-  source <- attr(metadata, "fabric_kql_source", exact = TRUE)
+kusto_validate_table_source <- function(reference, target) {
+  record <- reference$record
+  source <- reference$owner
   kusto_validate_database(fabric_record_value(record, "database"), target$database)
   kusto_validate_database(source$database, target$database)
   canonical <- function(url) sub(":443/", "/", tolower(url), fixed = TRUE)

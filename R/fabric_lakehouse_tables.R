@@ -358,13 +358,14 @@ fabric_lakehouse_read_table <- function(
     )
   }
 
-  table_record <- fabric_as_record(table)
+  reference <- fabric_table_reference(table, schema)
+  table_record <- reference$record
   table_schema <- NULL
   storage_target <- NULL
   if (!is.null(table_record)) {
-    table <- fabric_record_value(table_record, "name", "table")
-    table_schema <- fabric_record_value(table_record, "schema")
-    origin <- .fabric_onelake_table_owner(table_record)
+    table <- reference$name
+    table_schema <- reference$schema
+    origin <- .fabric_onelake_table_owner(reference)
     is_name <- function(x) is.character(x) && length(x) == 1L && !fabric_is_guid(x)
     if ((is_name(lakehouse) || is_name(workspace)) &&
         any(fabric_is_guid(c(origin$item, origin$workspace)))) {
@@ -391,9 +392,7 @@ fabric_lakehouse_read_table <- function(
       workspace_id = fabric_item_workspace_id(lakehouse_record) %||%
         fabric_as_record(workspace)$id %||% workspace
     )
-    storage_target <- .fabric_onelake_table_storage(
-      table_record, target, lakehouse_read = TRUE, origin = origin
-    )
+    storage_target <- .fabric_onelake_table_storage(origin, target, lakehouse_read = TRUE)
     if (!schema_supplied && !is.null(storage_target)) {
       table <- storage_target$table
       # An explicit empty schema keeps a physical Tables/<name> location.
@@ -402,7 +401,7 @@ fabric_lakehouse_read_table <- function(
       # For a schema-less Lakehouse, dbo exists only in the catalog. A
       # shortcut's source or a name-based URI may not identify a local path.
       enabled <- .fabric_lakehouse_schema_enabled(lakehouse_record) %||%
-        table_record[["schema_metadata"]][["lakehouse_schema_enabled"]]
+        fabric_table_metadata(table_record, "schema_metadata")[["lakehouse_schema_enabled"]]
       if (is.null(enabled)) {
         credential <- fabric_credential(tenant_id, client_id, token, auth_args)
         if (!credential$type %in% c("AzureAuth", "callback")) {
@@ -1231,7 +1230,10 @@ fabric_lakehouse_write_table <- function(
     updated_at = .fabric_onelake_epoch_ms(record$updated_at),
     columns = record$columns %||% list(),
     schema_metadata = schema_record,
-    raw = record,
+    raw = fabric_bind_table(
+      record, "onelake", as.character(record$name), as.character(resolved_schema),
+      list(item_id = item_id, workspace_id = workspace_id)
+    ),
     fabric_raw = fabric_record
   )
 }

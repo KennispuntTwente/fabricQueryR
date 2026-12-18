@@ -139,10 +139,15 @@ fabric_sql_read_table <- function(
   token = NULL,
   ...
 ) {
-  table_target <- .fabric_sql_table_target(table, schema)
-  destination <- .fabric_sql_item_target(server)
-  if (!is.null(destination)) {
-    .fabric_onelake_table_storage(table, destination)
+  reference <- fabric_table_reference(table, schema)
+  table_target <- list(table = reference$name, schema = reference$schema %||% "dbo")
+  .fabric_sql_name(table_target$table, "table")
+  .fabric_sql_name(table_target$schema, "schema")
+  if (!is.null(reference$record)) {
+    destination <- .fabric_sql_item_target(
+      server, database, match.arg(target_type), list(...)[["port"]]
+    )
+    .fabric_onelake_table_storage(.fabric_onelake_table_owner(reference), destination)
   }
   columns <- .fabric_sql_projection(columns)
   .fabric_sql_limit(limit)
@@ -244,8 +249,8 @@ fabric_sql_read_table <- function(
     )
   }
 
-  # A database override may point at a different catalog on the same server.
-  target <- if (is.null(database)) .fabric_sql_item_target(server)
+  target <- .fabric_sql_item_target(server, database, target_type, dots[["port"]])
+  owner <- target[c("item_id", "workspace_id", "sql")]
   rows <- lapply(seq_len(nrow(objects)), function(index) {
     object <- objects[index, , drop = FALSE]
     object_columns <- list()
@@ -265,13 +270,11 @@ fabric_sql_read_table <- function(
     } else {
       NA_character_
     }
-    raw <- as.list(object)
-    if (!is.null(target)) {
-      attr(raw, "fabric_sql_source") <- target[c("item_id", "workspace_id")]
-    }
+    name <- as.character(object$object_name[[1L]])
+    schema_name <- as.character(object$schema_name[[1L]])
     list(
-      name = as.character(object$object_name[[1L]]),
-      schema = as.character(object$schema_name[[1L]]),
+      name = name,
+      schema = schema_name,
       full_name = paste(
         object$schema_name[[1L]],
         object$object_name[[1L]],
@@ -280,7 +283,7 @@ fabric_sql_read_table <- function(
       type = as.character(object$object_type[[1L]]),
       definition = definition,
       columns = object_columns,
-      raw = raw
+      raw = fabric_bind_table(as.list(object), "sql", name, schema_name, owner)
     )
   })
   .fabric_sql_object_tibble(rows)
@@ -463,64 +466,23 @@ fabric_sql_read_table <- function(
   )
 }
 
-.fabric_sql_item_target <- function(server) {
+.fabric_sql_item_target <- function(server, database = NULL, target_type = "auto", port = NULL) {
   record <- fabric_as_record(server)
-  if (is.null(record)) return(NULL)
+  info <- fabric_sql_connection_info(server, database, target_type, port)
+  # An override can select a different catalog on the item's server.
+  # Only keep Fabric IDs when they describe the actual SQL destination.
+  if (!is.null(record) && (!is.null(database) || !is.null(port))) {
+    default <- fabric_sql_connection_info(record, target_type = target_type)
+    if (!identical(default$database, info$database) || default$port != info$port) {
+      record <- NULL
+    }
+  }
   list(
     record = record,
     item_id = fabric_record_value(record, "id"),
-    workspace_id = fabric_item_workspace_id(record)
+    workspace_id = fabric_item_workspace_id(record),
+    sql = list(server = tolower(info$server), port = info$port, database = info$database)
   )
-}
-
-.fabric_sql_record_schema <- function(record) {
-  # A malformed or ambiguous schema must never redirect a read to dbo.
-  values <- list(record[["schema"]], record[["schema_name"]])
-  values <- Filter(Negate(is.null), values)
-  for (value in values) {
-    .fabric_sql_name(value, "schema")
-  }
-  if (length(values) == 2L && values[[1L]] != values[[2L]]) {
-    .fabric_abort(
-      "Conflicting schema and schema_name in table record",
-      class = "fabric_sql_table_error"
-    )
-  }
-  fabric_record_value(record, "schema", "schema_name")
-}
-
-.fabric_sql_table_target <- function(table, schema) {
-  record <- fabric_as_record(table)
-  if (is.null(record) && is.list(table) && !is.data.frame(table)) {
-    keys <- names(table)
-    if (
-      !is.null(keys) &&
-        !anyNA(keys) &&
-        all(nzchar(keys)) &&
-        !anyDuplicated(keys)
-    ) {
-      for (key in intersect(
-        keys,
-        c("name", "table", "displayName", "schema", "schema_name")
-      )) {
-        if (!is.null(table[[key]])) {
-          .fabric_sql_name(
-            table[[key]],
-            if (startsWith(key, "schema")) "schema" else "table"
-          )
-        }
-      }
-      record <- table
-    }
-  }
-  if (!is.null(record)) {
-    table <- fabric_record_value(record, "name", "table", "displayName")
-    schema <- schema %||% .fabric_sql_record_schema(record)
-  }
-  .fabric_sql_name(table, "table")
-  schema <- schema %||% "dbo"
-  .fabric_sql_name(schema, "schema")
-  list(table = table, schema = schema)
 }
 
 .fabric_sql_projection <- function(columns) {

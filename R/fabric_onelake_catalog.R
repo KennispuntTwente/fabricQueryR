@@ -170,11 +170,8 @@ fabric_lakehouse_table <- function(
     argument = "lakehouse",
     storage_token = storage_token
   )
-  .fabric_onelake_table_storage(table, context)
   table_target <- .fabric_onelake_table_target(
-    table,
-    schema,
-    default_schema = context$default_schema
+    table, schema, default_schema = context$default_schema, context = context
   )
   fabric_records <- if (enrich_fabric) {
     .fabric_lakehouse_fabric_inventory(
@@ -220,11 +217,8 @@ fabric_warehouse_table <- function(
     argument = "warehouse",
     storage_token = storage_token
   )
-  .fabric_onelake_table_storage(table, context)
   table_target <- .fabric_onelake_table_target(
-    table,
-    schema,
-    default_schema = "dbo"
+    table, schema, default_schema = "dbo", context = context
   )
   .fabric_onelake_table_detail(context, table_target)
 }
@@ -445,50 +439,73 @@ fabric_warehouse_table <- function(
   )
 }
 
-.fabric_onelake_table_target <- function(table, schema, default_schema) {
-  record <- fabric_as_record(table)
-  if (is.null(record) && is.list(table)) {
-    record <- table
+.fabric_onelake_table_target <- function(
+  table, schema, default_schema, context = NULL, use_storage = FALSE
+) {
+  reference <- fabric_table_reference(table, schema)
+  if (!is.null(context)) {
+    storage <- .fabric_onelake_table_storage(.fabric_onelake_table_owner(reference), context)
+    if (use_storage && is.null(schema) && !is.null(storage)) {
+      return(list(table = storage$table, schema = storage$schema %||% ""))
+    }
   }
-  if (!is.null(record)) {
-    table <- fabric_record_value(record, "name", "table", "displayName")
-    schema <- schema %||% fabric_record_value(record, "schema", "schema_name")
-  }
+  .fabric_onelake_table_identifiers(reference, default_schema)
+}
+
+.fabric_onelake_table_identifiers <- function(reference, default_schema) {
+  table <- reference$name
+  schema <- reference$schema %||% default_schema %||% "dbo"
   .fabric_lakehouse_nonempty(table, "table")
-  schema <- schema %||% default_schema %||% "dbo"
   .fabric_lakehouse_nonempty(schema, "schema")
   list(table = table, schema = schema)
 }
 
 # Catalog ownership takes precedence over a shortcut's physical location.
-.fabric_onelake_table_owner <- function(table) {
-  record <- if (is.data.frame(table)) fabric_as_record(table) else table
-  if (!is.list(record)) {
-    return(NULL)
-  }
+.fabric_onelake_table_owner <- function(reference) {
+  record <- reference$record
+  if (is.null(record)) return(NULL)
   storage <- .fabric_onelake_table_storage_target(record)
   metadata <- fabric_table_metadata(record, "schema_metadata")
   raw <- fabric_table_metadata(record, "raw")
-  source <- attr(raw, "fabric_sql_source", exact = TRUE)
-  catalog <- if (is.list(metadata)) fabric_record_value(metadata, "item_id", "catalog_name")
-  owner <- if (is.list(metadata)) fabric_record_value(metadata, "workspace_id")
+  source <- reference$owner
+  if (is.list(metadata)) {
+    for (field in c("item_id", "workspace_id")) {
+      if (!is.null(source[[field]]) && !is.null(metadata[[field]]) &&
+          !identical(tolower(metadata[[field]]), tolower(source[[field]]))) {
+        fabric_table_conflict("Conflicting owners in the table metadata.")
+      }
+    }
+  }
+  catalog <- source$item_id %||%
+    if (is.list(metadata)) fabric_record_value(metadata, "item_id", "catalog_name")
+  owner <- source$workspace_id %||%
+    if (is.list(metadata)) fabric_record_value(metadata, "workspace_id")
   if (is.null(catalog) && is.list(raw)) {
     catalog <- fabric_record_value(raw, "catalog_name")
   }
-  catalog <- catalog %||% fabric_record_value(record, "catalog_name") %||% source$item_id
-  owner <- owner %||% source$workspace_id
+  catalog <- catalog %||% fabric_record_value(record, "catalog_name")
   list(
     item = catalog %||% storage$item,
     workspace = owner %||% if (is.null(catalog)) storage$workspace,
+    sql = source$sql,
     storage = storage
   )
 }
 
 .fabric_onelake_table_storage <- function(
-  table, target, lakehouse_read = FALSE, origin = .fabric_onelake_table_owner(table)
+  origin, target, lakehouse_read = FALSE
 ) {
-  if (is.null(origin)) {
-    return(NULL)
+  if (is.null(origin)) return(NULL)
+  if (!is.null(origin$sql)) {
+    if (!is.null(target$sql)) {
+      if (!identical(origin$sql, target$sql)) {
+        fabric_table_conflict("The table belongs to a different SQL endpoint or database.")
+      }
+      # Server strings have no Fabric IDs. The full SQL coordinates must match.
+      if (is.null(target$item_id) || is.null(origin$item)) return(NULL)
+    } else if (is.null(origin$item)) {
+      fabric_table_conflict("Cannot verify a SQL catalog against this OneLake item.")
+    }
   }
   record <- target$record %||% target$item_target$record %||%
     target$item_target$lakehouse_record
