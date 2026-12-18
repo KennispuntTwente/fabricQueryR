@@ -39,6 +39,10 @@ rows <- model$dax_query(
 head(rows)
 ```
 
+For large results, check the expected row count or split the query into
+smaller date ranges. With the default JSON format, Power BI can stop
+returning rows at 15 MB without reporting an error.
+
 Query the semantic model when you want its measures and relationships,
 or need the same business definition used by a report. Query the
 Warehouse or Lakehouse instead when you need the underlying source rows

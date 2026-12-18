@@ -199,7 +199,9 @@ across several calls, use <code><a href="fabric_livy_session.html">fabric_livy_s
 <p>When an array mixes individual values with nested arrays, the nested
 arrays stay as lists. For an array of records, the <code>null_rows</code> attribute
 gives the positions of JSON <code>null</code> rows, so you can distinguish them from
-records with missing fields.</p>
+records with missing fields. Positions follow row selection with <code>[</code>
+and 'dplyr' row slices. Check them before combining separate results,
+as operations without a row index can discard this attribute.</p>
     </div>
     <div class="section level2">
     <h2 id="tabular-column-names">Tabular column names<a class="anchor" aria-label="anchor" href="#tabular-column-names"></a></h2>

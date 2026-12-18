@@ -27,6 +27,10 @@
 - Spark SQL keeps nested decimals exact even when the data includes
   fields named `schema` and `values`.
 
+- Both Livy table formats now raise an error when Spark reports a
+  truncated result. You can inspect the rows it returned in
+  `partial_data`.
+
 ### Jobs and schedules
 
 - Scheduling examples use a future start and leave the schedule disabled
@@ -81,9 +85,9 @@
   override. To look up the same name elsewhere, pass `row$name` and the
   desired schema.
 
-- Discovery and catalog searches now match field names exactly so a
-  field like `workspaceIdentifier` can’t change which workspace you
-  connect to.
+- Discovery, catalog searches, and jobs started by name now match field
+  names exactly so similarly named fields can’t redirect a connection or
+  run.
 
 - KQL checks the database and table before using a returned schema.
   Ingestion handles retain the submitting item’s IDs. Resetting R’s
@@ -146,8 +150,8 @@
   checks staging settings and column names before creating a table so an
   invalid write doesn’t leave an empty table. When staging in OneLake,
   each write reserves a new folder so cleanup leaves existing files
-  alone. If Kusto reports unexpected files or conflicting results, the
-  staged files stay available for review.
+  alone. If Kusto reports unexpected files, invalid file counts, or
+  conflicting results, the staged files stay available for review.
 
 - KQL functions now catch conflicting database names and cluster
   addresses before you read, export, or write data in the wrong place. A
@@ -165,6 +169,9 @@
   [`fabric_graphql_collect()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_graphql_collect.md)
   convert large JSON results to tibbles faster.
 
+- The DAX guide explains how to check for missing rows when Power BI
+  reaches its 15 MB limit for JSON results.
+
 - [`fabric_graphql_collect()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_graphql_collect.md)
   now flags a path to a single object so its fields don’t end up as
   separate rows.
@@ -179,6 +186,10 @@
   warnings about partial name matches as errors.
 
 ### JSON results
+
+- GraphQL and Livy now keep track of missing records when you filter or
+  reorder rows, so you can still tell them apart from records with
+  missing fields.
 
 - Long text in a result no longer causes later IDs and decimal values to
   lose digits.
@@ -199,9 +210,10 @@
   require a single write mode. Shortcuts also require a single conflict
   policy.
 
-- Lakehouse reads, loads, and writes now look up the same default schema
-  when you supply a name, ID, or lightweight discovery result. You can
-  also mix names and IDs when reading a listed table or choosing a
+- Lakehouse reads, loads, and writes now use the same default schema
+  whether you supply a name, ID, or lightweight discovery result, even
+  after converting the result to a list or a single-row data frame. You
+  can also mix names and IDs when reading a listed table or choosing a
   schema. With a fixed OneLake token, use both IDs and supply the
   schema, or pass a detailed Lakehouse. In Lakehouses without schemas,
   listed tables and shortcuts open directly under `Tables/`, even when
