@@ -110,3 +110,41 @@ test_that("Power BI requires a refresh resource when it supplies a Location", {
   location <- paste0(parent, "/refreshes/", h$id, "/?detail=true")
   expect_identical(.pbi_refresh_response_id(list(location = location), h), h$id)
 })
+
+test_that("history recovery needs the exact activity ID and the submitted owner", {
+  withr::local_options(list(warnPartialMatchDollar = TRUE, fabricqueryr.job.recovery_timeout = 1))
+  now <- as.POSIXct("2026-08-30 12:00:00", tz = "UTC")
+  item <- job_test_item()
+  match <- list(
+    id = operation_test_id, jobType = "Execute", workspaceId = item$workspaceId,
+    itemId = item$id, rootActivityId = job_test_id, startTimeUtc = "2026-08-30T12:00:00Z"
+  )
+  local_mocked_bindings(
+    .fabric_job_request = function(...) list(
+      status_code = 202L, location = "/jobs/instances?jobType=Execute", activity_id = job_test_id
+    ),
+    .httr2_collection = function(..., deadline = NULL) {
+      if (is.null(deadline)) list() else list(row)
+    }
+  )
+  run <- function() fabric_job_run(
+    item, parameters = list(label = "test"), token = "offline",
+    .now = function() now, .sleep = function(seconds) { now <<- now + seconds }
+  )
+  row <- match
+  expect_identical(run()$id, operation_test_id)
+  for (field in c("workspaceId", "workspace_id", "itemId", "item_id", "job_type")) {
+    row <- match
+    row[[field]] <- operation_test_id
+    expect_error(run(), class = "fabric_job_accepted_unresolved")
+    schedule <- scheduler_test_response()
+    schedule[[field]] <- operation_test_id
+    expect_error(.fabric_job_schedule_record(schedule, job_test_handle()),
+                 class = "fabric_job_schedule_protocol_error")
+  }
+  for (field in c("id", "jobType", "rootActivityId", "startTimeUtc")) {
+    row <- match
+    names(row)[names(row) == field] <- paste0(field, "Backup")
+    expect_error(run(), class = "fabric_job_accepted_unresolved")
+  }
+})

@@ -937,6 +937,7 @@ print.fabric_job_schedule <- function(x, ...) {
 
 .fabric_job_schedule_record <- function(body, context) {
   .fabric_job_guid(body[["id"]], "schedule ID")
+  .fabric_job_validate_response_owner(body, context, schedule = TRUE)
   .fabric_schedule_flag(body$enabled, "schedule enabled")
   configuration <- body$configuration
   configuration_names <- names(configuration)

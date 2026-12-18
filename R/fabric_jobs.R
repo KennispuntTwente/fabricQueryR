@@ -390,14 +390,7 @@ fabric_job_run <- function(
   expected$job_type <- route$job_type
   tryCatch({
     .fabric_job_validate_owner(expected, fabric_route_scope(location_path), response = TRUE)
-    for (fields in list(
-      c("workspaceId", "itemId", "jobType"), c("workspace_id", "item_id", "job_type")
-    )) {
-      .fabric_job_validate_owner(expected, list(
-        workspace_id = body[[fields[1L]]], item_id = body[[fields[2L]]],
-        job_type = body[[fields[3L]]]
-      ), response = TRUE)
-    }
+    .fabric_job_validate_response_owner(body, expected)
   }, fabric_job_protocol_error = function(error) {
     .fabric_job_recovery_abort(result, target, route, conditionMessage(error), parent = error)
   })
@@ -539,39 +532,22 @@ fabric_job_run <- function(
             !is.na(value) &&
             nzchar(value)
         }
-        if (
-          !is.list(record) ||
-            !scalar_text(record$id) ||
-            !fabric_is_guid(record$id) ||
-            tolower(record$id) %in% baseline_ids
-        ) {
+        if (!is.list(record) || !valid_id(record[["id"]]) ||
+            tolower(record[["id"]]) %in% baseline_ids ||
+            !scalar_text(record[["jobType"]])) {
           return(FALSE)
         }
-        if (
-          !is.null(record$itemId) &&
-            (!scalar_text(record$itemId) ||
-              !identical(tolower(record$itemId), tolower(target$item_id)))
-        ) {
-          return(FALSE)
-        }
-        if (
-          !scalar_text(record$jobType) ||
-            !identical(
-              .fabric_job_run_type(record$jobType, target$item_type),
-              .fabric_job_run_type(route$job_type, target$item_type)
-            )
-        ) {
-          return(FALSE)
-        }
-        if (
-          !is.null(record$invokeType) &&
-            (!scalar_text(record$invokeType) ||
-              !identical(tolower(record$invokeType), "manual"))
-        ) {
+        matches_owner <- tryCatch(
+          .fabric_job_validate_response_owner(record, expected),
+          fabric_job_protocol_error = function(error) FALSE
+        )
+        if (!matches_owner) return(FALSE)
+        invoke <- record[["invokeType"]]
+        if (!is.null(invoke) && (!scalar_text(invoke) || !identical(tolower(invoke), "manual"))) {
           return(FALSE)
         }
         started <- try(
-          .fabric_job_time(record$startTimeUtc %||% record$startTime),
+          .fabric_job_time(record[["startTimeUtc"]] %||% record[["startTime"]]),
           silent = TRUE
         )
         !inherits(started, "try-error") &&
@@ -584,7 +560,7 @@ fabric_job_run <- function(
     )
     correlated <- Filter(
       function(record) {
-        root_id <- record$rootActivityId
+        root_id <- record[["rootActivityId"]]
         valid_id(root_id) && tolower(root_id) %in% correlation_ids
       },
       matches
@@ -3007,14 +2983,29 @@ print.fabric_job_instance <- function(x, ...) {
   value
 }
 
+# Submission, recovery and polling must agree on which item owns a run.
+.fabric_job_validate_response_owner <- function(body, expected, schedule = FALSE) {
+  for (fields in list(
+    c("workspaceId", "itemId", "jobType"), c("workspace_id", "item_id", "job_type")
+  )) {
+    scope <- list(
+      workspace_id = body[[fields[1L]]], item_id = body[[fields[2L]]],
+      job_type = body[[fields[3L]]]
+    )
+    .fabric_job_validate_owner(expected, scope, response = TRUE, schedule = schedule)
+  }
+  invisible(TRUE)
+}
+
 # Older records can lack owner fields. Check each available identifier
 # before using the handle's route or sending a schedule to another item.
-.fabric_job_validate_owner <- function(handle, target, response = FALSE) {
+.fabric_job_validate_owner <- function(
+  handle, target, response = FALSE, schedule = inherits(handle, "fabric_job_schedule")
+) {
   labels <- c(
     id = "job instance", workspace_id = "workspace", item_id = "item",
     item_type = "item type", job_type = "job type"
   )
-  schedule <- inherits(handle, "fabric_job_schedule")
   normalize <- function(value, field) {
     if (!is.character(value) || length(value) != 1L || is.na(value)) {
       return(NULL)
@@ -3038,7 +3029,10 @@ print.fabric_job_instance <- function(x, ...) {
       if (response) {
         .fabric_abort(
           sprintf("Fabric returned a different %s than requested", labels[[field]]),
-          class = c("fabric_job_protocol_error", "fabric_job_error")
+          class = c(
+            if (schedule) "fabric_job_schedule_protocol_error",
+            "fabric_job_protocol_error", "fabric_job_error"
+          )
         )
       }
       kind <- if (schedule) "schedule" else "job"
@@ -3103,15 +3097,9 @@ print.fabric_job_instance <- function(x, ...) {
     context$job$job_type <- "Pipeline"
     context$job$route <- "core"
   }
-  .fabric_job_validate_owner(
-    context,
-    list(
-      id = body[["id"]], workspace_id = body[["workspaceId"]],
-      item_id = body[["itemId"]], job_type = body[["jobType"]]
-    ),
-    response = TRUE
-  )
-  status <- body$status
+  .fabric_job_validate_owner(context, list(id = body[["id"]]), response = TRUE)
+  .fabric_job_validate_response_owner(body, context)
+  status <- body[["status"]]
   if (
     !is.character(status) ||
       length(status) != 1L ||
@@ -3153,7 +3141,7 @@ print.fabric_job_instance <- function(x, ...) {
       job_type = body[["jobType"]] %||% context$job_type,
       invoke_type = body$invokeType,
       status = status,
-      root_activity_id = body$rootActivityId,
+      root_activity_id = body[["rootActivityId"]],
       start_time = .fabric_job_time(body$startTimeUtc %||% body$startTime),
       end_time = .fabric_job_time(body$endTimeUtc %||% body$endTime),
       failure_reason = failure_reason,
