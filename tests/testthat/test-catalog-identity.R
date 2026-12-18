@@ -49,3 +49,37 @@ test_that("discovery cannot substitute a similarly prefixed field for an ID or e
   private <- "https://workspace.z13.api.fabric.microsoft.com/v1"
   expect_identical(fabric_enrich_private_sql_target(lake, NULL, private), lake)
 })
+
+test_that("catalog searches require exact item and workspace identity fields", {
+  withr::local_options(list(warnPartialMatchDollar = TRUE))
+  local_mocked_bindings(.httr2_json = function(...) list(value = list(entry)))
+  for (field in c("id", "type", "displayName", "hierarchy")) {
+    entry <- catalog_test_entry()
+    names(entry)[names(entry) == field] <- paste0(field, "Backup")
+    expect_error(fabric_catalog_search(token = "offline"), class = "fabric_catalog_protocol_error")
+  }
+  entry <- catalog_test_entry()
+  names(entry$hierarchy$workspace)[1] <- "identifier"
+  expect_error(fabric_catalog_search(token = "offline"), class = "fabric_catalog_protocol_error")
+  entry <- catalog_test_entry()
+  names(entry$hierarchy) <- "workspaceBackup"
+  expect_error(fabric_catalog_search(token = "offline"), class = "fabric_catalog_protocol_error")
+})
+
+test_that("context enrichment ignores similarly named workspace fields", {
+  withr::local_options(list(warnPartialMatchDollar = TRUE))
+  item <- list(
+    id = catalog_test_item_id, type = "Notebook", displayName = "Test",
+    workspaceIdentifier = catalog_test_item_id, workspaceTypeOld = "Personal",
+    workspaceApiEndpointOld = "https://old.example"
+  )
+  for (alias in list(NULL, catalog_test_workspace_id)) {
+    item$workspace_id <- alias
+    result <- fabric_item(catalog_test_workspace_id, item, detail = FALSE,
+                          output = "list", token = "offline")
+    expect_identical(result[["workspaceId"]], catalog_test_workspace_id)
+    expect_identical(result[["workspaceIdentifier"]], catalog_test_item_id)
+    expect_null(result[["workspaceType"]])
+    expect_null(result[["workspaceApiEndpoint"]])
+  }
+})

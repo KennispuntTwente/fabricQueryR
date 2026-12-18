@@ -516,12 +516,12 @@ fabric_item <- function(
     # Catalog records carry the workspace endpoint even when the caller
     # supplies only its ID. Keep it through a fresh Core lookup with include.
     if (
-      !api_base_supplied && !is.null(supplied$workspaceApiEndpoint) &&
+      !api_base_supplied && !is.null(supplied[["workspaceApiEndpoint"]]) &&
         is.null(fabric_record_value(
           ws$raw, "apiEndpoint", "api_endpoint", "workspaceApiEndpoint"
         ))
     ) {
-      ws$raw$apiEndpoint <- supplied$workspaceApiEndpoint
+      ws$raw$apiEndpoint <- supplied[["workspaceApiEndpoint"]]
       base <- fabric_workspace_api_base(ws$raw, base)
     }
   }
@@ -558,7 +558,7 @@ fabric_item <- function(
         credential = credential,
         audience = .fabric_audience$fabric
       )
-      fabric_validate_discovery_identity(record, list(id = item_id, type = supplied$type))
+      fabric_validate_discovery_identity(record, list(id = item_id, type = supplied[["type"]]))
     } else {
       req <- httr2::request(
         paste0(base, "/workspaces/", ws$id, "/items")
@@ -586,18 +586,18 @@ fabric_item <- function(
     previous = supplied
   )
   record <- fabric_add_workspace_endpoints(record, ws, previous = supplied)
-  if (!is.null(type) && !identical(tolower(record$type), tolower(type))) {
+  if (!is.null(type) && !identical(tolower(record[["type"]]), tolower(type))) {
     .fabric_abort(
       sprintf(
         "Item '%s' has type '%s', not '%s'",
-        record$displayName %||% record$id,
-        record$type,
+        record[["displayName"]] %||% record[["id"]],
+        record[["type"]],
         type
       )
     )
   }
   if (is.null(detail)) {
-    detail <- !identical(tolower(record$type %||% ""), "userdatafunction")
+    detail <- !identical(tolower(record[["type"]] %||% ""), "userdatafunction")
   }
   record <- if (isTRUE(detail)) {
     tryCatch(
@@ -927,18 +927,18 @@ fabric_typed_item_list <- function(workspace, .type, .detail, ...) {
 fabric_add_workspace_endpoints <- function(record, workspace, previous = NULL) {
   record$workspaceApiEndpoint <- fabric_record_value(
     workspace$raw, "apiEndpoint", "api_endpoint", "workspaceApiEndpoint"
-  ) %||% record$workspaceApiEndpoint
-  onelake <- workspace$raw$oneLakeEndpoints %||%
-    workspace$raw$one_lake_endpoints
+  ) %||% record[["workspaceApiEndpoint"]]
+  onelake <- workspace$raw[["oneLakeEndpoints"]] %||%
+    workspace$raw[["one_lake_endpoints"]]
   if (is.list(onelake)) {
     record$workspaceOneLakeEndpoints <- onelake
-    record$workspaceOneLakeDfsEndpoint <- onelake$dfsEndpoint %||%
-      onelake$dfs_endpoint
+    record$workspaceOneLakeDfsEndpoint <- onelake[["dfsEndpoint"]] %||%
+      onelake[["dfs_endpoint"]]
   } else if (!is.null(previous)) {
     record$workspaceOneLakeDfsEndpoint <- onelake_record_dfs_endpoint(record) %||%
       onelake_record_dfs_endpoint(previous)
-    record$workspaceOneLakeEndpoints <- record$workspaceOneLakeEndpoints %||%
-      previous$workspaceOneLakeEndpoints
+    record$workspaceOneLakeEndpoints <- record[["workspaceOneLakeEndpoints"]] %||%
+      previous[["workspaceOneLakeEndpoints"]]
   }
   record
 }
@@ -1034,31 +1034,31 @@ fabric_add_workspace_context <- function(
   previous = NULL
 ) {
   # A fresh Core item can omit the workspace details from an earlier lookup.
-  record$workspaceId <- record$workspaceId %||% workspace$id
-  record$workspaceDisplayName <- record$workspaceDisplayName %||%
+  record$workspaceId <- record[["workspaceId"]] %||% workspace[["id"]]
+  record$workspaceDisplayName <- record[["workspaceDisplayName"]] %||%
     fabric_record_value(workspace, "displayName") %||%
-    previous$workspaceDisplayName %||% workspace$displayName
-  record$workspaceType <- record$workspaceType %||%
+    previous[["workspaceDisplayName"]] %||% workspace[["displayName"]]
+  record$workspaceType <- record[["workspaceType"]] %||%
     fabric_record_value(workspace$raw, "type", "workspaceType") %||%
-    previous$workspaceType
-  record$workspaceTenantId <- record$workspaceTenantId %||%
+    previous[["workspaceType"]]
+  record$workspaceTenantId <- record[["workspaceTenantId"]] %||%
     fabric_record_value(workspace$raw, "tenantId", "tenant_id") %||%
-    previous$workspaceTenantId
-  record$workspaceOwner <- record$workspaceOwner %||%
+    previous[["workspaceTenantId"]]
+  record$workspaceOwner <- record[["workspaceOwner"]] %||%
     fabric_record_value(
       workspace$raw,
       "ownerUserPrincipalName",
       "userPrincipalName",
       "ownerId",
       "userId"
-    ) %||% previous$workspaceOwner
-  personal <- tolower(record$workspaceType %||% "") %in%
+    ) %||% previous[["workspaceOwner"]]
+  personal <- tolower(record[["workspaceType"]] %||% "") %in%
     c("personal", "personalgroup")
   if (personal) {
     record$workspaceTenantId <- personal_workspace_tenant_id %||%
-      record$workspaceTenantId
+      record[["workspaceTenantId"]]
     record$workspaceOwner <- personal_workspace_owner %||%
-      record$workspaceOwner
+      record[["workspaceOwner"]]
   }
   record
 }
@@ -1332,8 +1332,8 @@ fabric_resolve_workspace <- function(
     }
     return(list(
       id = supplied_id,
-      displayName = supplied$displayName %||%
-        supplied$workspaceDisplayName %||%
+      displayName = supplied[["displayName"]] %||%
+        supplied[["workspaceDisplayName"]] %||%
         NA_character_,
       raw = supplied,
       api_base = if (isTRUE(use_workspace_endpoint)) {
@@ -1395,8 +1395,8 @@ fabric_resolve_workspace <- function(
   # Build workspace context from the validated values required by the next step
 
   list(
-    id = record$id,
-    displayName = record$displayName,
+    id = record[["id"]],
+    displayName = record[["displayName"]],
     raw = record,
     api_base = if (isTRUE(use_workspace_endpoint)) {
       fabric_workspace_api_base(record, api_base)
@@ -1411,7 +1411,7 @@ fabric_resolve_workspace <- function(
 fabric_unique_name <- function(records, name, kind) {
   names <- vapply(
     records,
-    function(record) record$displayName %||% "",
+    function(record) record[["displayName"]] %||% "",
     character(1)
   )
   matches <- which(names == name)
@@ -1480,7 +1480,7 @@ fabric_enrich_item <- function(
   record$detail_error <- NULL
   record$detail_error_class <- NULL
   record$detail_error_stage <- NULL
-  route <- fabric_item_route(record$type %||% "")
+  route <- fabric_item_route(record[["type"]] %||% "")
 
   if (!is.null(route)) {
     # Workload detail endpoints add fields missing from the collection result
@@ -1489,11 +1489,11 @@ fabric_enrich_item <- function(
         paste0(
           api_base,
           "/workspaces/",
-          record$workspaceId,
+          record[["workspaceId"]],
           "/",
           route,
           "/",
-          record$id
+          record[["id"]]
         )
       ),
       simplifyVector = FALSE,
@@ -1505,7 +1505,7 @@ fabric_enrich_item <- function(
     detail[c("id", "workspaceId", "workspace_id", "type")] <- NULL
 
     # Preserve workspace context when service details replace record fields
-    workspace_name <- record$workspaceDisplayName
+    workspace_name <- record[["workspaceDisplayName"]]
     # Workload fields are snapshots. A recursive merge would retain old
     # array entries (such as Eventhouse database IDs) and omitted properties.
     record$sql_private_link_type <- NULL

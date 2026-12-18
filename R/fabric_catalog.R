@@ -132,7 +132,7 @@ fabric_catalog_search <- function(
   )
   records <- Filter(
     function(entry) {
-      !identical(entry$catalogEntryType, "Object")
+      !identical(entry[["catalogEntryType"]], "Object")
     },
     records
   )
@@ -280,36 +280,19 @@ fabric_catalog_search <- function(
   api_base = NULL
 ) {
   output <- .fabric_r6_output(output)
-  hierarchy <- if (is.list(entry$hierarchy)) entry$hierarchy else NULL
-  is_workspace <- identical(entry$type, "Workspace")
+  hierarchy <- entry[["hierarchy"]]
+  type <- entry[["type"]]
+  is_workspace <- identical(type, "Workspace")
   workspace <- if (is_workspace) {
     entry
   } else if (is.list(hierarchy)) {
-    hierarchy$workspace
-  } else {
-    NULL
+    hierarchy[["workspace"]]
   }
-  valid <- is.character(entry$id) &&
-    length(entry$id) == 1L &&
-    !is.na(entry$id) &&
-    fabric_is_guid(entry$id) &&
-    is.character(entry$type) &&
-    length(entry$type) == 1L &&
-    !is.na(entry$type) &&
-    nzchar(entry$type) &&
-    is.character(entry$displayName) &&
-    length(entry$displayName) == 1L &&
-    !is.na(entry$displayName) &&
-    nzchar(entry$displayName) &&
-    is.list(workspace) &&
-    is.character(workspace$id) &&
-    length(workspace$id) == 1L &&
-    !is.na(workspace$id) &&
-    fabric_is_guid(workspace$id) &&
-    is.character(workspace$displayName) &&
-    length(workspace$displayName) == 1L &&
-    !is.na(workspace$displayName) &&
-    nzchar(workspace$displayName)
+  text <- function(x) is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x)
+  has_identity <- function(x) {
+    is.list(x) && text(x[["id"]]) && fabric_is_guid(x[["id"]]) && text(x[["displayName"]])
+  }
+  valid <- text(type) && has_identity(entry) && has_identity(workspace)
   if (!valid) {
     .fabric_catalog_abort_protocol(
       "Fabric returned a catalog entry without valid item and workspace identity"
@@ -317,19 +300,19 @@ fabric_catalog_search <- function(
   }
   for (field in c("workspaceId", "workspace_id")) {
     id <- entry[[field]]
-    if (!is.null(id) && (!is.character(id) || !identical(tolower(id), tolower(workspace$id)))) {
+    if (!is.null(id) && (!is.character(id) || !identical(tolower(id), tolower(workspace[["id"]])))) {
       .fabric_catalog_abort_protocol("Fabric returned conflicting catalog workspace IDs")
     }
   }
-  entry$workspaceId <- workspace$id
-  entry$workspaceDisplayName <- workspace$displayName
+  entry$workspaceId <- workspace[["id"]]
+  entry$workspaceDisplayName <- workspace[["displayName"]]
   workspace_context <- list(
-    id = workspace$id, displayName = workspace$displayName, raw = workspace
+    id = workspace[["id"]], displayName = workspace[["displayName"]], raw = workspace
   )
   entry <- fabric_add_workspace_context(entry, workspace_context)
   entry <- fabric_add_workspace_endpoints(entry, workspace_context)
   base <- fabric_workspace_api_base(entry, api_base %||% .fabric_api_base)
-  if (tolower(entry$type) %in% c("lakehouse", "graphqlapi")) {
+  if (tolower(type) %in% c("lakehouse", "graphqlapi")) {
     entry <- fabric_add_derived_targets(entry, base)
   }
   record <- structure(

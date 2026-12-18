@@ -69,8 +69,8 @@ also check the server, port, and database you used to list the table,
 including any database override. To look up the same name elsewhere, pass
 `row$name` and the desired schema.
 
-* Discovery now matches field names exactly when looking up IDs and
-endpoints, so a field like `identifier` can't be mistaken for `id`.
+* Discovery and catalog searches now match field names exactly so a field
+like `workspaceIdentifier` can't change which workspace you connect to.
 
 * KQL checks the database and table before using a returned schema. Ingestion
 handles retain the submitting item's IDs. Resetting R's random seed no longer
