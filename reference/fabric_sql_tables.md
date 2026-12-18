@@ -97,7 +97,11 @@ fabric_sql_read_table(
 - table:
 
   Table or view name, or a one-row data frame or named list containing
-  `name` and optionally `schema`.
+  `name` and optionally `schema`. Keep the full listing row to check its
+  owner. A SQL row must match the server, port, and database used to
+  list it, including any explicit database override. A OneLake row
+  requires a matching discovered item. To look up the same name in
+  another database or schema, pass `row$name` and the desired `schema`.
 
 - columns:
 
@@ -116,9 +120,9 @@ fabric_sql_read_table(
 
 `fabric_sql_tables()` and `fabric_sql_views()` return a tibble with
 object `name`, `schema`, `full_name`, `type`, optional view
-`definition`, list-column `columns`, and the unmodified discovery row in
-`raw`. `fabric_sql_read_table()` returns a tibble or
-`nanoarrow_array_stream`.
+`definition`, list-column `columns`, and the discovery fields in `raw`.
+Each raw record carries its source as an attribute.
+`fabric_sql_read_table()` returns a tibble or `nanoarrow_array_stream`.
 
 ## References
 

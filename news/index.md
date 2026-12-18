@@ -4,6 +4,10 @@
 
 ### Spark
 
+- Livy checks session, statement, and batch IDs before updating a
+  handle. A high-concurrency session also keeps its original Spark
+  session and REPL once Fabric assigns them.
+
 - [`fabric_livy_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_livy_query.md)
   and `$livy_query()` on `FabricLakehouse` objects accept
   `high_concurrency = TRUE` to share Spark compute with other workloads.
@@ -24,6 +28,11 @@
   fields named `schema` and `values`.
 
 ### Jobs and schedules
+
+- Jobs, refreshes, and long-running operations check workspace and item
+  IDs in returned URLs. Schedule pagination stops if a link changes the
+  item or job type. If a submission was accepted, check its history
+  before retrying.
 
 - [`fabric_job_status()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_run.md)
   can now look up a data pipeline run by ID without you having to know
@@ -61,6 +70,20 @@
   guessing the UTC time.
 
 ### Discovery and connections
+
+- Table rows now keep their source when you combine listings or drop the
+  `raw` column. Readers check the table’s source, name, and schema. SQL
+  reads also check the server, port, and database you used to list the
+  table, including any database override. To look up the same name
+  elsewhere, pass `row$name` and the desired schema.
+
+- Discovery now matches field names exactly when looking up IDs and
+  endpoints, so a field like `identifier` can’t be mistaken for `id`.
+
+- KQL checks the database and table before using a returned schema.
+  Ingestion handles retain the submitting item’s IDs. Resetting R’s
+  random seed no longer repeats generated source IDs, and nested source
+  records must have one row.
 
 - [`fabric_catalog_search()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_catalog_search.md)
   skips table entries and returns the workspaces and items it finds. It

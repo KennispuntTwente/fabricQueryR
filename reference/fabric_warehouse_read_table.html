@@ -87,7 +87,8 @@ function for filters, ordering, joins, aggregations, or other T-SQL.</p>
 
 <dt id="arg-table">table<a class="anchor" aria-label="anchor" href="#arg-table"></a></dt>
 <dd><p>Warehouse table name, or a record containing a <code>name</code>, <code>table</code>,
-or <code>displayName</code> field.</p></dd>
+or <code>displayName</code> field. A selected row must belong to this Warehouse.
+Pass <code>row$name</code> to look up the name in another Warehouse or schema.</p></dd>
 
 
 <dt id="arg-workspace">workspace<a class="anchor" aria-label="anchor" href="#arg-workspace"></a></dt>
@@ -96,8 +97,8 @@ or <code>displayName</code> field.</p></dd>
 
 
 <dt id="arg-schema">schema<a class="anchor" aria-label="anchor" href="#arg-schema"></a></dt>
-<dd><p>Warehouse schema. Defaults to <code>"dbo"</code>; a table record can
-supply its schema when this argument is omitted.</p></dd>
+<dd><p>Warehouse schema. A listing row supplies its own schema.
+The default for a bare table name is <code>"dbo"</code>.</p></dd>
 
 
 <dt id="arg-columns">columns<a class="anchor" aria-label="anchor" href="#arg-columns"></a></dt>

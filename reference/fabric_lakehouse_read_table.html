@@ -83,8 +83,8 @@ because it carries its workspace ID and default schema.</p></dd>
 <dd><p>Table name or one row returned by <code><a href="fabric_lakehouse_tables.html">fabric_lakehouse_tables()</a></code>.
 A row must belong to this Lakehouse. With a fixed OneLake token, pass a
 discovered Lakehouse or both GUIDs for rows identified by GUIDs.
-To read a table with the same name
-in a different Lakehouse, pass its name instead.</p></dd>
+To select the same name in another Lakehouse or schema, pass <code>row$name</code>
+and the desired <code>schema</code>.</p></dd>
 
 
 <dt id="arg-workspace">workspace<a class="anchor" aria-label="anchor" href="#arg-workspace"></a></dt>
@@ -93,8 +93,9 @@ Omit it when <code>lakehouse</code> is a discovered object containing <code>work
 
 
 <dt id="arg-schema">schema<a class="anchor" aria-label="anchor" href="#arg-schema"></a></dt>
-<dd><p>Optional schema. A table record supplies the physical location
-or schema. For a name, GUID or lightweight Lakehouse, the reader looks up
+<dd><p>Optional schema. A listing row supplies its local table name
+and schema, even if a shortcut points to another table in this Lakehouse.
+For a name, GUID or lightweight Lakehouse, the reader looks up
 the default through Fabric. With a fixed OneLake token, supply the schema, use <code>""</code>
 for a table directly under <code>Tables/</code>, or pass a detailed Lakehouse.</p></dd>
 

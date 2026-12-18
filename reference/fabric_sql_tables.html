@@ -145,7 +145,11 @@ cannot be supplied here.</p></dd>
 
 <dt id="arg-table">table<a class="anchor" aria-label="anchor" href="#arg-table"></a></dt>
 <dd><p>Table or view name, or a one-row data frame or named list
-containing <code>name</code> and optionally <code>schema</code>.</p></dd>
+containing <code>name</code> and optionally <code>schema</code>. Keep the full listing row to
+check its owner. A SQL row must match the server, port, and database
+used to list it, including any explicit database override. A OneLake
+row requires a matching discovered item. To look up the same name in
+another database or schema, pass <code>row$name</code> and the desired <code>schema</code>.</p></dd>
 
 
 <dt id="arg-columns">columns<a class="anchor" aria-label="anchor" href="#arg-columns"></a></dt>
@@ -165,7 +169,8 @@ tibble or a single-use Arrow stream.</p></dd>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p><code>fabric_sql_tables()</code> and <code>fabric_sql_views()</code> return a tibble with
 object <code>name</code>, <code>schema</code>, <code>full_name</code>, <code>type</code>, optional view <code>definition</code>,
-list-column <code>columns</code>, and the unmodified discovery row in <code>raw</code>.
+list-column <code>columns</code>, and the discovery fields in <code>raw</code>. Each raw
+record carries its source as an attribute.
 <code>fabric_sql_read_table()</code> returns a tibble or <code>nanoarrow_array_stream</code>.</p>
     </div>
     <div class="section level2">

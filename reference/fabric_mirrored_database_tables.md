@@ -137,7 +137,8 @@ fabric_mirrored_database_read_table(
 - table:
 
   Table name, or a one-row record containing `name` and optionally
-  `schema`.
+  `schema`. Keep the full listing row to check its owner. Pass
+  `row$name` to look up the name in another database or schema.
 
 - version:
 

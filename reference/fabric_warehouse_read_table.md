@@ -49,7 +49,8 @@ fabric_warehouse_read_table(
 - table:
 
   Warehouse table name, or a record containing a `name`, `table`, or
-  `displayName` field.
+  `displayName` field. A selected row must belong to this Warehouse.
+  Pass `row$name` to look up the name in another Warehouse or schema.
 
 - workspace:
 
@@ -58,8 +59,8 @@ fabric_warehouse_read_table(
 
 - schema:
 
-  Warehouse schema. Defaults to `"dbo"`; a table record can supply its
-  schema when this argument is omitted.
+  Warehouse schema. A listing row supplies its own schema. The default
+  for a bare table name is `"dbo"`.
 
 - columns:
 
