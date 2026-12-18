@@ -327,6 +327,7 @@ test_that("Eventhouse writer stages a data frame, waits, and cleans safely", {
     kusto_ingestion_configuration = function(...) {
       kql_write_test_configuration(lake_folder = regional_folder)
     },
+    onelake_reserve_staging = function(...) invisible(TRUE),
     onelake_upload_target = function(target, credential, source, ...) {
       uploaded <<- list(
         target = target,
@@ -574,6 +575,7 @@ test_that("Eventhouse writer creates a missing table before upload", {
       calls <<- c(calls, "configuration")
       kql_write_test_configuration()
     },
+    onelake_reserve_staging = function(...) invisible(TRUE),
     onelake_upload_target = function(...) {
       calls <<- c(calls, "upload")
       tibble::tibble()
@@ -1119,6 +1121,7 @@ test_that("KQL table creation protects management endpoint and identifiers", {
 test_that("Eventhouse writer submits bounded Parquet batches", {
   skip_if_not_installed("arrow")
   uploads <- list()
+  reservations <- 0L
   submitted <- NULL
   local_mocked_bindings(
     .fabric_lakehouse_staging_id = function() "multi-file",
@@ -1127,7 +1130,14 @@ test_that("Eventhouse writer submits bounded Parquet batches", {
     kusto_ingestion_configuration = function(...) {
       kql_write_test_configuration(max_blobs = 3)
     },
-    onelake_upload_target = function(target, source, ...) {
+    onelake_reserve_staging = function(target, ...) {
+      expect_length(uploads, 0L)
+      expect_identical(dirname(target$path), "Files/ingestion/fabricqueryr-staging/multi-file")
+      reservations <<- reservations + 1L
+    },
+    onelake_upload_target = function(target, source, create_parents, ...) {
+      expect_false(create_parents)
+      expect_identical(reservations, 1L)
       uploads[[length(uploads) + 1L]] <<- list(
         path = onelake_path_url(target),
         bytes = file.info(source)$size,
@@ -1271,6 +1281,7 @@ test_that("Eventhouse writer consumes an Arrow reader batch by batch", {
     kusto_ingestion_configuration = function(...) {
       kql_write_test_configuration()
     },
+    onelake_reserve_staging = function(...) invisible(TRUE),
     onelake_upload_target = function(target, credential, source, ...) {
       staged <<- as.data.frame(arrow::read_parquet(source))
       tibble::tibble(path = target$path)
@@ -1305,6 +1316,7 @@ test_that("Eventhouse writer does not submit Arrow buffers as rawSize", {
     kusto_ingestion_configuration = function(...) {
       kql_write_test_configuration(max_data_size = 10000)
     },
+    onelake_reserve_staging = function(...) invisible(TRUE),
     onelake_upload_target = function(...) {
       upload_calls <<- upload_calls + 1L
       tibble::tibble()
@@ -1402,6 +1414,34 @@ test_that("Eventhouse writer enforces the advertised blob count", {
   expect_equal(upload_calls, 0L)
 })
 
+test_that("KQL writes leave an existing OneLake staging directory alone", {
+  skip_if_not_installed("arrow")
+  calls <- character()
+  local_mocked_bindings(
+    .fabric_lakehouse_staging_id = function() "existing",
+    kusto_ingestion_configuration = function(...) kql_write_test_configuration(),
+    onelake_create_parents = function(...) invisible(TRUE),
+    .httr2_perform = function(req, ...) {
+      calls <<- c(calls, "reserve")
+      expect_identical(req$headers[["If-None-Match"]], "*")
+      expect_match(req$url, "/existing[?]resource=directory$")
+      stop("Already exists")
+    },
+    onelake_upload_target = function(...) calls <<- c(calls, "upload"),
+    fabric_kql_ingest = function(...) calls <<- c(calls, "ingest"),
+    kusto_remove_staging = function(...) calls <<- c(calls, "cleanup")
+  )
+  expect_error(
+    fabric_kql_write_table(
+      "https://ingest-cluster.kusto.fabric.microsoft.com", "Raw", data.frame(id = 1L),
+      database = "Telemetry", mapping = "RawParquet",
+      token = "offline", storage_token = "offline"
+    ),
+    "Could not reserve", class = "fabric_kql_upload_error"
+  )
+  expect_identical(calls, "reserve")
+})
+
 test_that("an ambiguous OneLake upload reports its inspectable path", {
   skip_if_not_installed("arrow")
   local_mocked_bindings(
@@ -1411,6 +1451,7 @@ test_that("an ambiguous OneLake upload reports its inspectable path", {
     kusto_ingestion_configuration = function(...) {
       kql_write_test_configuration()
     },
+    onelake_reserve_staging = function(...) invisible(TRUE),
     onelake_upload_target = function(...) {
       rlang::abort("connection closed during rename")
     }
@@ -1440,6 +1481,7 @@ test_that("ambiguous submission retains the complete staging file", {
     kusto_ingestion_configuration = function(...) {
       kql_write_test_configuration()
     },
+    onelake_reserve_staging = function(...) invisible(TRUE),
     onelake_upload_target = function(...) tibble::tibble(),
     fabric_kql_ingest = function(...) {
       rlang::abort(
@@ -1487,6 +1529,7 @@ test_that("Eventhouse writer shares one post-upload deadline", {
     kusto_ingestion_configuration = function(...) {
       kql_write_test_configuration()
     },
+    onelake_reserve_staging = function(...) invisible(TRUE),
     onelake_upload_target = function(...) tibble::tibble(),
     fabric_kql_ingest = function(..., timeout, .deadline, .now) {
       submission_calls <<- submission_calls + 1L
@@ -1534,6 +1577,7 @@ test_that("conflicting KQL source statuses retain the staged files for recovery"
   local_mocked_bindings(
     kusto_write_table_schema = function(...) c(id = "int"),
     kusto_ingestion_configuration = function(...) kql_write_test_configuration(),
+    onelake_reserve_staging = function(...) invisible(TRUE),
     onelake_upload_target = function(...) tibble::tibble(),
     fabric_kql_ingest = function(...) kql_write_test_ingestion(),
     fabric_kql_ingestion_status = function(...) {
@@ -1574,6 +1618,7 @@ test_that("Eventhouse writer retains its handle when the deadline is spent", {
     kusto_ingestion_configuration = function(...) {
       kql_write_test_configuration()
     },
+    onelake_reserve_staging = function(...) invisible(TRUE),
     onelake_upload_target = function(...) tibble::tibble(),
     fabric_kql_ingest = function(...) {
       submission_calls <<- submission_calls + 1L
@@ -1618,6 +1663,7 @@ test_that("Eventhouse writer does not submit after its deadline", {
     kusto_ingestion_configuration = function(...) {
       kql_write_test_configuration()
     },
+    onelake_reserve_staging = function(...) invisible(TRUE),
     onelake_upload_target = function(...) tibble::tibble(),
     fabric_kql_ingest = function(...) {
       submission_calls <<- submission_calls + 1L
@@ -1712,6 +1758,7 @@ test_that("confirmed failure follows the staging retention policy", {
     kusto_ingestion_configuration = function(...) {
       kql_write_test_configuration()
     },
+    onelake_reserve_staging = function(...) invisible(TRUE),
     onelake_upload_target = function(...) tibble::tibble(),
     fabric_kql_ingest = function(...) kql_write_test_ingestion(),
     fabric_kql_ingestion_status = function(...) {

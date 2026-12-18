@@ -2352,6 +2352,21 @@ fabric_kql_write_table <- function(
 
   # 4 Upload every complete file atomically -------------------------------------------------------
 
+  if (identical(staging$method, "Lake")) {
+    # Cleanup removes the directory, so this write must own it exclusively.
+    tryCatch(
+      onelake_reserve_staging(storage_targets[[1L]], storage_credential),
+      error = function(error) {
+        .fabric_abort(
+          "Could not reserve a new OneLake staging directory. No files were uploaded.",
+          class = c("fabric_kql_upload_error", "fabric_kql_write_error"),
+          staging_path = staging_path,
+          staging_retained = NA,
+          parent = error
+        )
+      }
+    )
+  }
   tryCatch(
     for (index in seq_along(serialized$paths)) {
       if (identical(staging$method, "Lake")) {
@@ -2366,7 +2381,7 @@ fabric_kql_write_table <- function(
             8 * 1024^2
           ),
           content_type = "application/vnd.apache.parquet",
-          create_parents = TRUE
+          create_parents = FALSE
         )
       } else {
         refresh_destination <- function(force = FALSE) {

@@ -112,6 +112,8 @@ This also applies to IDs nested in Spark arrays, maps, and structs.
 
 * `fabric_kql_write_table()` checks staging settings and column names
 before creating a table so an invalid write doesn't leave an empty table.
+Each write reserves its own OneLake folder so cleanup leaves existing
+folders alone.
 If individual file results are unclear or conflict with the reported totals,
 it flags the write as uncertain and keeps the staged OneLake files for review.
 
