@@ -2790,6 +2790,9 @@ kusto_write_table_schema <- function(target, table, credential, deadline) {
     as.character(kusto_export_column(schema_table, "Schema")[[1L]]),
     error_class
   )
+  kusto_check_table_name(
+    metadata, kusto_export_column(schema_table, "TableName")[[1L]], table, error_class
+  )
   columns <- metadata$OrderedColumns %||% metadata$orderedColumns
   if (!is.list(columns) || !length(columns)) {
     .fabric_abort(

@@ -83,6 +83,9 @@ fabric_kql_tables <- function(
     error_class
   )
   result <- kusto_table_inventory(table)
+  target$database_id <- kusto_check_database_names(
+    result$database, target$database, target$database_id, error_class
+  )
   result$database <- rep(target$database, nrow(result))
 
   if (isTRUE(detail) && nrow(result)) {
@@ -126,7 +129,8 @@ fabric_kql_tables <- function(
     schema_tables <- kusto_database_schema_tables(
       database_metadata,
       target$database,
-      error_class
+      error_class,
+      target$database_id
     )
     for (index in seq_len(nrow(result))) {
       metadata <- kusto_database_table_schema(
@@ -153,7 +157,26 @@ fabric_kql_tables <- function(
   result
 }
 
-kusto_database_schema_tables <- function(metadata, database, error_class) {
+# Fabric may report an internal GUID in place of a database display name.
+# Reconcile comparable identities before replacing the listing's DatabaseName.
+kusto_check_database_names <- function(values, database, database_id, error_class) {
+  if (anyNA(values) || any(!nzchar(values))) {
+    .fabric_abort("Kusto returned an invalid database name", class = error_class)
+  }
+  ids <- unique(tolower(c(database_id, database, values)))
+  ids <- ids[fabric_is_guid(ids)]
+  names <- values[!fabric_is_guid(values)]
+  if (length(ids) > 1L || (!fabric_is_guid(database) &&
+      any(tolower(names) != tolower(database)))) {
+    .fabric_abort(
+      "Kusto returned metadata for a different database",
+      class = c("fabric_kql_target_conflict", error_class)
+    )
+  }
+  database_id %||% if (length(ids)) ids[[1L]]
+}
+
+kusto_database_schema_tables <- function(metadata, database, error_class, database_id = NULL) {
   databases <- metadata$Databases %||% metadata$databases
   if (!is.list(databases) || is.null(names(databases))) {
     .fabric_abort(
@@ -181,12 +204,13 @@ kusto_database_schema_tables <- function(metadata, database, error_class) {
     },
     character(1)
   )
+  expected <- tolower(c(database, database_id))
   matches <- which(
-    names(databases) == database |
-      names_in_metadata == database |
-      pretty_names == database
+    tolower(names(databases)) %in% expected |
+      tolower(names_in_metadata) %in% expected |
+      tolower(pretty_names) %in% expected
   )
-  if (!length(matches) && length(databases) == 1L) {
+  if (!length(matches) && length(databases) == 1L && fabric_is_guid(names(databases))) {
     matches <- 1L
   }
   if (length(matches) != 1L) {
@@ -195,6 +219,8 @@ kusto_database_schema_tables <- function(metadata, database, error_class) {
       class = error_class
     )
   }
+  values <- c(names(databases)[matches], names_in_metadata[matches], pretty_names[matches])
+  kusto_check_database_names(values[nzchar(values)], database, database_id, error_class)
   tables <- databases[[matches]]$Tables %||% databases[[matches]]$tables
   if (is.null(tables)) {
     return(list())
@@ -226,7 +252,16 @@ kusto_database_table_schema <- function(tables, table, error_class) {
       class = error_class
     )
   }
+  kusto_check_table_name(tables[[matches]], names(tables)[matches], table, error_class)
   tables[[matches]]
+}
+
+kusto_check_table_name <- function(metadata, key, table, error_class) {
+  if (!is.list(metadata) || !identical(unname(key), table) ||
+      !identical(metadata[["Name"]] %||% table, table) ||
+      !identical(metadata[["name"]] %||% table, table)) {
+    .fabric_abort("Kusto returned a schema for a different table", class = error_class)
+  }
 }
 
 kusto_table_inventory <- function(table) {
@@ -633,6 +668,7 @@ kusto_table_source <- function(cluster, database) {
   target <- kusto_resolve_target(record %||% cluster, database)
   if (identical(tolower(fabric_record_value(record, "type") %||% ""), "kqldatabase")) {
     target$database_id <- fabric_record_value(record, "id")
+    target$workspace_id <- fabric_item_workspace_id(record)
   }
   target
 }
@@ -660,6 +696,13 @@ kusto_validate_table_source <- function(reference, target) {
     }
   }
   kusto_validate_database(id, target$database_id)
+  if (!is.null(source$workspace_id) && !is.null(target$workspace_id) &&
+      !identical(tolower(source$workspace_id), tolower(target$workspace_id))) {
+    .fabric_abort(
+      "The selected table belongs to a different workspace",
+      class = "fabric_kql_target_conflict"
+    )
+  }
 }
 
 # Resolve a discovery record or service URL plus `database`. Returns a trusted
@@ -1282,9 +1325,6 @@ kusto_parse_response <- function(
       }
 
       kusto_validate_rows(frame$Rows, field_count, "TableFragment")
-      if (is.null(tables[[key]])) {
-        kusto_abort_malformed("table fragment without a table header")
-      }
 
       frame$Rows <- kusto_restore_numbers(
         frame$Rows, tables[[key]]$Columns, lexical_frames[[index]]$Rows[!failures]
@@ -1547,7 +1587,7 @@ kusto_validate_rows <- function(rows, field_count, type) {
 kusto_progressive_table_key <- function(frame, type, tables, completed) {
   table_id <- kusto_require_count(frame, "TableId", type)
   key <- as.character(table_id)
-  if (is.null(tables[[key]])) {
+  if (!identical(tables[[key]][["FrameType"]], "TableHeader")) {
     kusto_abort_malformed(paste(type, "was received without a TableHeader"))
   }
 
