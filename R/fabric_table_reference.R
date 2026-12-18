@@ -6,7 +6,7 @@ fabric_table_source <- function(kind, name, schema = NULL, owner) {
 }
 
 fabric_table_binding <- function(record, service) {
-  source <- NULL
+  source <- attr(record, "fabric_table_source", exact = TRUE)
   for (field in c("raw", "schema_metadata", "columns")) {
     value <- record[[field]]
     candidate <- attr(value, "fabric_table_source", exact = TRUE)

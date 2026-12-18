@@ -59,7 +59,11 @@ test_that("a table selection retains its owner across catalogs and row conversio
     full <- rows[[label]]
     projected <- full
     projected$raw <- NULL
-    for (row in list(full, as.list(full), projected, as.list(projected))) {
+    forms <- list(full, as.list(full), projected, as.list(projected))
+    if (label %in% c("Lake", "WH", "Mirror")) {
+      forms <- c(forms, list(full$raw[[1L]]))
+    }
+    for (row in forms) {
       expect_identical(own[[label]](row), "used")
       for (dest in names(foreign)) {
         expect_error(
@@ -70,6 +74,13 @@ test_that("a table selection retains its owner across catalogs and row conversio
       }
     }
   }
+  raw <- rows$WH$raw[[1L]]
+  raw$catalog_name <- wh$id
+  expect_identical(own$WH(raw), "used")
+  expect_error(fabric_warehouse_read_table(wh, raw, schema = "finance", token = "offline"),
+               class = "fabric_table_target_conflict")
+  raw$name <- "Ledger"
+  expect_error(own$WH(raw), class = "fabric_table_target_conflict")
   expect_identical(own$Detail(rows$Lake), "used")
   expect_identical(own$Exists(rows$Lake), "used")
   expect_identical(own$SQLitem(rows$WH), "used")

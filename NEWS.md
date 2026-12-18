@@ -62,8 +62,9 @@ instead of guessing the UTC time.
 
 ## Discovery and connections
 
-* Table rows now keep their source when you combine listings or drop the
-`raw` column. Readers check the table's source, name, and schema. SQL reads
+* Table rows now keep their source when you combine listings, drop the
+`raw` column, or use a raw OneLake record directly. Readers check the
+table's source, name, and schema. SQL reads
 also check the server, port, and database you used to list the table,
 including any database override. To look up the same name elsewhere, pass
 `row$name` and the desired schema.
