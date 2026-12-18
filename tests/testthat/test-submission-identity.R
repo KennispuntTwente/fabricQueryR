@@ -1,0 +1,58 @@
+test_that("a matching job instance ID cannot override a conflicting parent", {
+  nb <- job_test_item()
+  location <- paste("/v1/workspaces", nb$workspaceId, "items", nb$id,
+                    "jobs/instances", job_test_id, sep = "/")
+  local_mocked_bindings(
+    .httr2_collection = function(...) list(),
+    .fabric_job_request = function(...) list(
+      status_code = 202L, location = url, body = body
+    )
+  )
+  body <- list(id = job_test_id, itemId = nb$id, jobType = "Execute")
+  run <- function() fabric_job_run(nb, token = "offline")
+  for (field in c(nb$id, nb$workspaceId)) {
+    url <- sub(field, operation_test_id, location, fixed = TRUE)
+    error <- expect_error(run(), class = "fabric_job_accepted_unresolved")
+    expect_true(error$accepted)
+  }
+  url <- location
+  expect_identical(run()$id, job_test_id)
+  for (key in c("workspaceId", "itemId", "jobType")) {
+    body <- list(id = job_test_id)
+    body[[key]] <- operation_test_id
+    expect_error(run(), class = "fabric_job_accepted_unresolved")
+  }
+})
+
+test_that("notebook defaults check both roles before creating the payload", {
+  httr2::local_mocked_responses(function(req) fail("unexpected request"))
+  run <- function(lake, workspace = NULL) {
+    fabric_job_run(job_test_item(), default_lakehouse = lake,
+                   default_lakehouse_workspace = workspace, token = "offline")
+  }
+  warehouse <- warehouse_write_test_warehouse()
+  expect_error(run(warehouse), "must be a Lakehouse")
+  expect_error(run(FabricWarehouse$new(warehouse)), "must be a Lakehouse")
+  expect_error(run(lakehouse_table_test_item(), warehouse), "must be a workspace")
+})
+
+test_that("Power BI checks both group and dataset in refresh Locations", {
+  h <- pbi_refresh_test_handle()
+  location <- paste("/v1.0/myorg/groups", h$workspace_id, "datasets", h$dataset_id,
+                    "refreshes", h$id, sep = "/")
+  for (field in c(h$workspace_id, h$dataset_id)) {
+    response <- list(location = sub(field, operation_test_id, location, fixed = TRUE), request_id = h$id)
+    expect_error(.pbi_refresh_response_id(response, h), class = "fabric_pbi_refresh_protocol_error")
+  }
+  expect_identical(.pbi_refresh_response_id(list(location = location), h), h$id)
+})
+
+test_that("a refresh detail cannot cancel an inconsistent embedded handle", {
+  h <- pbi_refresh_test_handle()
+  local_mocked_bindings(.pbi_refresh_request = function(...) fail("unexpected cancellation"))
+  for (key in c("id", "dataset_id", "workspace_id", "my_workspace")) {
+    detail <- .pbi_refresh_detail(list(requestId = h$id, status = "Unknown"), h, 202L)
+    detail$refresh[[key]] <- if (key == "my_workspace") TRUE else operation_test_id
+    expect_error(fabric_pbi_refresh_cancel(detail), class = "fabric_pbi_refresh_protocol_error")
+  }
+})

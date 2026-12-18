@@ -315,7 +315,7 @@ fabric_pbi_refresh <- function(
     payload = request$payload,
     idempotent = FALSE
   )
-  refresh_id <- .pbi_refresh_response_id(response)
+  refresh_id <- .pbi_refresh_response_id(response, target)
 
   .pbi_refresh_handle(
     refresh_id = refresh_id,
@@ -1023,7 +1023,19 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
     if (!is.null(refresh_id)) {
       .fabric_abort("refresh_id cannot be combined with a refresh detail")
     }
-    refresh <- refresh$refresh
+    handle <- refresh$refresh
+    for (field in c("id", "request_id", "dataset_id", "workspace_id", "my_workspace")) {
+      expected <- handle[[if (field == "request_id") "id" else field]]
+      actual <- refresh[[field]]
+      if (is.character(actual) && is.character(expected)) {
+        actual <- tolower(actual)
+        expected <- tolower(expected)
+      }
+      if (!identical(actual, expected)) {
+        .pbi_refresh_protocol_abort("the detail and refresh handle have different identities")
+      }
+    }
+    refresh <- handle
   }
 
   if (inherits(refresh, "fabric_pbi_refresh")) {
@@ -1166,13 +1178,21 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
 }
 
 # Extract and validate the request ID returned by refresh submission
-.pbi_refresh_response_id <- function(response) {
+.pbi_refresh_response_id <- function(response, target = NULL) {
   location <- response$location
   location_id <- if (
     is.character(location) &&
       length(location) == 1L &&
       nzchar(location)
   ) {
+    scope <- fabric_route_scope(location)
+    expected <- list(workspace_id = target$workspace_id, item_id = target$dataset_id)
+    if (fabric_scope_conflict(scope, expected) ||
+        (isTRUE(target$my_workspace) && !is.null(scope$workspace_id))) {
+      .pbi_refresh_protocol_abort(
+        "the accepted refresh Location refers to another workspace or dataset"
+      )
+    }
     path <- sub("[?#].*$", "", location)
     sub(".*/", "", sub("/+$", "", path))
   } else {

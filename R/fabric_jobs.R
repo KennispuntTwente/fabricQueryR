@@ -378,6 +378,23 @@ fabric_job_run <- function(
   if (!is.list(body)) {
     body <- list()
   }
+  # The job can already be running. Preserve recovery information if any
+  # description of its parent disagrees with the submitted request.
+  expected <- target
+  expected$job_type <- route$job_type
+  tryCatch({
+    .fabric_job_validate_owner(expected, fabric_route_scope(location_path), response = TRUE)
+    for (fields in list(
+      c("workspaceId", "itemId", "jobType"), c("workspace_id", "item_id", "job_type")
+    )) {
+      .fabric_job_validate_owner(expected, list(
+        workspace_id = body[[fields[1L]]], item_id = body[[fields[2L]]],
+        job_type = body[[fields[3L]]]
+      ), response = TRUE)
+    }
+  }, fabric_job_protocol_error = function(error) {
+    .fabric_job_recovery_abort(result, target, route, conditionMessage(error), parent = error)
+  })
   body_ids <- Filter(Negate(is.null), body[intersect(
     names(body), c("id", "jobInstanceId", "job_instance_id")
   )])
@@ -1915,6 +1932,11 @@ print.fabric_job_instance <- function(x, ...) {
     # Normalize a discovery record or raw ID into one lakehouse reference
     if (!is.null(default_lakehouse)) {
       lakehouse_record <- fabric_as_record(default_lakehouse)
+      lakehouse_type <- fabric_record_value(lakehouse_record, "type")
+      if (inherits(default_lakehouse, c("FabricWorkspace", "fabric_workspace")) ||
+          (!is.null(lakehouse_type) && !identical(tolower(lakehouse_type), "lakehouse"))) {
+        .fabric_abort("default_lakehouse must be a Lakehouse item or GUID")
+      }
       lakehouse_id <- fabric_record_value(
         lakehouse_record %||% list(),
         "id"
@@ -1922,6 +1944,11 @@ print.fabric_job_instance <- function(x, ...) {
         default_lakehouse
       inferred_workspace <- fabric_item_workspace_id(lakehouse_record)
       supplied_workspace <- fabric_as_record(default_lakehouse_workspace)
+      workspace_type <- fabric_record_value(supplied_workspace, "type")
+      if (inherits(default_lakehouse_workspace, c("FabricItem", "fabric_item")) ||
+          (!is.null(workspace_type) && !identical(tolower(workspace_type), "workspace"))) {
+        .fabric_abort("default_lakehouse_workspace must be a workspace or GUID")
+      }
       supplied_workspace_id <- fabric_record_value(
         supplied_workspace %||% list(),
         "id"
@@ -3072,7 +3099,10 @@ print.fabric_job_instance <- function(x, ...) {
   }
   .fabric_job_validate_owner(
     context,
-    list(id = body[["id"]], item_id = body[["itemId"]], job_type = body[["jobType"]]),
+    list(
+      id = body[["id"]], workspace_id = body[["workspaceId"]],
+      item_id = body[["itemId"]], job_type = body[["jobType"]]
+    ),
     response = TRUE
   )
   status <- body$status
