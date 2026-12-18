@@ -33,3 +33,19 @@ test_that("a rejected Livy poll leaves the original execution target and state i
   expect_identical(batch$status(refresh = FALSE)$id, a)
   expect_identical(batch$state, "starting")
 })
+
+test_that("a similar field name cannot supply a Livy execution ID", {
+  withr::local_options(list(warnPartialMatchDollar = TRUE))
+  id <- "aaaaaaaa-1111-4111-8111-111111111111"
+  url <- "https://example.test/livy"
+  reply <- list(identifier = id, state = "idle")
+  local_mocked_bindings(fabric_livy_json = function(...) reply)
+  expect_error(fabric_livy_session_attach(url, id, token = "offline", verbose = FALSE),
+               class = "fabric_livy_protocol_error")
+  expect_error(fabric_livy_batch_attach(url, id, token = "offline", verbose = FALSE),
+               class = "fabric_livy_protocol_error")
+  expect_error(fabric_livy_statement_collection(list(total = 1, statements = list(reply))),
+               class = "fabric_livy_protocol_error")
+  expect_error(fabric_livy_session(url, token = "offline", verbose = FALSE),
+               "session response id")
+})

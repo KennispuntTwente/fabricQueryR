@@ -307,7 +307,7 @@ fabric_livy_list_result <- function(response, skip) {
       class = "fabric_livy_protocol_error"
     )
   }
-  items <- response$items
+  items <- response[["items"]]
   if (
     is.null(items) ||
       !is.list(items) ||
@@ -453,9 +453,11 @@ fabric_livy_validate_attached_response <- function(response, id, kind) {
   if (
     !is.list(response) ||
       is.null(names(response)) ||
-      !fabric_is_guid(response$id) ||
+      !is.character(response[["id"]]) ||
+      length(response[["id"]]) != 1L ||
+      !fabric_is_guid(response[["id"]]) ||
       !fabric_is_guid(id) ||
-      !identical(tolower(response$id), tolower(id))
+      !identical(tolower(response[["id"]]), tolower(id))
   ) {
     .fabric_abort(
       paste0("Livy returned an invalid ", kind, " response for ", id),

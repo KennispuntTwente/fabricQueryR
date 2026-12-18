@@ -333,7 +333,7 @@ FabricLivyBatch <- R6::R6Class(
     #' @param verbose Whether to emit lifecycle messages
     #' @returns A new batch object
     initialize = function(response, url, credential, verbose = TRUE) {
-      self$id <- as.character(response$id %||% "")
+      self$id <- as.character(response[["id"]] %||% "")
       fabric_livy_check_string(self$id, "Livy batch response id")
       self$url <- paste0(url, "/", self$id)
       self$state <- response$state
@@ -500,7 +500,7 @@ FabricLivyBatch <- R6::R6Class(
 
       structure(
         list(
-          id = response$id,
+          id = response[["id"]],
           state = response$state,
           result = response$result %||% NULL,
           app_id = response$appId %||% NULL,

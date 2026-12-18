@@ -339,7 +339,7 @@ FabricLivySession <- R6::R6Class(
           idempotent = FALSE
         )
       }
-      id <- as.character(response$id %||% "")
+      id <- as.character(response[["id"]] %||% "")
       fabric_livy_check_string(id, "Livy session response id")
       self$id <- id
       self$url <- paste0(private$collection_url, "/", id)
@@ -492,7 +492,7 @@ FabricLivySession <- R6::R6Class(
       FabricLivyStatement$new(
         session = self,
         response = response,
-        url = paste0(endpoint, "/", response$id),
+        url = paste0(endpoint, "/", response[["id"]]),
         credential = fabric_livy_handle_credential(private$credential_ref),
         verbose = self$verbose,
         kind = kind
@@ -651,7 +651,7 @@ fabric_livy_statement_collection <- function(response) {
       class = "fabric_livy_protocol_error"
     )
   }
-  statements <- response$statements
+  statements <- response[["statements"]]
   if (
     is.null(statements) ||
       !is.list(statements) ||
@@ -688,7 +688,7 @@ fabric_livy_statement_collection <- function(response) {
   ids <- vapply(
     statements,
     function(statement) {
-      id <- statement$id
+      id <- statement[["id"]]
       if (
         !(is.character(id) || is.numeric(id)) ||
           length(id) != 1L ||
@@ -767,9 +767,9 @@ FabricLivyStatement <- R6::R6Class(
     #' @param kind Language used to submit the statement
     #' @returns A new statement object
     initialize = function(session, response, url, credential, verbose = TRUE, kind = NULL) {
-      id <- as.character(response$id %||% "")
+      id <- as.character(response[["id"]] %||% "")
       fabric_livy_check_string(id, "Livy statement response id")
-      self$id <- response$id
+      self$id <- response[["id"]]
       self$url <- url
       self$state <- response$state
       self$response <- response

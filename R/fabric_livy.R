@@ -1070,7 +1070,7 @@ fabric_livy_output <- function(response, started_local, completed_local, url, ki
   parsed <- fabric_livy_parse_output_data(data, kind = kind)
   structure(
     list(
-      id = response$id,
+      id = response[["id"]],
       state = response$state,
       started_local = started_local,
       completed_local = completed_local,
