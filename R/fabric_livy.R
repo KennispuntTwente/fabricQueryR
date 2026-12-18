@@ -73,7 +73,9 @@
 #' When an array mixes individual values with nested arrays, the nested
 #' arrays stay as lists. For an array of records, the `null_rows` attribute
 #' gives the positions of JSON `null` rows, so you can distinguish them from
-#' records with missing fields.
+#' records with missing fields. Positions follow row selection with `[`
+#' and 'dplyr' row slices. Check them before combining separate results,
+#' as operations without a row index can discard this attribute.
 #' @section Tabular column names:
 #' Duplicate SQL aliases and joined column names are repaired with
 #' `make.unique(names, sep = "...")`: for example, `id, id` becomes
@@ -1198,11 +1200,7 @@ fabric_livy_parse_json <- function(value, kind = NULL) {
       stats::setNames(columns, column_names),
       nrow = length(value)
     )
-    null_rows <- which(vapply(value, is.null, logical(1)))
-    if (length(null_rows)) {
-      attr(result, "null_rows") <- null_rows
-    }
-    return(result)
+    return(fabric_json_track_null_rows(result, value))
   }
 
   value <- lapply(value, function(cell) {

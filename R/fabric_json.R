@@ -155,3 +155,59 @@ fabric_json_is_unsafe_integer_token <- function(value) {
   length(difference) > 0L &&
     digits[[difference[[1L]]]] > limit_digits[[difference[[1L]]]]
 }
+
+# A JSON null row and a record with all missing fields look alike after
+# conversion. Follow the source row positions instead of inspecting the values.
+fabric_json_track_null_rows <- function(data, rows, keep_empty = FALSE) {
+  positions <- which(vapply(rows, is.null, logical(1)))
+  if (length(positions)) {
+    class(data) <- c("fabric_json_rows", class(data))
+  }
+  if (length(positions) || keep_empty) attr(data, "null_rows") <- positions
+  data
+}
+
+.fabric_json_slice_null_rows <- function(out, data, i) {
+  positions <- attr(data, "null_rows", exact = TRUE)
+  if (!length(positions) || !inherits(out, "fabric_json_rows")) return(out)
+  # Use tibble's own indexing rules, including character and missing indices.
+  index <- tibble::tibble(row = seq_len(nrow(data)))
+  attr(out, "null_rows") <- which(index[i, , drop = TRUE] %in% positions)
+  out
+}
+
+#' @export
+`[.fabric_json_rows` <- function(x, i, j, drop = FALSE, ...) {
+  out <- NextMethod()
+  # A single subscript selects columns.
+  subscripts <- nargs() - 1L - as.integer(!missing(drop))
+  if (missing(i) || subscripts < 2L) return(out)
+  .fabric_json_slice_null_rows(out, x, i)
+}
+
+#' @exportS3Method dplyr::dplyr_row_slice
+dplyr_row_slice.fabric_json_rows <- function(data, i, ...) {
+  .fabric_json_slice_null_rows(NextMethod(), data, i)
+}
+
+#' @exportS3Method dplyr::dplyr_reconstruct
+dplyr_reconstruct.fabric_json_rows <- function(data, template) {
+  out <- NextMethod()
+  if (nrow(out) != nrow(template)) attr(out, "null_rows") <- NULL
+  out
+}
+
+# Without a row index, restoring the old positions could mark unrelated rows.
+#' @exportS3Method vctrs::vec_restore
+vec_restore.fabric_json_rows <- function(x, to, ...) {
+  out <- NextMethod()
+  attr(out, "null_rows") <- NULL
+  out
+}
+
+#' @export
+rbind.fabric_json_rows <- function(..., deparse.level = 1) {
+  out <- rbind.data.frame(..., deparse.level = deparse.level)
+  attr(out, "null_rows") <- NULL
+  out
+}

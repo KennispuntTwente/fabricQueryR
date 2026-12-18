@@ -674,7 +674,9 @@ fabric_graphql_cursor <- function(
 #' containing only numeric values retain ordinary numeric columns. Nullable row
 #' elements retain their positions as missing rows; the `null_rows` attribute
 #' records their one-based positions, distinguishing them from objects whose
-#' fields are all null.
+#' fields are all null. Positions follow row selection with `[` and
+#' 'dplyr' row slices. Check them before combining separate results, as
+#' operations without a row index can discard this attribute.
 #'
 #' A successful result has class `fabric_graphql_rows` and reports completion,
 #' page count, path, and GraphQL errors in its printed header and attributes.
@@ -1214,12 +1216,12 @@ graphql_rows_result <- function(
     column_names
   )
   result <- tibble::new_tibble(columns, nrow = length(rows))
+  result <- fabric_json_track_null_rows(result, rows, keep_empty = TRUE)
   class(result) <- c("fabric_graphql_rows", class(result))
   attr(result, "complete") <- complete
   attr(result, "errors") <- errors
   attr(result, "page_count") <- as.integer(page_count)
   attr(result, "path") <- path
-  attr(result, "null_rows") <- which(vapply(rows, is.null, logical(1)))
   result
 }
 

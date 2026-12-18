@@ -1,3 +1,40 @@
+test_that("GraphQL and Livy track null records through tibble row selection", {
+  records <- list(list(id = 1L), NULL, list(id = NULL), list(id = 4L))
+  page <- graphql_parse_response(list(data = list(items = records)))
+  pages <- graphql_pages_result(list(page), list(), complete = TRUE)
+  results <- list(
+    fabric_graphql_collect(pages, "items"),
+    fabric_livy_parse_output_data(list("application/json" = records), kind = "pyspark")
+  )
+  for (x in results) {
+    expect_identical(attr(x[2:1, ], "null_rows"), 1L)
+    expect_identical(attr(x[3, ], "null_rows"), integer())
+    expect_identical(attr(x[-1, ], "null_rows"), 1L)
+    expect_identical(attr(x[c(2, 2, 1), ], "null_rows"), 1:2)
+    expect_identical(attr(x[c(NA_integer_, 2L), ], "null_rows"), 2L)
+    expect_identical(attr(x[is.na(x$id), ], "null_rows"), 1L)
+    expect_identical(attr(x[0, ], "null_rows"), integer())
+    expect_identical(attr(x["id"], "null_rows"), 2L)
+    expect_identical(attr(x[, "id"], "null_rows"), 2L)
+    expect_identical(x[2:1, "id", drop = TRUE], c(NA_integer_, 1L))
+    expect_null(attr(vctrs::vec_slice(x, 2:1), "null_rows"))
+    expect_null(attr(rbind(x, x), "null_rows"))
+  }
+  subset <- results[[1L]][2:1, ]
+  expect_true(attr(subset, "complete"))
+  expect_identical(attr(subset, "path"), "items")
+})
+
+test_that("dplyr row operations update JSON null positions", {
+  skip_if_not_installed("dplyr", "1.0.0")
+  records <- list(list(id = 1L), NULL, list(id = NULL), list(id = 4L))
+  x <- fabric_livy_parse_output_data(list("application/json" = records), kind = "pyspark")
+  expect_identical(attr(dplyr::slice(x, 2, 2, 3), "null_rows"), 1:2)
+  expect_identical(attr(dplyr::filter(x, is.na(id)), "null_rows"), 1L)
+  expect_identical(attr(dplyr::arrange(x, id), "null_rows"), 3L)
+  expect_null(attr(dplyr::bind_rows(x, x), "null_rows"))
+})
+
 test_that("JSON text cannot open a file named in a response", {
   withr::local_dir(withr::local_tempdir())
   path <- "example.json"

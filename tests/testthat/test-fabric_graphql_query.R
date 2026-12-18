@@ -1304,6 +1304,7 @@ test_that("GraphQL nullable row elements retain positions and partial data", {
   )
   expect_identical(dim(all_null), c(2L, 0L))
   expect_identical(attr(all_null, "null_rows"), 1:2)
+  expect_identical(attr(all_null[c(2, 1, 2), ], "null_rows"), 1:3)
   pages$complete <- FALSE
   error <- expect_error(
     fabric_graphql_collect(pages, "items"),

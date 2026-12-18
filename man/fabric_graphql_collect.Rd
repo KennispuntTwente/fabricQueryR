@@ -35,7 +35,9 @@ to character using text that recovers the received R value exactly. Fields
 containing only numeric values retain ordinary numeric columns. Nullable row
 elements retain their positions as missing rows; the \code{null_rows} attribute
 records their one-based positions, distinguishing them from objects whose
-fields are all null.
+fields are all null. Positions follow row selection with \code{[} and
+'dplyr' row slices. Check them before combining separate results, as
+operations without a row index can discard this attribute.
 
 A successful result has class \code{fabric_graphql_rows} and reports completion,
 page count, path, and GraphQL errors in its printed header and attributes.
