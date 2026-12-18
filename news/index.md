@@ -29,6 +29,9 @@
 
 ### Jobs and schedules
 
+- The scheduling examples now start with a disabled schedule and a
+  future start time so you can review it before the notebook runs.
+
 - Jobs, refreshes, and long-running operations check workspace and item
   IDs in returned URLs. Schedule pagination stops if a link changes the
   item or job type. If a submission was accepted, check its history
@@ -71,11 +74,12 @@
 
 ### Discovery and connections
 
-- Table rows now keep their source when you combine listings or drop the
-  `raw` column. Readers check the table’s source, name, and schema. SQL
-  reads also check the server, port, and database you used to list the
-  table, including any database override. To look up the same name
-  elsewhere, pass `row$name` and the desired schema.
+- Table rows now keep their source when you combine listings, drop the
+  `raw` column, or use a raw OneLake record directly. Readers check the
+  table’s source, name, and schema. SQL reads also check the server,
+  port, and database you used to list the table, including any database
+  override. To look up the same name elsewhere, pass `row$name` and the
+  desired schema.
 
 - Discovery now matches field names exactly when looking up IDs and
   endpoints, so a field like `identifier` can’t be mistaken for `id`.
@@ -139,9 +143,11 @@
 
 - [`fabric_kql_write_table()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_kql_write_table.md)
   checks staging settings and column names before creating a table so an
-  invalid write doesn’t leave an empty table. If individual file results
-  are unclear or conflict with the reported totals, it flags the write
-  as uncertain and keeps the staged OneLake files for review.
+  invalid write doesn’t leave an empty table. Each write reserves its
+  own OneLake folder so cleanup leaves existing folders alone. If
+  individual file results are unclear or conflict with the reported
+  totals, it flags the write as uncertain and keeps the staged OneLake
+  files for review.
 
 - KQL functions now catch conflicting database names and cluster
   addresses before you read, export, or write data in the wrong place. A

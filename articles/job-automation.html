@@ -69,7 +69,7 @@ types.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/kennispunttwente/fabricQueryR" class="external-link">fabricQueryR</a></span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">notebook</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fabric_typed_items.html">fabric_notebooks</a></span><span class="op">(</span><span class="st">"Analytics workspace"</span><span class="op">)</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span></span></code></pre></div>
+<span><span class="va">notebook</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fabric_item.html">fabric_item</a></span><span class="op">(</span><span class="st">"Test workspace"</span>, <span class="st">"Schedule test"</span>, type <span class="op">=</span> <span class="st">"Notebook"</span><span class="op">)</span></span></code></pre></div>
 <p>Discovery returns a read-only <code>FabricJobItem</code> R6 object.
 Read its service fields directly. Its <code>$run()</code>,
 <code>$status()</code>, <code>$wait()</code>, and <code>$cancel()</code>
@@ -151,11 +151,14 @@ ends. Choose start and end times outside the repeated or skipped hour.
 The package rejects these boundaries because Fabric stores only the
 local clock time. Verify the scheduled run with
 <code>$instances()</code> and <code>$status()</code>.</p>
+<p>For the schedule you will create, choose a future start. Noon UTC
+avoids the repeated and skipped hours in Amsterdam.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">weekly</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fabric_job_schedule_config.html">fabric_job_schedule_config</a></span><span class="op">(</span></span>
+<code class="sourceCode R"><span><span class="va">start</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/as.POSIXlt.html" class="external-link">as.POSIXct</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Sys.time.html" class="external-link">Sys.Date</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span> <span class="fl">2</span>, tz <span class="op">=</span> <span class="st">"UTC"</span><span class="op">)</span> <span class="op">+</span> <span class="fl">12</span> <span class="op">*</span> <span class="fl">3600</span></span>
+<span><span class="va">weekly</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fabric_job_schedule_config.html">fabric_job_schedule_config</a></span><span class="op">(</span></span>
 <span>  <span class="st">"Weekly"</span>,</span>
-<span>  start_time <span class="op">=</span> <span class="st">"2026-10-01T00:00:00Z"</span>,</span>
-<span>  end_time <span class="op">=</span> <span class="st">"2027-10-01T00:00:00Z"</span>,</span>
+<span>  start_time <span class="op">=</span> <span class="va">start</span>,</span>
+<span>  end_time <span class="op">=</span> <span class="va">start</span> <span class="op">+</span> <span class="fl">28</span> <span class="op">*</span> <span class="fl">86400</span>,</span>
 <span>  time_zone <span class="op">=</span> <span class="st">"W. Europe Standard Time"</span>,</span>
 <span>  times <span class="op">=</span> <span class="st">"07:30"</span>,</span>
 <span>  weekdays <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Monday"</span>, <span class="st">"Thursday"</span><span class="op">)</span></span>
@@ -164,11 +167,13 @@ local clock time. Verify the scheduled run with
 <div class="section level2">
 <h2 id="create-list-update-and-disable">Create, list, update, and disable<a class="anchor" aria-label="anchor" href="#create-list-update-and-disable"></a>
 </h2>
-<p>Create one schedule with <code>$schedule_create()</code>
-(<code><a href="../reference/fabric_job_schedules.html">fabric_job_schedule_create()</a></code>), then list schedules with
-<code>$schedules()</code> (<code><a href="../reference/fabric_job_schedules.html">fabric_job_schedules()</a></code>):</p>
+<p>Create a disabled schedule with <code>$schedule_create()</code>
+(<code><a href="../reference/fabric_job_schedules.html">fabric_job_schedule_create()</a></code>). Use
+<code>$schedules()</code> (<code><a href="../reference/fabric_job_schedules.html">fabric_job_schedules()</a></code>) to
+review it. Check the notebook and start time before enabling it. A past
+start can trigger an immediate run.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">schedule</span> <span class="op">&lt;-</span> <span class="va">notebook</span><span class="op">$</span><span class="fu">schedule_create</span><span class="op">(</span><span class="va">weekly</span>, enabled <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">schedule</span> <span class="op">&lt;-</span> <span class="va">notebook</span><span class="op">$</span><span class="fu">schedule_create</span><span class="op">(</span><span class="va">weekly</span>, enabled <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="va">schedules</span> <span class="op">&lt;-</span> <span class="va">notebook</span><span class="op">$</span><span class="fu">schedules</span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <p>Lakehouse schedules have no safe generic job default. Pass the
 documented <code>job_type</code> explicitly; for example, materialized
@@ -178,19 +183,12 @@ Lake View refresh schedules use
 <code>mlvExecutionDefinitionId</code>. Microsoft labels this Lakehouse
 scheduling API as Preview, for evaluation and development only, and does
 not recommend it for production use.</p>
-<p>Disable or restart a schedule with <code>$schedule_update()</code>
+<p>Enable or disable a schedule with <code>$schedule_update()</code>
 (<code><a href="../reference/fabric_job_schedules.html">fabric_job_schedule_update()</a></code>) without rebuilding its
 configuration:</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">disabled</span> <span class="op">&lt;-</span> <span class="va">notebook</span><span class="op">$</span><span class="fu">schedule_update</span><span class="op">(</span></span>
-<span>  <span class="va">schedule</span>,</span>
-<span>  enabled <span class="op">=</span> <span class="cn">FALSE</span></span>
-<span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">restarted</span> <span class="op">&lt;-</span> <span class="va">notebook</span><span class="op">$</span><span class="fu">schedule_update</span><span class="op">(</span></span>
-<span>  <span class="va">schedule</span>,</span>
-<span>  enabled <span class="op">=</span> <span class="cn">TRUE</span></span>
-<span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="va">enabled</span> <span class="op">&lt;-</span> <span class="va">notebook</span><span class="op">$</span><span class="fu">schedule_update</span><span class="op">(</span><span class="va">schedule</span>, enabled <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="va">disabled</span> <span class="op">&lt;-</span> <span class="va">notebook</span><span class="op">$</span><span class="fu">schedule_update</span><span class="op">(</span><span class="va">schedule</span>, enabled <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
 <p>Fabric may disable a schedule after repeated failures. Re-enable it
 only after inspecting recent job history and correcting the cause.</p>
 </div>

@@ -12,7 +12,7 @@ a notebook, but the same pattern applies to other supported item types.
 
 library(fabricQueryR)
 
-notebook <- fabric_notebooks("Analytics workspace")[[1]]
+notebook <- fabric_item("Test workspace", "Schedule test", type = "Notebook")
 ```
 
 Discovery returns a read-only `FabricJobItem` R6 object. Read its
@@ -125,12 +125,16 @@ package rejects these boundaries because Fabric stores only the local
 clock time. Verify the scheduled run with `$instances()` and
 `$status()`.
 
+For the schedule you will create, choose a future start. Noon UTC avoids
+the repeated and skipped hours in Amsterdam.
+
 ``` r
 
+start <- as.POSIXct(Sys.Date() + 2, tz = "UTC") + 12 * 3600
 weekly <- fabric_job_schedule_config(
   "Weekly",
-  start_time = "2026-10-01T00:00:00Z",
-  end_time = "2027-10-01T00:00:00Z",
+  start_time = start,
+  end_time = start + 28 * 86400,
   time_zone = "W. Europe Standard Time",
   times = "07:30",
   weekdays = c("Monday", "Thursday")
@@ -139,14 +143,16 @@ weekly <- fabric_job_schedule_config(
 
 ## Create, list, update, and disable
 
-Create one schedule with `$schedule_create()`
-([`fabric_job_schedule_create()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_schedules.md)),
-then list schedules with `$schedules()`
-([`fabric_job_schedules()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_schedules.md)):
+Create a disabled schedule with `$schedule_create()`
+([`fabric_job_schedule_create()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_schedules.md)).
+Use `$schedules()`
+([`fabric_job_schedules()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_schedules.md))
+to review it. Check the notebook and start time before enabling it. A
+past start can trigger an immediate run.
 
 ``` r
 
-schedule <- notebook$schedule_create(weekly, enabled = TRUE)
+schedule <- notebook$schedule_create(weekly, enabled = FALSE)
 schedules <- notebook$schedules()
 ```
 
@@ -158,21 +164,14 @@ together with an `execution_data` list containing
 API as Preview, for evaluation and development only, and does not
 recommend it for production use.
 
-Disable or restart a schedule with `$schedule_update()`
+Enable or disable a schedule with `$schedule_update()`
 ([`fabric_job_schedule_update()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_schedules.md))
 without rebuilding its configuration:
 
 ``` r
 
-disabled <- notebook$schedule_update(
-  schedule,
-  enabled = FALSE
-)
-
-restarted <- notebook$schedule_update(
-  schedule,
-  enabled = TRUE
-)
+enabled <- notebook$schedule_update(schedule, enabled = TRUE)
+disabled <- notebook$schedule_update(schedule, enabled = FALSE)
 ```
 
 Fabric may disable a schedule after repeated failures. Re-enable it only

@@ -238,26 +238,26 @@ behavior](https://learn.microsoft.com/en-us/fabric/fundamentals/job-scheduler)
 
 ``` r
 if (FALSE) { # \dontrun{
-# Discover the Notebook instead of copying workspace and item IDs
-workspace <- fabric_workspaces()[[1L]]
-notebook <- fabric_notebooks(workspace)[[1L]]
+# Choose a test notebook that you can run safely
+notebook <- fabric_item("Test workspace", "Schedule test", type = "Notebook")
 
 # Inspect existing schedules before creating another one
 existing <- fabric_job_schedules(notebook)
 
-# Build a weekly configuration using Fabric's Windows time-zone name
+# Start at noon UTC in two days, outside the local clock change
+start <- as.POSIXct(Sys.Date() + 2, tz = "UTC") + 12 * 3600
 configuration <- fabric_job_schedule_config(
   "Weekly",
-  start_time = "2026-10-01T00:00:00Z",
-  end_time = "2027-10-01T00:00:00Z",
+  start_time = start,
+  end_time = start + 28 * 86400,
   time_zone = "W. Europe Standard Time",
   times = "07:30",
   weekdays = c("Monday", "Thursday")
 )
 
-# Create, disable, and finally delete the schedule returned by Fabric
-schedule <- fabric_job_schedule_create(notebook, configuration)
-fabric_job_schedule_update(notebook, schedule, enabled = FALSE)
+# Review the schedule before enabling it. A past start can run the job immediately.
+schedule <- fabric_job_schedule_create(notebook, configuration, enabled = FALSE)
+schedule$configuration
 fabric_job_schedule_delete(notebook, schedule, confirm = TRUE)
 } # }
 ```
