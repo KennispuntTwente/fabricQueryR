@@ -97,6 +97,28 @@ test_that("a pipeline ID accepts either run type and retains it on the handle", 
   expect_error(lookup(), "different job instance")
 })
 
+test_that("job submission checks the workspace and type of a named item", {
+  item <- job_test_item()
+  requests <- 0L
+  local_mocked_bindings(
+    .httr2_collection = function(...) list(found),
+    .fabric_job_request = function(...) {
+      requests <<- requests + 1L
+      stop("unexpected submission")
+    }
+  )
+  submit <- function(value) fabric_job_run(
+    value, workspace = item$workspaceId, item_type = "Notebook", token = "test"
+  )
+  found <- item
+  found$workspaceId <- job_test_id
+  expect_error(submit(item$displayName), "different workspace", class = "fabric_job_protocol_error")
+  found <- job_test_item("DataPipeline")
+  expect_error(submit(item$displayName), "different item type", class = "fabric_job_protocol_error")
+  expect_error(submit(found), "different item type", class = "fabric_job_context_error")
+  expect_identical(requests, 0L)
+})
+
 test_that("job submission rejects a contradictory explicit workspace", {
   expect_error(
     fabric_job_run(

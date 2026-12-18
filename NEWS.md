@@ -67,7 +67,8 @@ when a discovered item lacks the endpoint needed to connect.
 
 * `fabric_items()`, `fabric_item()`, and `$details()` clear stale discovery
 errors when a retry succeeds and report the latest error when it fails.
-They also reject conflicting details so a later write can't target a different item.
+Discovery, jobs, and Lakehouse loads reject conflicting details so a run
+or write can't end up in the wrong workspace, item, or schema.
 Refreshing an item with `fabric_item()` also updates Eventhouse database
 lists and clears the private connection label when the SQL endpoint changes.
 

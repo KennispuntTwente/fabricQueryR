@@ -1104,6 +1104,30 @@ test_that("looking up a workspace by name retains its private OneLake address", 
   }
 })
 
+test_that("loads only use the default schema of the requested Lakehouse", {
+  item <- lakehouse_table_test_item("sales")
+  posts <- 0L
+  local_mocked_bindings(
+    .httr2_json = function(...) detail,
+    .fabric_operation_submit = function(request, ...) {
+      posts <<- posts + 1L
+      list(url = request$url)
+    }
+  )
+  submit <- function() fabric_lakehouse_load_table(
+    item$id, "orders", "Files/orders.csv", workspace = item$workspaceId, token = "test"
+  )
+  for (field in c("id", "workspaceId", "type")) {
+    detail <- item
+    detail[[field]] <- if (field == "type") "Warehouse" else lakehouse_table_test_operation
+    expect_error(submit(), class = "fabric_item_target_conflict")
+  }
+  expect_identical(posts, 0L)
+  detail <- item
+  detail$id <- toupper(item$id)
+  expect_match(submit()$url, "/schemas/sales/tables/orders/load", fixed = TRUE)
+})
+
 test_that("lightweight Lakehouses use the same schema for reads and loads", {
   api <- "https://workspace.z13.api.fabric.microsoft.com/v1"
   entry <- list(

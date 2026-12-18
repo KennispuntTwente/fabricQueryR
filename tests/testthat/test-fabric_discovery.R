@@ -343,6 +343,27 @@ test_that("workspace-specific API endpoints route item discovery", {
   expect_match(urls[[2L]], "https://explicit.test/v1/workspaces/", fixed = TRUE)
 })
 
+test_that("workspace details cannot change the ID used to list items", {
+  id <- "aaaaaaaa-1111-4111-8111-111111111111"
+  details <- list(id = "bbbbbbbb-1111-4111-8111-111111111111")
+  urls <- character()
+  local_mocked_bindings(
+    .httr2_json = function(...) details,
+    .httr2_collection = function(url, ...) {
+      urls <<- c(urls, url)
+      list()
+    }
+  )
+  items <- function() fabric_items(id, token = "test", detail = FALSE)
+  expect_error(items(), class = "fabric_workspace_target_conflict")
+  expect_length(urls, 0L)
+  for (details in list(list(id = toupper(id)), list(id = NULL), list(displayName = "A"))) {
+    items()
+  }
+  expect_length(urls, 3L)
+  expect_true(all(grepl(paste0("/workspaces/", id, "/items"), urls, fixed = TRUE)))
+})
+
 test_that("item details cannot redirect an existing item to another target", {
   item <- lakehouse_table_test_item()
   workspace <- item$workspaceId

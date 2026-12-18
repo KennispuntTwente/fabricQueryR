@@ -1485,6 +1485,10 @@ print.fabric_job_instance <- function(x, ...) {
 
   if (!is.null(item_record)) {
     item_id <- fabric_record_value(item_record, "id")
+    .fabric_job_validate_owner(
+      list(item_type = fabric_record_value(item_record, "type")),
+      list(item_type = item_type)
+    )
     resolved_type <- item_type %||% fabric_record_value(item_record, "type")
   } else {
     .fabric_job_nonempty(item, "item")
@@ -1505,6 +1509,11 @@ print.fabric_job_instance <- function(x, ...) {
         audience = .fabric_audience$fabric
       )
       found <- fabric_unique_name(records, item, "item")
+      .fabric_job_validate_owner(
+        list(workspace_id = workspace_id, item_type = item_type),
+        list(workspace_id = found[["workspaceId"]], item_type = found[["type"]]),
+        response = TRUE
+      )
       item_id <- found$id
       resolved_type <- item_type %||% found$type
     }

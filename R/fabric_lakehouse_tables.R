@@ -1463,6 +1463,10 @@ fabric_lakehouse_write_table <- function(
       class = c("fabric_lakehouse_protocol_error", "fabric_lakehouse_error")
     )
   }
+  fabric_validate_discovery_identity(
+    detail,
+    list(id = target$lakehouse_id, workspaceId = target$workspace_id, type = "Lakehouse")
+  )
   detail$properties[["defaultSchema"]]
 }
 

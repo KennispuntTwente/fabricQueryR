@@ -558,7 +558,7 @@ fabric_item <- function(
         credential = credential,
         audience = .fabric_audience$fabric
       )
-      fabric_validate_item_identity(record, list(id = item_id, type = supplied$type))
+      fabric_validate_discovery_identity(record, list(id = item_id, type = supplied$type))
     } else {
       req <- httr2::request(
         paste0(base, "/workspaces/", ws$id, "/items")
@@ -969,6 +969,8 @@ fabric_workspace_details <- function(
     credential = credential,
     audience = .fabric_audience$fabric
   )
+  fabric_validate_discovery_identity(details, list(id = id), resource = "workspace")
+  details["id"] <- NULL
   record[names(details)] <- details
   record
 }
@@ -1061,16 +1063,16 @@ fabric_add_workspace_context <- function(
   record
 }
 
-# A workload response may omit identity fields, but must not change the target.
-fabric_validate_item_identity <- function(detail, record) {
+# A discovery response may omit identity fields, but must not change the target.
+fabric_validate_discovery_identity <- function(detail, record, resource = "item") {
   for (field in c("id", "workspaceId", "type")) {
     actual <- detail[[field]]
     expected <- record[[field]]
     if (is.null(actual) || is.null(expected)) next
     if (!is.character(actual) || !identical(tolower(actual), tolower(expected))) {
       .fabric_abort(
-        paste0("Fabric returned a different ", field, " for the requested item"),
-        class = "fabric_item_target_conflict"
+        paste0("Fabric returned a different ", field, " for the requested ", resource),
+        class = paste0("fabric_", resource, "_target_conflict")
       )
     }
   }
@@ -1489,7 +1491,7 @@ fabric_enrich_item <- function(
       audience = .fabric_audience$fabric
     )
 
-    fabric_validate_item_identity(detail, record)
+    fabric_validate_discovery_identity(detail, record)
     detail[c("id", "workspaceId", "type")] <- NULL
 
     # Preserve workspace context when service details replace record fields
