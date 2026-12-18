@@ -767,7 +767,12 @@ test_that("job vignette executes run, history, and schedule lifecycle", {
           failure_reason = NULL
         ))
       },
-      schedule_create = function(...) schedule,
+      schedule_create = function(configuration, enabled) {
+        expect_false(enabled)
+        expect_gt(as.numeric(configuration$start_time), as.numeric(Sys.time()))
+        expect_gt(as.numeric(configuration$end_time), as.numeric(configuration$start_time))
+        schedule
+      },
       schedules = function(...) list(schedule),
       schedule_update = function(..., enabled) {
         updates <<- c(updates, enabled)
@@ -785,7 +790,10 @@ test_that("job vignette executes run, history, and schedule lifecycle", {
     path,
     2:11,
     bindings = list(
-      fabric_notebooks = function(...) list(notebook),
+      fabric_item = function(workspace, item, type) {
+        expect_identical(type, "Notebook")
+        notebook
+      },
       fabric_job_schedule_config = function(frequency, ...) {
         list(frequency = frequency, ...)
       }
@@ -795,7 +803,7 @@ test_that("job vignette executes run, history, and schedule lifecycle", {
   expect_identical(example$result$status, "Completed")
   expect_identical(example$daily$frequency, "Daily")
   expect_identical(example$weekly$frequency, "Weekly")
-  expect_identical(updates, c(FALSE, TRUE))
+  expect_identical(updates, c(TRUE, FALSE))
   expect_true(deleted)
 })
 

@@ -24,6 +24,9 @@ fields named `schema` and `values`.
 
 ## Jobs and schedules
 
+* The scheduling examples now start with a disabled schedule and a future
+start time so you can review it before the notebook runs.
+
 * Jobs, refreshes, and long-running operations check workspace and item IDs
 in returned URLs. Schedule pagination stops if a link changes the item or
 job type. If a submission was accepted, check its history before retrying.
