@@ -1179,6 +1179,45 @@ kusto_ingestion_get_status <- function(
   )
 }
 
+kusto_ingestion_blob_key <- function(url) {
+  if (is.na(url) || !grepl("^(https|abfss)://", url, ignore.case = TRUE)) {
+    return(NA_character_)
+  }
+  # Compare decoded paths without the credential suffix. ABFSS puts the
+  # container before the host, while HTTPS puts it first in the path.
+  parsed <- tryCatch(httr2::url_parse(sub("[;?].*$", "", url)), error = function(e) NULL)
+  if (is.null(parsed$hostname) || is.null(parsed$path)) return(NA_character_)
+  host <- tolower(parsed$hostname)
+  host <- sub("[.]dfs[.](core[.]windows[.]net|fabric[.]microsoft[.]com)$", ".blob.\\1", host)
+  container <- if (tolower(parsed$scheme) == "abfss") paste0("/", parsed$username) else ""
+  paste0(host, ":", parsed$port %||% "443", container, parsed$path)
+}
+
+kusto_check_reported_sources <- function(details, sources) {
+  conflict <- function() {
+    kusto_ingestion_protocol_error("Kusto reported duplicate or unrelated ingestion sources")
+  }
+  identified <- !is.na(details$source_id) & nzchar(trimws(details$source_id))
+  reported <- tolower(details$source_id[identified])
+  matched <- match(reported, tolower(sources[["source_id"]]))
+  if (anyDuplicated(reported) || (length(sources[["source_id"]]) && anyNA(matched))) conflict()
+  if (!length(sources[["url"]]) || !nrow(details)) return(invisible(NULL))
+
+  # Match identified rows first, even when the response lists them last.
+  # Each remaining URL can account for at most one submitted occurrence.
+  submitted <- vapply(sources[["url"]], kusto_ingestion_blob_key, character(1))
+  urls <- vapply(details$url, kusto_ingestion_blob_key, character(1))
+  if (anyNA(submitted)) return(invisible(NULL))
+  if (any(urls[identified] != submitted[matched], na.rm = TRUE)) conflict()
+  remaining <- submitted[!seq_along(submitted) %in% matched]
+  for (url in urls[!identified & !is.na(urls)]) {
+    index <- match(url, remaining)
+    if (is.na(index)) conflict()
+    remaining <- remaining[-index]
+  }
+  invisible(NULL)
+}
+
 # Normalize service status counts and per-blob details. Returns a safe public
 # record that makes partial failure and completion explicit
 kusto_ingestion_status_record <- function(
@@ -1286,11 +1325,7 @@ kusto_ingestion_status_record <- function(
   if (any(failure & detail_rows$status != "Failed")) {
     kusto_ingestion_protocol_error("Kusto reported failure fields for a source that did not fail")
   }
-  reported <- tolower(detail_rows$source_id[present(detail_rows$source_id)])
-  submitted <- tolower(context$ingestion$sources$source_id)
-  if (anyDuplicated(reported) || (length(submitted) && !all(reported %in% submitted))) {
-    kusto_ingestion_protocol_error("Kusto reported duplicate or unrelated ingestion sources")
-  }
+  kusto_check_reported_sources(detail_rows, context$ingestion$sources)
   detail_counts <- tabulate(categories, nbins = length(documented))
   if (any(detail_counts > c(succeeded, failed, in_progress, canceled))) {
     kusto_ingestion_protocol_error(

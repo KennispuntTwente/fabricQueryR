@@ -930,6 +930,31 @@ test_that("ingestion counts must cover the reported source statuses", {
   )
 })
 
+test_that("KQL file details use each submitted source at most once", {
+  a <- "https://example.test/data/A.csv"
+  b <- "https://example.test/data/B.csv"
+  ids <- c("aaaaaaaa-1111-4111-8111-111111111111", "bbbbbbbb-1111-4111-8111-111111111111")
+  check <- function(..., urls = c(a, b)) {
+    sources <- tibble::tibble(source_id = ids, url = urls)
+    kusto_ingestion_status_record(
+      kusto_ingestion_test_status(succeeded = 2L, details = list(...)),
+      list(id = "operation", expected_count = 2L, ingestion = list(sources = sources))
+    )
+  }
+  file <- function(url, id = NULL) list(status = "Succeeded", url = url, sourceId = id)
+  expect_true(check(file(a))$complete)
+  expect_true(check(file(b), file(NULL, ids[1]))$complete)
+  expect_true(check(file(a), file(a), urls = c(a, a))$complete)
+  expect_true(check(
+    file("https://ACCOUNT.blob.core.windows.net/data/a%20b.csv?sv=1"),
+    urls = c("abfss://data@account.dfs.core.windows.net/a%20b.csv;<redacted>", b)
+  )$complete)
+  expect_error(check(file(a), file(a)), class = "fabric_kql_ingestion_protocol_error")
+  expect_error(check(file(a), file(NULL, ids[1])), class = "fabric_kql_ingestion_protocol_error")
+  expect_error(check(file(b, ids[1])), class = "fabric_kql_ingestion_protocol_error")
+  expect_error(check(file(tolower(b))), class = "fabric_kql_ingestion_protocol_error")
+})
+
 test_that("KQL ingestion checks each reported result before confirming success", {
   id <- "aaaaaaaa-1111-4111-8111-111111111111"
   other <- "bbbbbbbb-1111-4111-8111-111111111111"

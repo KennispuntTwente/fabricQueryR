@@ -1583,7 +1583,8 @@ test_that("conflicting KQL source statuses retain the staged files for recovery"
     fabric_kql_ingestion_status = function(...) {
       kusto_ingestion_status_record(
         kusto_ingestion_test_status(succeeded = 1L, details = list(detail)),
-        list(id = "operation", expected_count = 1L)
+        list(id = "operation", expected_count = 1L,
+             ingestion = list(sources = list(url = "https://example.test/part.parquet")))
       )
     },
     kusto_remove_staging = function(...) {
@@ -1593,6 +1594,7 @@ test_that("conflicting KQL source statuses retain the staged files for recovery"
   )
   for (detail in list(
     list(status = "Failed"), list(status = "Rejected"),
+    list(status = "Succeeded", url = "https://example.test/other.parquet"),
     list(status = "Succeeded", failureStatus = "Permanent")
   )) {
     error <- rlang::catch_cnd(fabric_kql_write_table(

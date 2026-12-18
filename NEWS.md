@@ -118,8 +118,8 @@ This also applies to IDs nested in Spark arrays, maps, and structs.
 before creating a table so an invalid write doesn't leave an empty table.
 Each write reserves its own OneLake folder so cleanup leaves existing
 folders alone.
-If individual file results are unclear or conflict with the reported totals,
-it flags the write as uncertain and keeps the staged OneLake files for review.
+If Kusto reports unexpected files or conflicting results, the write is
+marked uncertain and the OneLake files stay available for review.
 
 * KQL functions now catch conflicting database names and cluster addresses
 before you read, export, or write data in the wrong place. A table selected
