@@ -160,6 +160,28 @@ test_that("KQL schema discovery resolves Fabric database display names", {
   )
 })
 
+test_that("KQL reads and writes never trim table or column names", {
+  cluster <- "https://cluster.kusto.fabric.microsoft.com"
+  local_mocked_bindings(fabric_kql_query = function(...) stop("unexpected query"))
+  for (name in c(" Orders", "Orders ")) {
+    expect_error(
+      fabric_kql_read_table(cluster, name, database = "Sales"),
+      "leading or trailing", class = "fabric_kql_read_error"
+    )
+    expect_error(
+      kusto_resolve_ingestion_target(cluster, "Sales", name), "leading or trailing"
+    )
+    expect_error(kusto_write_identifier(name, "data column"), class = "fabric_kql_schema_error")
+  }
+  for (columns in list(" ID", "ID ", c("ID", " ID"))) {
+    expect_error(
+      fabric_kql_read_table(cluster, "Order lines", database = "Sales", columns = columns),
+      "leading or trailing", class = "fabric_kql_read_error"
+    )
+  }
+  expect_identical(kusto_write_identifier("Order lines", "table"), "['Order lines']")
+})
+
 test_that("KQL table reader delegates a safely parameterized projection", {
   captured <- NULL
   expected <- tibble::tibble(id = 1L, `display name` = "alpha")

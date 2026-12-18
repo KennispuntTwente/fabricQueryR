@@ -355,7 +355,7 @@ fabric_kql_read_table <- function(
       "displayName"
     )
   }
-  table <- kusto_ingestion_target_name(table, "table")
+  table <- kusto_ingestion_target_name(table, "table", "fabric_kql_read_error")
   kusto_read_columns(columns)
   limit <- kusto_read_limit(limit)
 

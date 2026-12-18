@@ -1579,8 +1579,16 @@ kusto_ingestion_format <- function(value) {
 }
 
 # Validate target names separately from general text properties
-kusto_ingestion_target_name <- function(value, name) {
-  value <- kusto_ingestion_optional_text(value, name, required = TRUE)
+kusto_ingestion_target_name <- function(value, name, error_class = NULL) {
+  trimmed <- kusto_ingestion_optional_text(value, name, required = TRUE)
+  # Database matching allows padding. Never silently rename tables or columns.
+  if (name != "database" && value != trimmed) {
+    .fabric_abort(
+      sprintf("Remove leading or trailing spaces from the %s name", name),
+      class = error_class
+    )
+  }
+  value <- trimmed
   if (nchar(value, type = "chars") > 1024L) {
     .fabric_abort(sprintf("%s must not exceed 1,024 characters", name))
   }
@@ -2721,12 +2729,6 @@ kusto_write_create_table_command <- function(
   columns,
   column_types = NULL
 ) {
-  if (any(columns != trimws(columns))) {
-    .fabric_abort(
-      "Remove leading or trailing spaces from column names before creating a KQL table",
-      class = c("fabric_kql_schema_error", "fabric_kql_write_error")
-    )
-  }
   table <- kusto_write_identifier(table, "table")
   quoted_columns <- vapply(
     columns,
@@ -2907,7 +2909,7 @@ kusto_write_identifier <- function(value, name) {
 # Validate and quote one Kusto table or column entity name. Returns safe KQL
 # source text shared by table creation and table-oriented reads
 kusto_entity_identifier <- function(value, name, error_class = NULL) {
-  value <- kusto_ingestion_target_name(value, name)
+  value <- kusto_ingestion_target_name(value, name, error_class)
   valid <- grepl("^[\\p{L}\\p{N}_. -]+$", value, perl = TRUE) &&
     !startsWith(value, "__") &&
     !endsWith(value, "__")
