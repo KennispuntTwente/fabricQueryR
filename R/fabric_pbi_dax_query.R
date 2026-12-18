@@ -234,7 +234,7 @@ fabric_pbi_dax_query <- function(
       )
     }
 
-    discovered_workspace_id <- fabric_record_value(discovered, "workspaceId")
+    discovered_workspace_id <- fabric_item_workspace_id(discovered)
     discovered_dataset_id <- fabric_record_value(discovered, "id")
 
     pbi_validate_optional_guid(

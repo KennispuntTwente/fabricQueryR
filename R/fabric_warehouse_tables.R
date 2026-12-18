@@ -567,10 +567,7 @@ fabric_warehouse_write_table <- function(
     argument = "warehouse"
   )
   stage_workspace <- staging_workspace %||%
-    fabric_record_value(
-      fabric_as_record(staging_lakehouse) %||% list(),
-      "workspaceId"
-    ) %||%
+    fabric_item_workspace_id(fabric_as_record(staging_lakehouse)) %||%
     destination$workspace_id
   stage <- .fabric_warehouse_resolve_item(
     staging_lakehouse,
@@ -859,7 +856,7 @@ fabric_warehouse_write_table <- function(
     }
   }
   workspace_record <- fabric_as_record(workspace)
-  record_workspace_id <- fabric_record_value(record %||% list(), "workspaceId")
+  record_workspace_id <- fabric_item_workspace_id(record)
   if (
     !is.null(record_workspace_id) &&
       !is.null(workspace) &&
@@ -907,12 +904,12 @@ fabric_warehouse_write_table <- function(
       )
     )
   }
-  workspace_value <- fabric_record_value(record %||% list(), "workspaceId") %||%
+  workspace_value <- record_workspace_id %||%
     fabric_record_value(workspace_record %||% list(), "id", "workspaceId") %||%
     workspace
   needs_lookup <- is.null(record) ||
     is.null(fabric_record_value(record, "id")) ||
-    is.null(fabric_record_value(record, "workspaceId"))
+    is.null(record_workspace_id)
   if (isTRUE(require_sql) && !needs_lookup) {
     needs_lookup <- inherits(
       try(fabric_sql_connection_info(record), silent = TRUE),
@@ -949,7 +946,7 @@ fabric_warehouse_write_table <- function(
     record <- do.call(fabric_item, args)
   }
   item_id <- fabric_record_value(record, "id")
-  workspace_id <- fabric_record_value(record, "workspaceId")
+  workspace_id <- fabric_item_workspace_id(record)
   if (
     is.null(item_id) ||
       is.null(workspace_id) ||

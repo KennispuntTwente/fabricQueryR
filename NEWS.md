@@ -65,6 +65,9 @@ sending a search. The help now explains how to filter by workspace.
 and `fabric_kql_ingest()` point to `$details()` or `fabric_item(detail = TRUE)`
 when a discovered item lacks the endpoint needed to connect.
 
+* Item records accept both `workspaceId` and `workspace_id`. If they disagree,
+the operation stops before it can use the wrong workspace.
+
 * `fabric_items()`, `fabric_item()`, and `$details()` clear stale discovery
 errors when a retry succeeds and report the latest error when it fails.
 Discovery, jobs, and Lakehouse loads reject conflicting details so a run

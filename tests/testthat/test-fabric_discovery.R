@@ -374,7 +374,7 @@ test_that("item details cannot redirect an existing item to another target", {
   )
   get_item <- function(...) fabric_item(workspace, item, token = "token", ...)
 
-  for (field in c("id", "workspaceId", "type")) {
+  for (field in c("id", "workspaceId", "workspace_id", "type")) {
     detail <- item
     detail[[field]] <- if (field == "type") "Warehouse" else lakehouse_table_test_operation
     expect_error(get_item(), class = "fabric_item_target_conflict")

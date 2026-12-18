@@ -1427,11 +1427,7 @@ print.fabric_job_instance <- function(x, ...) {
 
   item_record <- fabric_as_record(item)
   workspace_record <- fabric_as_record(workspace)
-  item_workspace_id <- fabric_record_value(
-    item_record %||% list(),
-    "workspaceId",
-    "workspace_id"
-  )
+  item_workspace_id <- fabric_item_workspace_id(item_record)
   target_api_base <- if (isTRUE(use_workspace_endpoint)) {
     fabric_workspace_api_base(item_record %||% list(), api_base)
   } else {
@@ -1511,7 +1507,7 @@ print.fabric_job_instance <- function(x, ...) {
       found <- fabric_unique_name(records, item, "item")
       .fabric_job_validate_owner(
         list(workspace_id = workspace_id, item_type = item_type),
-        list(workspace_id = found[["workspaceId"]], item_type = found[["type"]]),
+        list(workspace_id = fabric_item_workspace_id(found), item_type = found[["type"]]),
         response = TRUE
       )
       item_id <- found$id
@@ -1924,11 +1920,7 @@ print.fabric_job_instance <- function(x, ...) {
         "id"
       ) %||%
         default_lakehouse
-      inferred_workspace <- fabric_record_value(
-        lakehouse_record %||% list(),
-        "workspaceId",
-        "workspace_id"
-      )
+      inferred_workspace <- fabric_item_workspace_id(lakehouse_record)
       supplied_workspace <- fabric_as_record(default_lakehouse_workspace)
       supplied_workspace_id <- fabric_record_value(
         supplied_workspace %||% list(),

@@ -1,3 +1,37 @@
+test_that("item workspace IDs agree across files, jobs, table reads and loads", {
+  item <- lakehouse_table_test_item()
+  workspace <- item$workspaceId
+  other <- "cccccccc-1111-4111-8111-111111111111"
+  httr2::local_mocked_responses(function(req) fail("unexpected request"))
+  operations <- list(
+    function(x) fabric_onelake_metadata(other, x, token = "test"),
+    function(x) fabric_job_run(x, workspace = other, token = "test"),
+    function(x) fabric_lakehouse_load_table(
+      x, "orders", "Files/orders.csv", workspace = other, token = "test"
+    )
+  )
+  for (field in c("workspaceId", "workspace_id")) {
+    record <- item
+    record$workspaceId <- NULL
+    record[[field]] <- workspace
+    for (x in list(record, FabricLakehouse$new(record))) {
+      expect_identical(onelake_resolve_target(NULL, x)$workspace, workspace)
+      for (operation in operations) expect_error(operation(x), "different workspace")
+    }
+  }
+  item$workspace_id <- toupper(workspace)
+  expect_identical(onelake_resolve_target(NULL, item)$workspace, workspace)
+  item$workspace_id <- other
+  for (operation in operations) expect_error(operation(item), class = "fabric_item_target_conflict")
+  warehouse <- warehouse_write_test_warehouse()
+  warehouse$workspace_id <- warehouse$workspaceId
+  warehouse$workspaceId <- NULL
+  expect_error(
+    fabric_warehouse_table(warehouse, "orders", workspace = other, token = "test"),
+    "different workspace"
+  )
+})
+
 test_that("catalog replies must describe the requested table before ownership is assigned", {
   item <- lakehouse_table_test_item()
   valid <- list(name = "orders", schema_name = "sales", catalog_name = "Curated.Lakehouse")

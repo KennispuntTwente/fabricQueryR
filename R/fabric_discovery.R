@@ -1065,9 +1065,9 @@ fabric_add_workspace_context <- function(
 
 # A discovery response may omit identity fields, but must not change the target.
 fabric_validate_discovery_identity <- function(detail, record, resource = "item") {
-  for (field in c("id", "workspaceId", "type")) {
+  for (field in c("id", "workspaceId", "workspace_id", "type")) {
     actual <- detail[[field]]
-    expected <- record[[field]]
+    expected <- if (field == "workspace_id") record[["workspaceId"]] else record[[field]]
     if (is.null(actual) || is.null(expected)) next
     if (!is.character(actual) || !identical(tolower(actual), tolower(expected))) {
       .fabric_abort(
@@ -1079,14 +1079,24 @@ fabric_validate_discovery_identity <- function(detail, record, resource = "item"
   invisible(TRUE)
 }
 
+# Fabric records and R lists can use different spellings for the same owner.
+fabric_item_workspace_id <- function(item) {
+  id <- fabric_record_value(item, "workspaceId")
+  alias <- fabric_record_value(item, "workspace_id")
+  if (!is.null(id) && !is.null(alias) &&
+      !identical(tolower(as.character(id)), tolower(as.character(alias)))) {
+    .fabric_abort(
+      "The item has conflicting workspaceId and workspace_id values",
+      class = "fabric_item_target_conflict"
+    )
+  }
+  id %||% alias
+}
+
 # Check that `item` belongs to `workspace_id`. Returns invisibly and prevents a
 # supplied discovery record from being used with the wrong workspace
 fabric_validate_item_workspace <- function(item, workspace_id) {
-  item_workspace <- fabric_record_value(
-    item,
-    "workspaceId",
-    "workspace_id"
-  )
+  item_workspace <- fabric_item_workspace_id(item)
 
   if (
     !is.null(item_workspace) &&
@@ -1492,7 +1502,7 @@ fabric_enrich_item <- function(
     )
 
     fabric_validate_discovery_identity(detail, record)
-    detail[c("id", "workspaceId", "type")] <- NULL
+    detail[c("id", "workspaceId", "workspace_id", "type")] <- NULL
 
     # Preserve workspace context when service details replace record fields
     workspace_name <- record$workspaceDisplayName

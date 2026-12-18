@@ -341,12 +341,7 @@ fabric_lakehouse_read_table <- function(
         class = c("fabric_lakehouse_read_error", "fabric_delta_error")
       )
     }
-    workspace <- workspace %||%
-      fabric_record_value(
-        lakehouse_record,
-        "workspaceId",
-        "workspace_id"
-      )
+    workspace <- workspace %||% fabric_item_workspace_id(lakehouse_record)
     default_schema <- fabric_record_value(
       lakehouse_record,
       "default_schema",
@@ -393,7 +388,7 @@ fabric_lakehouse_read_table <- function(
     target <- list(
       record = lakehouse_record,
       item_id = lakehouse_record$id %||% lakehouse,
-      workspace_id = fabric_record_value(lakehouse_record, "workspaceId", "workspace_id") %||%
+      workspace_id = fabric_item_workspace_id(lakehouse_record) %||%
         fabric_as_record(workspace)$id %||% workspace
     )
     storage_target <- .fabric_onelake_table_storage(

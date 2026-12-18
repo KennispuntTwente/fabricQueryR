@@ -111,7 +111,7 @@ FabricRecord <- R6::R6Class(
     },
 
     workspace_id = function(kind = "Fabric item") {
-      workspace_id <- private$value("workspaceId", "workspace_id")
+      workspace_id <- fabric_item_workspace_id(private$record)
       if (is.null(workspace_id)) {
         .fabric_abort(
           paste0("This ", kind, " does not contain a workspace ID"),
@@ -1339,7 +1339,7 @@ FabricSemanticModel <- R6::R6Class(
         "Refresh dataset ID", "this semantic model"
       )
       pbi_reject_conflicting_id(
-        handle$workspace_id, private$value("workspaceId", "workspace_id"),
+        handle$workspace_id, fabric_item_workspace_id(private$record),
         "Refresh workspace ID", "this semantic model's workspace"
       )
       # My Workspace handles have no workspace ID to compare.
@@ -1401,7 +1401,7 @@ FabricJobItem <- R6::R6Class(
           handle,
           list(
             item_id = private$value("id"),
-            workspace_id = private$value("workspaceId", "workspace_id")
+            workspace_id = fabric_item_workspace_id(private$record)
           )
         )
       }

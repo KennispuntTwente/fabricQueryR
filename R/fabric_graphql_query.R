@@ -1393,11 +1393,7 @@ graphql_resolve_endpoint <- function(
       "graphql_endpoint",
       "graphQLEndpoint"
     )
-    record_workspace_id <- fabric_record_value(
-      record,
-      "workspaceId",
-      "workspace_id"
-    )
+    record_workspace_id <- fabric_item_workspace_id(record)
 
     if (!is.null(workspace_id) && !is.null(record_workspace_id)) {
       if (

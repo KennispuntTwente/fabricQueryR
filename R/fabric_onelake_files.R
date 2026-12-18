@@ -844,11 +844,7 @@ onelake_resolve_target <- function(
   } else {
     fabric_record_value(item_record, "id")
   }
-  item_workspace <- if (is.null(item_record)) {
-    NULL
-  } else {
-    fabric_record_value(item_record, "workspaceId")
-  }
+  item_workspace <- fabric_item_workspace_id(item_record)
 
   if (!is.null(item_workspace)) {
     if (!is.null(workspace_value)) {

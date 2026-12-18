@@ -469,7 +469,7 @@ fabric_sql_read_table <- function(
   list(
     record = record,
     item_id = fabric_record_value(record, "id"),
-    workspace_id = fabric_record_value(record, "workspaceId", "workspace_id")
+    workspace_id = fabric_item_workspace_id(record)
   )
 }
 
