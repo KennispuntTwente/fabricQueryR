@@ -219,7 +219,7 @@ fabric_onelake_shortcut_get <- function(
     credential = context$credential,
     audience = .fabric_audience$fabric
   )
-  .fabric_shortcut_tibble(list(body))
+  .fabric_shortcut_result(body, path, name)
 }
 
 #' @rdname fabric_onelake_shortcuts
@@ -295,7 +295,7 @@ fabric_onelake_shortcut_create <- function(
     audience = .fabric_audience$fabric,
     idempotent = FALSE
   )
-  .fabric_shortcut_tibble(list(body))
+  .fabric_shortcut_result(body, path, name, generated = conflict_policy == "GenerateUniqueName")
 }
 
 #' @rdname fabric_onelake_shortcuts
@@ -1062,6 +1062,18 @@ fabric_onelake_shortcut_delete <- function(
     transform = lapply(rows, `[[`, "transform"),
     raw = lapply(rows, `[[`, "raw")
   )
+}
+
+.fabric_shortcut_result <- function(body, path, name, generated = FALSE) {
+  result <- .fabric_shortcut_tibble(list(body))
+  if (!identical(tolower(result$path), tolower(path)) ||
+      (!generated && !identical(tolower(result$name), tolower(name)))) {
+    .fabric_abort(
+      "Fabric returned a different shortcut path or name",
+      class = c("fabric_shortcut_protocol_error", "fabric_shortcut_error")
+    )
+  }
+  result
 }
 
 .fabric_shortcut_record <- function(record) {

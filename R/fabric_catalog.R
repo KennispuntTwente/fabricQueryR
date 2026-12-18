@@ -315,6 +315,12 @@ fabric_catalog_search <- function(
       "Fabric returned a catalog entry without valid item and workspace identity"
     )
   }
+  for (field in c("workspaceId", "workspace_id")) {
+    id <- entry[[field]]
+    if (!is.null(id) && (!is.character(id) || !identical(tolower(id), tolower(workspace$id)))) {
+      .fabric_catalog_abort_protocol("Fabric returned conflicting catalog workspace IDs")
+    }
+  }
   entry$workspaceId <- workspace$id
   entry$workspaceDisplayName <- workspace$displayName
   workspace_context <- list(
