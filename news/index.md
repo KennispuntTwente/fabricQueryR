@@ -7,6 +7,8 @@
 - Livy checks the exact session, statement, and batch IDs when
   connecting to a run or updating it. A high-concurrency session also
   keeps its original Spark session and REPL once Fabric assigns them.
+  Queries now wait for the REPL when Fabric assigns the Spark session
+  first.
 
 - [`fabric_livy_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_livy_query.md)
   and `$livy_query()` on `FabricLakehouse` objects accept
@@ -149,8 +151,9 @@
   connection string, even over a private connection. A snapshot keeps
   its own database when it shares a server with the live Warehouse. SQL
   connections reject conflicting details in a record so a stale database
-  name can’t redirect a query or write. To choose another database or
-  port, pass `database` or `port` explicitly.
+  name can’t redirect a query or write. Listing tables and views and
+  reading a selected table now honor an explicit `database` or `port`
+  when the item’s connection details disagree.
 
 - [`fabric_sql_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_sql_query.md)
   prepares long queries with parameters faster and accepts an empty
@@ -164,6 +167,8 @@
 
 - KQL now reads results sent in parts even when the response omits the
   part labels. Unrecognized parts raise an error so rows aren’t skipped.
+  KQL also applies time zone offsets when converting timestamps to UTC
+  and rejects unexpected text after a timestamp.
 
 - [`fabric_kql_write_table()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_kql_write_table.md)
   checks staging settings and column names before creating a table so an
@@ -202,7 +207,8 @@
 
 - [`fabric_graphql_collect()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_graphql_collect.md)
   now flags a path to a single object so its fields don’t end up as
-  separate rows.
+  separate rows. If the last page contains only errors, you can still
+  recover earlier rows from `partial_data`.
 
 - [`fabric_function_invoke()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_function_invoke.md)
   reports the HTTP error even when Fabric sends an empty response, so
@@ -221,10 +227,10 @@
 - Combining GraphQL results no longer reports the first result’s
   pagination and errors as if they applied to all rows.
 
-- GraphQL and Livy now keep track of missing records when you filter or
-  reorder rows, so you can still tell them apart from records with
-  missing fields. This also works for nested Livy records. Joins no
-  longer mark unrelated rows as missing.
+- GraphQL and Livy keep missing records distinct from records with
+  missing fields when you filter or reorder rows, including in groups
+  and nested Livy results. Grouped GraphQL rows also keep their errors
+  and completion status. Joins no longer mark unrelated rows as missing.
 
 - Long text in a result no longer causes later IDs and decimal values to
   lose digits.
@@ -244,7 +250,11 @@
 - To prevent accidental overwrites, Lakehouse and Warehouse writes now
   require a single write mode. Shortcuts also require a single conflict
   policy. When creating a shortcut, you now get an error if Fabric
-  reports a different connection, OneLake item, or target path.
+  reports a different connection, OneLake item, storage account, bucket,
+  table or folder. File paths and shortcut names are checked with their
+  original case. For ADLS Gen2, Azure Blob Storage, and OneDrive or
+  SharePoint shortcuts, include the container in `subpath` so Fabric can
+  locate the folder.
 
 - Lakehouse reads, loads, and writes now use the same default schema
   whether you supply a name, ID, or lightweight discovery result, even

@@ -203,10 +203,10 @@ shortcut target list. A raw target must contain exactly one documented
 key such as <code>oneLake</code>, <code>adlsGen2</code>, <code>amazonS3</code>, <code>azureBlobStorage</code>,
 <code>googleCloudStorage</code>, <code>oneDriveSharePoint</code>, <code>s3Compatible</code>, or <code>dataverse</code>.
 Connection-backed targets must include the documented required fields, use
-a Fabric connection ID, and must not embed credentials. Local checks cover
-structure, required fields, identifier shape, and generic URL safety; they
-do not verify source-specific host/path rules or that a connection refers
-to the supplied location. A raw <code>oneLake</code> target may also include its
+a Fabric connection ID, and must not embed credentials. For ADLS Gen2,
+Azure Blob Storage, and OneDrive or SharePoint, include the container in
+<code>subpath</code>, for example <code>"/container/orders"</code>. Fabric checks the location
+against the connection. A raw <code>oneLake</code> target may also include its
 documented optional <code>connectionId</code>. Fabric service validation is
 authoritative.</p></dd>
 

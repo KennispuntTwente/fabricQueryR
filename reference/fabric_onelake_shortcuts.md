@@ -162,11 +162,11 @@ fabric_onelake_shortcut_delete(
   `googleCloudStorage`, `oneDriveSharePoint`, `s3Compatible`, or
   `dataverse`. Connection-backed targets must include the documented
   required fields, use a Fabric connection ID, and must not embed
-  credentials. Local checks cover structure, required fields, identifier
-  shape, and generic URL safety; they do not verify source-specific
-  host/path rules or that a connection refers to the supplied location.
-  A raw `oneLake` target may also include its documented optional
-  `connectionId`. Fabric service validation is authoritative.
+  credentials. For ADLS Gen2, Azure Blob Storage, and OneDrive or
+  SharePoint, include the container in `subpath`, for example
+  `"/container/orders"`. Fabric checks the location against the
+  connection. A raw `oneLake` target may also include its documented
+  optional `connectionId`. Fabric service validation is authoritative.
 
 - target_workspace:
 

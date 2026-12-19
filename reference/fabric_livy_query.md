@@ -157,8 +157,9 @@ When an array mixes individual values with nested arrays, the nested
 arrays stay as lists. For an array of records, the `null_rows` attribute
 gives the positions of JSON `null` rows, so you can distinguish them
 from records with missing fields. Positions follow row selection with
-`[` and 'dplyr' row slices. Check them before combining separate
-results, as operations without a row index can discard this attribute.
+`[` and 'dplyr' row slices, including grouped filters. Check them before
+combining results or converting to a plain tibble or data frame, as
+these operations can discard this attribute.
 
 ## Tabular column names
 
