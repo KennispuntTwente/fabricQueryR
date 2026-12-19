@@ -90,7 +90,8 @@
 
 - You can use IDs and names from a named vector such as `ids["prod"]`
   without false mismatch errors in discovery, OneLake, Lakehouse loads,
-  KQL, GraphQL, jobs, refreshes and shortcuts.
+  KQL, GraphQL, jobs, refreshes and shortcuts. This also works when you
+  select a schema or SQL database to read a listed table.
 
 - Table rows keep their source when you combine listings, drop the `raw`
   column, or use a raw OneLake record directly. Readers check the
@@ -210,8 +211,9 @@
 
 - `fabric_pbi_dax_query(api = "arrow")` keeps milliseconds so you can
   tell events within the same second apart, even when you write the
-  stream to Parquet. It also keeps `-2147483648` distinct from missing
-  values, even when all other numbers in the column are small.
+  stream to Parquet or CSV in OneLake. It also keeps `-2147483648`
+  distinct from missing values, even when all other numbers in the
+  column are small.
 
 - [`fabric_pbi_dax_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_dax_query.md)
   and
@@ -246,6 +248,10 @@
 - KQL and Livy reject malformed table rows so values can’t end up under
   the wrong column names.
 
+- [`fabric_graphql_collect()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_graphql_collect.md)
+  keeps earlier rows in `partial_data` when a later page fails, even if
+  you supply the field path as a named vector.
+
 - Combining GraphQL results no longer reports the first result’s
   pagination and errors as if they applied to all rows.
 
@@ -269,8 +275,9 @@
   compression before uploading any files.
 
 - [`fabric_onelake_write_file()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_onelake_object_files.md)
-  rejects missing value markers that could split a CSV row or add an
-  extra column.
+  can write UTC timestamps to CSV on Windows without a time zone
+  database. It also rejects missing value markers that could split a CSV
+  row or add an extra column.
 
 - To prevent accidental overwrites, Lakehouse and Warehouse writes now
   require a single write mode. Shortcuts also require a single conflict

@@ -165,7 +165,9 @@ fabric_onelake_write_file(
 
   A data frame, tibble, Arrow Table/RecordBatch, lazy Arrow
   Dataset/Scanner/query, RecordBatchReader, or Arrow-compatible array
-  stream.
+  stream. On Windows, UTC timestamps can be written to CSV without a
+  time zone database. For other time zones, Arrow may need the `tzdb`
+  package.
 
 - overwrite:
 
