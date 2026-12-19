@@ -1548,20 +1548,14 @@ pbi_parse_dax_response <- function(out) {
     )
   }
 
-  for (result in results) {
-    pbi_dax_response_object(result, "query result")
-    pbi_check_dax_error(result[["error"]], "query result")
-    tables <- result[["tables"]] %||% list()
-    pbi_dax_response_array(tables, "tables")
-    for (table in tables) {
-      pbi_dax_response_object(table, "table result")
-      pbi_check_dax_error(table[["error"]], "table result")
-    }
-  }
-
-  tables <- results[[1]][["tables"]]
-  if (is.null(tables) || length(tables) == 0L) {
-    return(tibble::tibble())
+  result <- results[[1L]]
+  pbi_dax_response_object(result, "query result")
+  pbi_check_dax_error(result[["error"]], "query result")
+  tables <- result[["tables"]]
+  pbi_dax_response_array(tables, "tables")
+  for (table in tables) {
+    pbi_dax_response_object(table, "table result")
+    pbi_check_dax_error(table[["error"]], "table result")
   }
 
   if (length(tables) != 1L) {
@@ -1569,15 +1563,18 @@ pbi_parse_dax_response <- function(out) {
       sprintf(
         "Power BI returned %d result tables; exactly one is supported",
         length(tables)
-      )
+      ),
+      class = "fabric_pbi_dax_protocol_error"
     )
   }
 
-  rows <- tables[[1]][["rows"]]
-  if (is.null(rows) || length(rows) == 0L) {
-    return(tibble::tibble())
-  }
+  # An empty table object can omit rows. Validate any supplied field even
+  # when it has length zero, since an empty object is not a row array.
+  table <- tables[[1L]]
+  if (!length(table)) return(tibble::tibble())
+  rows <- table[["rows"]]
   pbi_dax_response_array(rows, "rows")
+  if (!length(rows)) return(tibble::tibble())
   for (row in rows) {
     pbi_dax_response_object(row, "row")
   }
@@ -1594,6 +1591,12 @@ pbi_parse_dax_response <- function(out) {
     types <- unique(vapply(
       present,
       function(value) {
+        if (!is.atomic(value) || length(value) != 1L) {
+          .fabric_abort(
+            "Power BI returned a DAX cell that was neither a scalar nor null",
+            class = "fabric_pbi_dax_protocol_error"
+          )
+        }
         if (is.numeric(value) || inherits(value, "fabric_dax_json_integer")) {
           "numeric"
         } else {
@@ -1620,6 +1623,12 @@ pbi_parse_dax_response <- function(out) {
     values <- lapply(values, function(value) if (is.null(value)) NA else value)
     vctrs::list_unchop(unname(values))
   })
+  if (any(lengths(columns) != length(rows))) {
+    .fabric_abort(
+      "The decoded DAX columns do not match the number of rows returned by Power BI",
+      class = "fabric_pbi_dax_protocol_error"
+    )
+  }
   tibble::as_tibble(stats::setNames(columns, column_names))
 }
 
@@ -1629,11 +1638,10 @@ pbi_dax_response_object <- function(value, name) {
   value_names <- names(value)
   if (
     !is.list(value) ||
-      (length(value) &&
-        (is.null(value_names) ||
-          anyNA(value_names) ||
-          !all(nzchar(value_names)) ||
-          anyDuplicated(value_names)))
+      is.null(value_names) ||
+      anyNA(value_names) ||
+      !all(nzchar(value_names)) ||
+      anyDuplicated(value_names)
   ) {
     .fabric_abort(
       paste0(
@@ -1650,7 +1658,7 @@ pbi_dax_response_object <- function(value, name) {
 # Validate one decoded DAX JSON array. Returns invisibly or raises a typed
 # protocol error before iterating over its members
 pbi_dax_response_array <- function(value, name) {
-  if (!is.list(value) || (length(value) && !is.null(names(value)))) {
+  if (!is.list(value) || !is.null(names(value))) {
     .fabric_abort(
       paste0(
         "Power BI returned malformed DAX ",

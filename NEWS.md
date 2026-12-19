@@ -168,6 +168,9 @@ from missing values, even when all other numbers in the column are small.
 results to tibbles faster. DAX queries also keep large whole numbers exact
 when Power BI sends them with trailing decimal zeros or in scientific notation.
 
+* `fabric_pbi_dax_query()` now flags malformed JSON results that could
+otherwise look empty or repeat rows.
+
 * The DAX guide explains how to check for missing rows when Power BI
 reaches its 15 MB limit for JSON results.
 

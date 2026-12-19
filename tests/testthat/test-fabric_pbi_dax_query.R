@@ -467,20 +467,41 @@ test_that("DAX response parser preserves names, nulls, and empty tables", {
   expect_named(all_null_column, c("[a]", "[b]"))
   expect_equal(all_null_column[["[a]"]], c(NA, NA))
 
+  blank <- structure(list(), names = character())
   sparse_rows <- pbi_parse_dax_response(list(
     results = list(list(
       tables = list(list(
-        rows = list(list(), list("[a]" = 1L), list())
+        rows = list(blank, list("[a]" = 1L), blank)
       ))
     ))
   ))
   expect_equal(sparse_rows[["[a]"]], c(NA_integer_, 1L, NA_integer_))
 
   empty_rows <- pbi_parse_dax_response(list(
-    results = list(list(tables = list(list(rows = list(list(), list())))))
+    results = list(list(tables = list(list(rows = list(blank, blank)))))
   ))
   expect_equal(nrow(empty_rows), 2L)
   expect_length(empty_rows, 0L)
+})
+
+test_that("DAX keeps blank rows and rejects replies that would change the row count", {
+  parse <- function(result) {
+    text <- paste0('{"results":[', result, ']}')
+    pbi_parse_dax_response(pbi_decode_dax_json(text))
+  }
+  expect_equal(parse('{"tables":[{"rows":[]}]}'), tibble::tibble())
+  expect_equal(parse('{"tables":[{}]}'), tibble::tibble())
+  expect_equal(nrow(parse('{"tables":[{"rows":[{},{}]}]}')), 2L)
+  for (result in c(
+    '{"unexpected":1}', '{"tables":[]}', '{"tables":{}}', '{"tables":[[]]}',
+    '{"tables":[{"other":true}]}', '{"tables":[{"rows":null}]}',
+    '{"tables":[{"rows":{}}]}', '{"tables":[{"rows":[[]]}]}',
+    '{"tables":[{"rows":[{"[A]":[1,2],"[B]":42}]}]}',
+    '{"tables":[{"rows":[{"[A]":{"v":1}}]}]}',
+    '{"tables":[{"rows":[{"[A]":[]},{"[A]":2}]}]}'
+  )) {
+    expect_error(parse(result), class = "fabric_pbi_dax_protocol_error")
+  }
 })
 
 test_that("DAX response parser rejects malformed JSON shapes", {
@@ -589,7 +610,7 @@ test_that("JSON DAX Variant columns preserve heterogeneous scalar values", {
   )) {
     rows <- c(
       lapply(values, function(value) list(value = value)),
-      list(list(value = NULL), list())
+      list(list(value = NULL), structure(list(), names = character()))
     )
     body <- jsonlite::toJSON(
       list(results = list(list(tables = list(list(rows = rows))))),
