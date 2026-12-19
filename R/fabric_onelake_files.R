@@ -198,6 +198,8 @@ NULL
 #' @param path Item-relative path, normally below `Files/`.
 #' @param data A data frame, tibble, Arrow Table/RecordBatch, lazy Arrow
 #'   Dataset/Scanner/query, RecordBatchReader, or Arrow-compatible array stream.
+#'   On Windows, UTC timestamps can be written to CSV without a time zone
+#'   database. For other time zones, Arrow may need the `tzdb` package.
 #' @param format File format. `"auto"` infers `"parquet"`, `"csv"`, or
 #'   `"arrow"` from the path extension.
 #' @param result Return a `"tibble"` or a disk-backed, single-use
@@ -482,8 +484,9 @@ fabric_onelake_write_file <- function(
     data, "fabric_onelake_write_file()", parquet = identical(format, "parquet")
   )
   .fabric_parquet_column_names(prepared[["names"]])
-  if (identical(format, "csv") && !is.null(attr(data, "fabric_dax_resource", exact = TRUE))) {
-    prepared[["reader"]] <- .fabric_onelake_csv_reader(prepared)
+  if (identical(format, "csv")) {
+    dax <- !is.null(attr(data, "fabric_dax_resource", exact = TRUE))
+    prepared[["reader"]] <- .fabric_onelake_csv_reader(prepared, dax)
   }
 
   local_path <- tempfile(
@@ -2251,8 +2254,13 @@ onelake_commit_new_download <- function(temporary, dest) {
       )
     },
     error = function(error) {
+      message <- paste0("Could not serialize data as ", format, " for OneLake")
+      if (identical(format, "csv") && .Platform[["OS.type"]] == "windows" &&
+          grepl("Timezone database not found", conditionMessage(error), fixed = TRUE)) {
+        message <- c(message, "i" = "Install the tzdb package and restart R to use this time zone.")
+      }
       .fabric_abort(
-        paste0("Could not serialize data as ", format, " for OneLake"),
+        message,
         class = c("fabric_onelake_object_write_error", "fabric_error"),
         parent = error
       )

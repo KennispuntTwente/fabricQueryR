@@ -226,8 +226,9 @@ lose the rest of the text.
 * Warehouse writes now check that `COPY INTO` supports your Parquet
 compression before uploading any files.
 
-* `fabric_onelake_write_file()` rejects missing value markers that could
-split a CSV row or add an extra column.
+* `fabric_onelake_write_file()` can write UTC timestamps to CSV on Windows
+without a time zone database. It also rejects missing value markers that
+could split a CSV row or add an extra column.
 
 * To prevent accidental overwrites, Lakehouse and Warehouse writes now
 require a single write mode. Shortcuts also require a single conflict policy.

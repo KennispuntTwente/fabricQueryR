@@ -78,6 +78,33 @@ test_that("OneLake CSV keeps DAX instants across batches and leaves other dates 
   expect_identical(readLines(csv), "2024-01-01")
 })
 
+test_that("OneLake CSV writes UTC timestamps at their original precision", {
+  skip_if_not_installed("arrow")
+  csv <- withr::local_tempfile(fileext = ".csv")
+  local_mocked_bindings(
+    fabric_onelake_upload = function(source, ...) {
+      file.copy(source, csv, overwrite = TRUE)
+      list()
+    }
+  )
+  write_csv <- function(data) {
+    fabric_onelake_write_file("ws", "Sales.Lakehouse", "Files/events.csv", data)
+    utils::read.csv(csv, colClasses = "character")
+  }
+  seconds <- as.POSIXct(c(1.25, NA), origin = "1970-01-01", tz = "UTC")
+  result <- write_csv(data.frame(instant = seconds))
+  expect_identical(result[["instant"]], c("1970-01-01 00:00:01.250000Z", NA_character_))
+
+  values <- arrow::as_arrow_array(bit64::as.integer64(c(-1, NA_real_)))
+  timestamps <- arrow::arrow_table(
+    utc = values[["cast"]](arrow::timestamp("ns", timezone = "UTC")),
+    local = values[["cast"]](arrow::timestamp("ms"))
+  )
+  result <- write_csv(timestamps)
+  expect_identical(result[["utc"]], c("1969-12-31 23:59:59.999999999Z", NA_character_))
+  expect_identical(result[["local"]], c("1969-12-31 23:59:59.999", NA_character_))
+})
+
 test_that("Parquet staging writes batches and bounded files", {
   skip_if_not_installed("arrow")
   table <- arrow::Table[["create"]](value = 1:5)

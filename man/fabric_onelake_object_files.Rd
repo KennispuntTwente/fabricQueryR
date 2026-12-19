@@ -122,7 +122,9 @@ store type metadata; use \code{col_types} to recover known types after writing,
 or Parquet/Arrow IPC to retain numeric types automatically.}
 
 \item{data}{A data frame, tibble, Arrow Table/RecordBatch, lazy Arrow
-Dataset/Scanner/query, RecordBatchReader, or Arrow-compatible array stream.}
+Dataset/Scanner/query, RecordBatchReader, or Arrow-compatible array stream.
+On Windows, UTC timestamps can be written to CSV without a time zone
+database. For other time zones, Arrow may need the \code{tzdb} package.}
 
 \item{overwrite}{Whether an existing OneLake file may be replaced.}
 

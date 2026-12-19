@@ -101,30 +101,39 @@
   list(reader = reader, schema = schema, names = as.character(column_names))
 }
 
-# Power BI date64 fields contain UTC milliseconds. Arrow's CSV writer would
-# print only the date. Format just those fields as UTC text one batch at a time.
-.fabric_onelake_csv_reader <- function(prepared) {
+# Arrow prints only the date for Power BI date64 fields. On Windows it can
+# also require a time zone database just to print UTC. Format these columns
+# from their epoch values and leave local times and other zones to Arrow.
+.fabric_onelake_csv_reader <- function(prepared, dax) {
   reader <- prepared[["reader"]]
+  windows <- .Platform[["OS.type"]] == "windows"
+  if (!dax && !windows) return(reader)
   fields <- .fabric_arrow_member(prepared[["schema"]], "fields")
-  positions <- which(vapply(fields, function(field) {
+  instants <- lapply(fields, function(field) {
     type <- field[["type"]]
     if (inherits(type, "DictionaryType")) type <- type[["value_type"]]
-    identical(type[["name"]], "date64")
-  }, logical(1)))
+    if (dax && identical(type[["name"]], "date64")) {
+      return(arrow::timestamp("ms"))
+    }
+    if (windows && identical(type[["name"]], "timestamp") &&
+        type[["timezone"]]() %in% c("UTC", "GMT", "Etc/UTC", "Etc/GMT")) {
+      return(arrow::timestamp(type[["unit"]]()))
+    }
+    NULL
+  })
+  positions <- which(!vapply(instants, is.null, logical(1)))
   if (!length(positions)) return(reader)
 
   for (i in positions) {
     fields[[i]] <- .fabric_arrow_field_type(fields[[i]], arrow::utf8())
   }
-  # Rendering the epoch values directly avoids a local time zone conversion.
-  instant <- arrow::timestamp("ms")
   utc <- arrow::Scalar[["create"]]("Z")
   empty <- arrow::Scalar[["create"]]("")
   arrow::as_record_batch_reader(function() {
     batch <- reader[["read_next_batch"]]()
     if (is.null(batch)) return(NULL)
     for (i in positions) {
-      text <- batch[[i]][["cast"]](instant)[["cast"]](arrow::utf8())
+      text <- batch[[i]][["cast"]](instants[[i]])[["cast"]](arrow::utf8())
       text <- arrow::call_function("binary_join_element_wise", text, utc, empty)
       batch <- .fabric_arrow_member(batch, "SetColumn")(i - 1L, fields[[i]], text)
     }
