@@ -154,7 +154,8 @@ events within the same second apart. It also keeps `-2147483648` distinct
 from missing values, even when all other numbers in the column are small.
 
 * `fabric_pbi_dax_query()` and `fabric_graphql_collect()` convert large JSON
-results to tibbles faster.
+results to tibbles faster. DAX queries also keep large whole numbers exact
+when Power BI sends them with trailing decimal zeros or in scientific notation.
 
 * The DAX guide explains how to check for missing rows when Power BI
 reaches its 15 MB limit for JSON results.

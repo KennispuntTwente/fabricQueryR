@@ -756,10 +756,12 @@ pbi_decode_dax_json <- function(text) {
       for (i in seq_along(value)) {
         value[i] <- list(restore(value[[i]], lexical[[i]]))
       }
-    } else if (
-      is.numeric(value) && fabric_json_is_unsafe_integer_token(lexical)
-    ) {
-      value <- structure(lexical, class = "fabric_dax_json_integer")
+    } else if (is.double(value) && !is.na(value) && abs(value) >= 2^53) {
+      # Decide whether the original token was integral before trusting the double.
+      token <- fabric_json_integer_token(lexical)
+      if (fabric_json_is_unsafe_integer_token(token)) {
+        value <- structure(token, class = "fabric_dax_json_integer")
+      }
     }
     value
   }

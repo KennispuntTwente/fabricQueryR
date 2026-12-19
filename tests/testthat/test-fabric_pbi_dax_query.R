@@ -677,10 +677,29 @@ test_that("DAX response preserves both signed int64 extrema exactly", {
   )
 })
 
+test_that("DAX keeps large whole numbers exact across JSON number spellings", {
+  text <- paste0(
+    '{"results":[{"tables":[{"rows":[',
+    '{"id":9007199254740993,"other":1.25},',
+    '{"id":9007199254740993.00,"other":2e3},',
+    '{"id":-9.007199254740993e15,"other":9007199254740993.5},',
+    '{"id":92233720368547758070E-1,"other":null},',
+    '{"id":null,"other":null}]}]}]}'
+  )
+  result <- pbi_parse_dax_response(pbi_decode_dax_json(text))
+  expect_identical(result[["id"]], c(
+    "9007199254740993", "9007199254740993", "-9007199254740993",
+    "9223372036854775807", NA_character_
+  ))
+  expect_type(result[["other"]], "double")
+  expect_identical(result[["other"]][1:2], c(1.25, 2000))
+})
+
 test_that("DAX oversized number and numeric text remain a Variant list", {
   for (cells in list(
     c('9007199254740993', '"9007199254740993"', 'null'),
-    c('null', '"9007199254740993"', '9007199254740993')
+    c('null', '"9007199254740993"', '9007199254740993'),
+    c('9007199254740993.0', '"9007199254740993"', '9.007199254740993e15')
   )) {
     text <- paste0(
       '{"results":[{"tables":[{"rows":[',
