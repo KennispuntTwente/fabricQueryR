@@ -46,6 +46,38 @@ test_that("Power BI streams keep milliseconds in Parquet files and table loads",
   }
 })
 
+test_that("OneLake CSV keeps DAX instants across batches and leaves other dates alone", {
+  skip_if_not_installed("arrow")
+  ms <- bit64::as.integer64(c(1704112496789, 1704112496999, -1, NA_real_))
+  instant <- arrow::as_arrow_array(ms)[["cast"]](arrow::date64())
+  batch <- arrow::record_batch(
+    id = 1:4, instant = instant, encoded = arrow::call_function("dictionary_encode", instant)
+  )
+  ipc <- withr::local_tempfile(fileext = ".arrows")
+  arrow::write_ipc_stream(arrow::RecordBatchReader[["create"]](batch, batch), ipc)
+  csv <- withr::local_tempfile(fileext = ".csv")
+  local_mocked_bindings(
+    fabric_onelake_upload = function(source, ...) {
+      file.copy(source, csv, overwrite = TRUE)
+      list()
+    }
+  )
+  stream <- pbi_parse_dax_arrow_response(ipc, result = "arrow_stream")
+  fabric_onelake_write_file("ws", "Sales.Lakehouse", "Files/events.csv", stream, na = "missing")
+  result <- utils::read.csv(csv, colClasses = "character", na.strings = "missing")
+  expected <- c(
+    "2024-01-01 12:34:56.789Z", "2024-01-01 12:34:56.999Z",
+    "1969-12-31 23:59:59.999Z", NA_character_
+  )
+  expect_identical(result[["instant"]], rep(expected, 2L))
+  expect_identical(result[["encoded"]], rep(expected, 2L))
+  expect_identical(result[["id"]], rep(as.character(1:4), 2L))
+
+  dates <- arrow::arrow_table(day = arrow::as_arrow_array(as.Date("2024-01-01"), type = arrow::date64()))
+  fabric_onelake_write_file("ws", "Sales.Lakehouse", "Files/days.csv", dates, include_header = FALSE)
+  expect_identical(readLines(csv), "2024-01-01")
+})
+
 test_that("Parquet staging writes batches and bounded files", {
   skip_if_not_installed("arrow")
   table <- arrow::Table[["create"]](value = 1:5)

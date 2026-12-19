@@ -482,6 +482,9 @@ fabric_onelake_write_file <- function(
     data, "fabric_onelake_write_file()", parquet = identical(format, "parquet")
   )
   .fabric_parquet_column_names(prepared[["names"]])
+  if (identical(format, "csv") && !is.null(attr(data, "fabric_dax_resource", exact = TRUE))) {
+    prepared[["reader"]] <- .fabric_onelake_csv_reader(prepared)
+  }
 
   local_path <- tempfile(
     "fabricqueryr-onelake-object-",
