@@ -180,31 +180,81 @@ fabric_json_track_null_rows <- function(data, rows, keep_empty = FALSE) {
   out
 }
 
+# Let dplyr compute the groups, then restore only our own classes and
+# diagnostics. Copying the old groups would undo a filter or regrouping.
+.fabric_json_diagnostics <- c("null_rows", "complete", "errors", "page_count", "path")
+
+.fabric_json_restore_rows <- function(out, data, rows = NULL) {
+  if (!is.data.frame(out)) return(out)
+  if (!is.null(rows)) out <- .fabric_json_slice_null_rows(out, data, rows)
+  classes <- intersect(class(data), c("fabric_graphql_rows", "fabric_json_rows"))
+  class(out) <- union(classes, class(out))
+  for (field in .fabric_json_diagnostics) {
+    if (field == "null_rows" && !is.null(rows)) next
+    attr(out, field) <- attr(data, field, exact = TRUE)
+  }
+  out
+}
+
+#' @exportS3Method dplyr::group_by
+group_by.fabric_json_rows <- function(.data, ..., .add = FALSE,
+                                      .drop = dplyr::group_by_drop_default(.data)) {
+  .fabric_json_restore_rows(NextMethod(), .data)
+}
+
+#' @exportS3Method dplyr::rowwise
+rowwise.fabric_json_rows <- function(data, ...) {
+  .fabric_json_restore_rows(NextMethod(), data)
+}
+
+#' @exportS3Method dplyr::ungroup
+ungroup.fabric_json_rows <- function(x, ...) {
+  .fabric_json_restore_rows(NextMethod(), x)
+}
+
+# Plain tibbles and data frames cannot update our row positions.
+.fabric_json_plain <- function(out) {
+  for (field in .fabric_json_diagnostics) attr(out, field) <- NULL
+  out
+}
+
+#' @exportS3Method tibble::as_tibble
+as_tibble.fabric_json_rows <- function(x, ...) {
+  .fabric_json_plain(NextMethod())
+}
+
+#' @export
+as.data.frame.fabric_json_rows <- function(x, row.names = NULL, optional = FALSE, ...) {
+  .fabric_json_plain(NextMethod())
+}
+
 #' @export
 `[.fabric_json_rows` <- function(x, i, j, drop = FALSE, ...) {
   # A single subscript selects columns.
   subscripts <- nargs() - 1L - as.integer(!missing(drop))
-  if (missing(i) || subscripts < 2L) return(NextMethod())
+  if (missing(i) || subscripts < 2L) return(.fabric_json_restore_rows(NextMethod(), x))
   out <- NextMethod(drop = FALSE)
   # Use tibble's own indexing rules, including character and missing indices.
   index <- tibble::tibble(row = seq_len(nrow(x)))
-  out <- .fabric_json_slice_null_rows(out, x, index[i, , drop = TRUE])
+  out <- .fabric_json_restore_rows(out, x, index[i, , drop = TRUE])
   if (drop && ncol(out) == 1L) out[[1L]] else out
+}
+
+# Grouped select() and rename() rebuild the tibble when setting its names.
+#' @export
+`names<-.fabric_json_rows` <- function(x, value) {
+  .fabric_json_restore_rows(NextMethod(), x)
 }
 
 #' @exportS3Method dplyr::dplyr_row_slice
 dplyr_row_slice.fabric_json_rows <- function(data, i, ...) {
-  data[i, , drop = FALSE]
+  .fabric_json_restore_rows(NextMethod(), data, seq_len(nrow(data))[i])
 }
 
 # Changing columns leaves the original rows and their diagnostics intact.
 #' @exportS3Method dplyr::dplyr_col_modify
 dplyr_col_modify.fabric_json_rows <- function(data, cols) {
-  out <- NextMethod()
-  for (field in setdiff(names(attributes(data)), c("names", "row.names"))) {
-    attr(out, field) <- attr(data, field, exact = TRUE)
-  }
-  out
+  .fabric_json_restore_rows(NextMethod(), data)
 }
 
 # A combined result cannot claim the page count, errors or completion of

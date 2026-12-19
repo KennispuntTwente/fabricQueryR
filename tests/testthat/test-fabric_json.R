@@ -19,6 +19,10 @@ test_that("GraphQL and Livy track null records through tibble row selection", {
     expect_identical(x[2:1, "id", drop = TRUE], c(NA_integer_, 1L))
     expect_null(attr(vctrs::vec_slice(x, 2:1), "null_rows"))
     expect_null(attr(rbind(x, x), "null_rows"))
+    for (plain in list(tibble::as_tibble(x), as.data.frame(x))) {
+      expect_null(attr(plain[2:3, , drop = FALSE], "null_rows"))
+      expect_null(attr(plain, "complete"))
+    }
   }
   subset <- results[[1L]][2:1, ]
   expect_true(attr(subset, "complete"))
@@ -33,6 +37,42 @@ test_that("dplyr row operations update JSON null positions", {
   expect_identical(attr(dplyr::filter(x, is.na(id)), "null_rows"), 1L)
   expect_identical(attr(dplyr::arrange(x, id), "null_rows"), 3L)
   expect_null(attr(dplyr::bind_rows(x, x), "null_rows"))
+})
+
+test_that("grouped GraphQL rows keep diagnostics and use the new row positions", {
+  skip_if_not_installed("dplyr", "1.0.0")
+  records <- list(list(id = 1L), NULL, list(id = NULL), list(id = 4L))
+  page <- graphql_parse_response(list(
+    data = list(items = records), errors = list(list(message = "partial"))
+  ))
+  pages <- graphql_pages_result(list(page), list(), complete = FALSE)
+  failure <- expect_error(fabric_graphql_collect(pages, "items"),
+                          class = "fabric_graphql_collection_error")
+  x <- failure[["partial_data"]]
+  grouped <- dplyr::group_by(x, id)
+  filtered <- dplyr::filter(grouped, is.na(id))
+  expect_identical(dplyr::group_vars(filtered), "id")
+  expect_equal(dplyr::n_groups(filtered), 1L)
+  expect_equal(dplyr::n_groups(dplyr::filter(grouped, is.na(id), .preserve = TRUE)), 3L)
+  for (out in list(
+    filtered, grouped[2:3, ], dplyr::ungroup(filtered),
+    dplyr::select(dplyr::mutate(filtered, flag = TRUE), id),
+    dplyr::filter(dplyr::rowwise(x), is.na(id))
+  )) {
+    expect_s3_class(out, "fabric_graphql_rows")
+    expect_identical(attr(out, "null_rows"), 1L)
+    for (field in c("complete", "errors", "page_count", "path")) {
+      expect_identical(attr(out, field), attr(x, field))
+    }
+  }
+  expect_identical(attr(dplyr::arrange(grouped, id), "null_rows"), 3L)
+  expect_identical(attr(dplyr::slice(filtered, 2, 1, 1), "null_rows"), 2:3)
+  renamed <- dplyr::rename(filtered, key = id)
+  expect_identical(dplyr::group_vars(renamed), "key")
+  expect_false(attr(renamed, "complete"))
+  expect_equal(dplyr::n_groups(dplyr::mutate(grouped, id = 1L)), 1L)
+  expect_null(attr(dplyr::bind_rows(grouped, grouped), "complete"))
+  expect_null(attr(dplyr::inner_join(grouped, tibble::tibble(id = 1L), by = "id"), "null_rows"))
 })
 
 test_that("a join can replace a null row without changing the row count", {
@@ -65,7 +105,12 @@ test_that("Livy slices track missing records inside nested data frames", {
   check(x[i, ][["data"]])
   check(x[i, "data", drop = TRUE])
   expect_null(attr(x[i, ], "null_rows"))
-  if (requireNamespace("dplyr", quietly = TRUE)) check(dplyr::slice(x, i)[["data"]])
+  if (requireNamespace("dplyr", quietly = TRUE)) {
+    check(dplyr::slice(x, i)[["data"]])
+    grouped <- dplyr::group_by(x, section = 1L)
+    check(dplyr::slice(grouped, i)[["data"]])
+    check(grouped[i, ][["data"]])
+  }
 })
 
 test_that("JSON text cannot open a file named in a response", {

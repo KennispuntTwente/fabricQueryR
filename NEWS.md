@@ -188,10 +188,10 @@ under the wrong column names.
 * Combining GraphQL results no longer reports the first result's
 pagination and errors as if they applied to all rows.
 
-* GraphQL and Livy now keep track of missing records when you filter
-or reorder rows, so you can still tell them apart from records with
-missing fields. This also works for nested Livy records. Joins no
-longer mark unrelated rows as missing.
+* GraphQL and Livy keep missing records distinct from records with missing
+fields when you filter or reorder rows, including in groups and nested
+Livy results. Grouped GraphQL rows also keep their errors and completion
+status. Joins no longer mark unrelated rows as missing.
 
 * Long text in a result no longer causes later IDs and decimal values to
 lose digits.
