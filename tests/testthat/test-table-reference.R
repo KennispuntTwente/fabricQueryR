@@ -82,6 +82,15 @@ test_that("a table selection retains its owner across catalogs and row conversio
   raw[["name"]] <- "Ledger"
   expect_error(own[["WH"]](raw), class = "fabric_table_target_conflict")
   expect_identical(own[["Detail"]](rows[["Lake"]]), "used")
+  schemas <- c(prod = "sales", other = "finance")
+  expect_identical(
+    fabric_lakehouse_read_table(lake, rows[["Lake"]], schema = schemas["prod"], token = "offline"),
+    "used"
+  )
+  expect_error(
+    fabric_lakehouse_read_table(lake, rows[["Lake"]], schema = schemas["other"], token = "offline"),
+    class = "fabric_table_target_conflict"
+  )
   expect_identical(own[["Exists"]](rows[["Lake"]]), "used")
   expect_identical(own[["SQLitem"]](rows[["WH"]]), "used")
   expect_identical(own[["SQLtext"]](rows[["SQLitem"]]), "used")
@@ -107,6 +116,12 @@ test_that("SQL selections bind the effective database, port and table", {
   rows <- rbind(a, b)
   read <- function(row, ...) fabric_sql_read_table(wh, row, ...)
   expect_identical(read(rows[2, ], database = "Alternate"), "SELECT * FROM [sales].[Orders]")
+  databases <- c(prod = wh[["sql_database"]], test = "Alternate")
+  expect_identical(read(a, schema = c(prod = "sales")), "SELECT * FROM [sales].[Orders]")
+  expect_identical(read(b, database = databases["test"]), "SELECT * FROM [sales].[Orders]")
+  named <- fabric_sql_tables(wh, database = databases["prod"], detail = FALSE)
+  expect_identical(read(named), "SELECT * FROM [sales].[Orders]")
+  expect_error(read(a, database = databases["test"]), class = "fabric_table_target_conflict")
   expect_error(read(rows[1, ], database = "Alternate"), class = "fabric_table_target_conflict")
   expect_error(read(as.list(rows[2, ])), class = "fabric_table_target_conflict")
   expect_error(fabric_warehouse_read_table(wh, b, token = "offline"), class = "fabric_table_target_conflict")

@@ -144,7 +144,7 @@ fabric_sql_connection_info <- function(
   structure(
     list(
       server = parsed[["server"]],
-      database = if (is.null(database)) NULL else trimws(database),
+      database = if (is.null(database)) NULL else unname(trimws(database)),
       port = as.integer(resolved_port),
       target_type = resolved_type,
       source = if (is.null(record)) "character" else "discovery"

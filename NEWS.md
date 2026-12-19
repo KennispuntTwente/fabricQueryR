@@ -75,7 +75,8 @@ instead of guessing the UTC time.
 
 * You can use IDs and names from a named vector such as `ids["prod"]`
 without false mismatch errors in discovery, OneLake, Lakehouse loads,
-KQL, GraphQL, jobs, refreshes and shortcuts.
+KQL, GraphQL, jobs, refreshes and shortcuts. This also works when you
+select a schema or SQL database to read a listed table.
 
 * Table rows keep their source when you combine listings, drop the `raw`
 column, or use a raw OneLake record directly. Readers check the table's

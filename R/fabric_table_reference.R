@@ -44,13 +44,15 @@ fabric_table_field <- function(record, fields, label, service) {
   if (length(unique(unlist(values, use.names = FALSE))) != 1L) {
     fabric_table_conflict(paste("Conflicting", label, "fields in table record."), service)
   }
-  values[[1L]]
+  unname(values[[1L]])
 }
 
 # Normalize all supported row shapes before reducing a selection to a name.
 # A bare name (or an unbound named list) can still use an explicit schema.
 fabric_table_reference <- function(table, schema = NULL, service = "onelake") {
-  if (is.character(table)) return(list(name = table, schema = schema))
+  # A label from schemas["prod"] is not part of the selected identifier.
+  if (is.character(schema)) schema <- unname(schema)
+  if (is.character(table)) return(list(name = unname(table), schema = schema))
   record <- if (is.data.frame(table)) fabric_as_record(table) else table
   keys <- names(record)
   if (!is.list(record) || is.null(keys) || anyNA(keys) || !all(nzchar(keys)) ||
