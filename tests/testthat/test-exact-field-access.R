@@ -26,12 +26,17 @@ test_that("the field access check distinguishes R operators from literal text", 
 })
 
 test_that("package and test code use exact field names to prevent partial matches", {
-  root <- testthat::test_path("..", "..")
-  # R CMD check runs the tests separately from the unpacked sources.
-  if (!file.exists(file.path(root, "DESCRIPTION"))) {
-    root <- file.path(root, "00_pkg_src", "fabricQueryR")
-  }
-  skip_if_not(file.exists(file.path(root, "DESCRIPTION")), "Package sources are unavailable")
+  # R CMD check unpacks the source separately. Coverage runs the installed
+  # tests, where DESCRIPTION is present but R/ contains only a lazy loader.
+  base <- testthat::test_path("..", "..")
+  roots <- c(
+    base, file.path(base, "00_pkg_src", "fabricQueryR"),
+    Sys.getenv("GITHUB_WORKSPACE", unset = NA_character_)
+  )
+  roots <- roots[!is.na(roots) & file.exists(file.path(roots, "tests", "testthat.R")) &
+    !file.exists(file.path(roots, "Meta", "package.rds"))]
+  skip_if_not(length(roots) > 0L, "Package sources are unavailable")
+  root <- roots[[1L]]
   paths <- unlist(lapply(c("R", "tests"), function(folder) {
     files <- list.files(
       file.path(root, folder), pattern = "[.][Rr]$", all.files = TRUE, recursive = TRUE
