@@ -295,7 +295,9 @@ fabric_onelake_shortcut_create <- function(
     audience = .fabric_audience$fabric,
     idempotent = FALSE
   )
-  .fabric_shortcut_result(body, path, name, generated = conflict_policy == "GenerateUniqueName")
+  result <- .fabric_shortcut_result(body, path, name, generated = conflict_policy == "GenerateUniqueName")
+  .fabric_shortcut_check_target(result, shortcut_target)
+  result
 }
 
 #' @rdname fabric_onelake_shortcuts
@@ -810,6 +812,7 @@ fabric_onelake_shortcut_delete <- function(
     "s3Compatible",
     "dataverse"
   )
+  declared <- target[["type"]]
   if ("type" %in% names(target)) {
     target$type <- NULL
   }
@@ -833,10 +836,16 @@ fabric_onelake_shortcut_delete <- function(
     )
   }
   name <- allowed[[index]]
-  details <- target[[1L]]
-  if (!is.list(details) || (length(details) && is.null(names(details)))) {
+  if (!is.null(declared) && !identical(tolower(.fabric_shortcut_optional_string(declared)), tolower(name))) {
     .fabric_abort(
-      "Raw shortcut target details must be a named list",
+      "The shortcut target type conflicts with its destination",
+      class = c("fabric_shortcut_target_error", "fabric_shortcut_error")
+    )
+  }
+  details <- target[[1L]]
+  if (!is.list(details) || (length(details) && is.null(names(details))) || anyDuplicated(names(details))) {
+    .fabric_abort(
+      "Raw shortcut target details must be a named list with unique fields",
       class = c("fabric_shortcut_target_error", "fabric_shortcut_error")
     )
   }
@@ -1076,15 +1085,34 @@ fabric_onelake_shortcut_delete <- function(
   result
 }
 
+.fabric_shortcut_check_target <- function(result, expected) {
+  kind <- names(expected)[[1L]]
+  actual <- result$target[[1L]][[kind]]
+  fields <- intersect(c("workspaceId", "itemId", "path", "connectionId"), names(expected[[kind]]))
+  if (!identical(tolower(result$target_type), tolower(kind)) ||
+      !is.list(actual) || anyDuplicated(names(actual)) ||
+      !all(vapply(fields, function(field) {
+        value <- .fabric_shortcut_optional_string(actual[[field]])
+        wanted <- expected[[kind]][[field]]
+        if (field == "path") identical(value, wanted) else identical(tolower(value), tolower(wanted))
+      }, logical(1)))) {
+    .fabric_abort(
+      "Fabric returned a different shortcut target. Check the shortcut before retrying.",
+      class = c("fabric_shortcut_protocol_error", "fabric_shortcut_error")
+    )
+  }
+  invisible(NULL)
+}
+
 .fabric_shortcut_record <- function(record) {
-  if (!is.list(record)) {
+  if (!is.list(record) || anyDuplicated(names(record))) {
     .fabric_abort(
       "Fabric returned an invalid shortcut record",
       class = c("fabric_shortcut_protocol_error", "fabric_shortcut_error")
     )
   }
-  path <- record$path
-  name <- record$name
+  path <- record[["path"]]
+  name <- record[["name"]]
   if (
     !is.character(path) ||
       length(path) != 1L ||
@@ -1098,15 +1126,15 @@ fabric_onelake_shortcut_delete <- function(
       class = c("fabric_shortcut_protocol_error", "fabric_shortcut_error")
     )
   }
-  target <- .httr2_redact_object(record$target %||% list())
-  if (!is.list(target)) {
+  target <- .httr2_redact_object(record[["target"]] %||% list())
+  if (!is.list(target) || anyDuplicated(names(target))) {
     .fabric_abort(
       "Fabric returned invalid shortcut target details",
       class = c("fabric_shortcut_protocol_error", "fabric_shortcut_error")
     )
   }
   target_keys <- setdiff(names(target) %||% character(), "type")
-  target_type <- target$type %||%
+  target_type <- target[["type"]] %||%
     if (length(target_keys)) target_keys[[1L]] else NA_character_
   if (
     !is.character(target_type) ||
@@ -1119,23 +1147,30 @@ fabric_onelake_shortcut_delete <- function(
       class = c("fabric_shortcut_protocol_error", "fabric_shortcut_error")
     )
   }
-  one_lake <- target$oneLake %||% list()
+  one_lake <- target[["oneLake"]] %||% list()
+  if (!is.list(one_lake) || anyDuplicated(names(one_lake)) ||
+      (length(one_lake) && tolower(target_type) != "onelake")) {
+    .fabric_abort(
+      "Fabric returned inconsistent OneLake shortcut target details",
+      class = c("fabric_shortcut_protocol_error", "fabric_shortcut_error")
+    )
+  }
   list(
     path = path,
     name = name,
     target_type = as.character(target_type),
     one_lake_workspace_id = .fabric_shortcut_optional_string(
-      one_lake$workspaceId
+      one_lake[["workspaceId"]]
     ),
-    one_lake_item_id = .fabric_shortcut_optional_string(one_lake$itemId),
-    one_lake_path = .fabric_shortcut_optional_string(one_lake$path),
-    is_transform = if (is.null(record$isShortcutTransform)) {
-      length(record$transform) > 0L
+    one_lake_item_id = .fabric_shortcut_optional_string(one_lake[["itemId"]]),
+    one_lake_path = .fabric_shortcut_optional_string(one_lake[["path"]]),
+    is_transform = if (is.null(record[["isShortcutTransform"]])) {
+      length(record[["transform"]]) > 0L
     } else {
-      isTRUE(record$isShortcutTransform)
+      isTRUE(record[["isShortcutTransform"]])
     },
     target = target,
-    transform = .httr2_redact_object(record$transform %||% list()),
+    transform = .httr2_redact_object(record[["transform"]] %||% list()),
     raw = .httr2_redact_object(record)
   )
 }

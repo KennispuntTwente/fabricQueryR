@@ -126,6 +126,33 @@ test_that("shortcut create builds a discovered OneLake target", {
   expect_equal(result$target_type, "OneLake")
 })
 
+test_that("a shortcut creation result must describe the requested destination", {
+  record <- shortcut_test_onelake_record()
+  target <- record$target
+  local_mocked_bindings(.httr2_json = function(...) record)
+  create <- function() {
+    fabric_onelake_shortcut_create(
+      shortcut_test_item(), path = "Files/shared", name = "orders",
+      target = target, token = "test-token"
+    )
+  }
+  expect_identical(create()$one_lake_path, "Tables/dbo/orders")
+  for (field in c("workspaceId", "itemId", "path")) {
+    record$target <- target
+    record$target$oneLake[[field]] <- if (field == "path") "Tables/other/orders" else shortcut_test_connection_id
+    expect_error(create(), class = "fabric_shortcut_protocol_error")
+  }
+  record$target <- target
+  names(record$target$oneLake)[1L] <- "workspaceIdOld"
+  expect_error(create(), class = "fabric_shortcut_protocol_error")
+  record$target <- target
+  record$name <- NULL
+  record$nameBackup <- "orders"
+  expect_error(create(), class = "fabric_shortcut_protocol_error")
+  target$type <- "AdlsGen2"
+  expect_error(create(), class = "fabric_shortcut_target_error")
+})
+
 test_that("shortcut create emits every non-default conflict policy", {
   request_urls <- character()
   httr2::local_mocked_responses(function(req) {
