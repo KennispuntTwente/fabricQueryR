@@ -291,12 +291,7 @@ fabric_warehouse_table <- function(
     workspace_id = item_target$workspace_id,
     item_id = item_target$lakehouse_id %||% item_target$item_id,
     catalog_aliases = .fabric_onelake_catalog_aliases(item_target$record %||% item, item_type),
-    default_schema = item_target$default_schema %||%
-      fabric_record_value(
-        item_target$record %||% list(),
-        "default_schema",
-        "defaultSchema"
-      ),
+    default_schema = item_target$default_schema %||% fabric_default_schema(item_target$record),
     table_base = table_base,
     credential = credential,
     storage_credential = storage_credential,

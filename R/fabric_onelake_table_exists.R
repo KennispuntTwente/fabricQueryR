@@ -115,11 +115,7 @@ fabric_onelake_table_exists <- function(
   reference <- fabric_table_reference(table, schema)
   table_target <- .fabric_onelake_table_identifiers(
     reference,
-    default_schema = fabric_record_value(
-      item_record %||% list(),
-      "defaultSchema",
-      "default_schema"
-    )
+    default_schema = fabric_default_schema(item_record)
   )
   .fabric_onelake_table_identifier(table_target$schema, "schema")
   .fabric_onelake_table_identifier(table_target$table, "table")

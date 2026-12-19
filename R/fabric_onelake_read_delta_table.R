@@ -741,12 +741,8 @@ fabric_delta_resolve_public_target <- function(
 
     item_type <- record_item_type
     lakehouse_name <- fabric_record_value(lakehouse_record, "id")
-    schema <- schema %||%
-      fabric_record_value(
-        lakehouse_record,
-        "default_schema",
-        "defaultSchema"
-      )
+    default_schema <- fabric_default_schema(lakehouse_record)
+    schema <- schema %||% default_schema
   }
 
   # Warehouses and mirrored databases use dbo without a discovered default

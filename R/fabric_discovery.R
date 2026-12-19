@@ -1079,6 +1079,38 @@ fabric_validate_discovery_identity <- function(detail, record, resource = "item"
   invisible(TRUE)
 }
 
+# Check every copy of a target field. A first-match lookup can choose a
+# different destination depending on the order of the aliases at each caller.
+fabric_record_identity <- function(record, fields, label, ignore_case = FALSE,
+                                   class = "fabric_item_target_conflict") {
+  if (inherits(record, "FabricRecord")) record <- record$as_list()
+  value <- NULL
+  for (layer in list(record, record[["properties"]])) {
+    if (!is.list(layer)) next
+    for (i in which(names(layer) %in% fields)) {
+      candidate <- layer[[i]]
+      if (is.list(candidate) && length(candidate) == 1L) candidate <- candidate[[1L]]
+      if (is.null(candidate) || (is.atomic(candidate) && length(candidate) == 1L && is.na(candidate))) {
+        next
+      }
+      if (!is.character(candidate) || length(candidate) != 1L || !nzchar(trimws(candidate))) {
+        .fabric_abort(paste("Invalid", label, "in item metadata"), class = class)
+      }
+      candidate <- unname(candidate)
+      if (!is.null(value) && !identical(value, candidate) &&
+          !(ignore_case && identical(tolower(value), tolower(candidate)))) {
+        .fabric_abort(paste("The item has conflicting", label, "values"), class = class)
+      }
+      value <- value %||% candidate
+    }
+  }
+  value
+}
+
+fabric_default_schema <- function(record) {
+  fabric_record_identity(record, c("defaultSchema", "default_schema"), "default schema")
+}
+
 # Fabric records and R lists can use different spellings for the same owner.
 fabric_item_workspace_id <- function(item) {
   id <- fabric_record_value(item, "workspaceId")
@@ -1509,6 +1541,8 @@ fabric_enrich_item <- function(
     # Workload fields are snapshots. A recursive merge would retain old
     # array entries (such as Eventhouse database IDs) and omitted properties.
     record$sql_private_link_type <- NULL
+    record$default_schema <- NULL
+    record$defaultSchema <- NULL
     record$properties <- NULL
     record[names(detail)] <- detail
     record$workspaceDisplayName <- workspace_name
@@ -1668,7 +1702,7 @@ fabric_add_derived_targets <- function(record, api_base) {
   if (type == "lakehouse") {
     # Lakehouses expose OneLake paths, a SQL endpoint, and a Livy endpoint
     sql <- properties[["sqlEndpointProperties"]] %||% list()
-    record$default_schema <- properties[["defaultSchema"]]
+    record$default_schema <- fabric_default_schema(record)
     record$one_lake_tables_path <- properties[["oneLakeTablesPath"]]
     record$one_lake_files_path <- properties[["oneLakeFilesPath"]]
     record$sql_server <- sql[["connectionString"]]
@@ -1688,7 +1722,7 @@ fabric_add_derived_targets <- function(record, api_base) {
   } else if (type == "mirroreddatabase") {
     # Mirrored databases expose OneLake tables and a read-only SQL endpoint
     sql <- properties[["sqlEndpointProperties"]] %||% list()
-    record$default_schema <- properties[["defaultSchema"]]
+    record$default_schema <- fabric_default_schema(record)
     record$one_lake_tables_path <- properties[["oneLakeTablesPath"]]
     record$sql_server <- sql[["connectionString"]]
     record$sql_database <- fabric_discovery_sql_catalog(

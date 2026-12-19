@@ -175,6 +175,8 @@ require a single write mode. Shortcuts also require a single conflict policy.
 * Lakehouse reads, loads, and writes now use the same default schema
 whether you supply a name, ID, or lightweight discovery result, even
 after converting the result to a list or a single-row data frame.
+Conflicting defaults stop the operation so you can't read one table
+and overwrite another.
 You can also mix names and IDs when reading a listed table or choosing a schema.
 With a fixed OneLake token, use both IDs and supply the schema, or pass
 a detailed Lakehouse.

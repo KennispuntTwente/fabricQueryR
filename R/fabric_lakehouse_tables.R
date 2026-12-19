@@ -343,11 +343,7 @@ fabric_lakehouse_read_table <- function(
       )
     }
     workspace <- workspace %||% fabric_item_workspace_id(lakehouse_record)
-    default_schema <- fabric_record_value(
-      lakehouse_record,
-      "default_schema",
-      "defaultSchema"
-    )
+    default_schema <- fabric_default_schema(lakehouse_record)
   }
   if (is.null(workspace)) {
     .fabric_abort(
@@ -896,11 +892,7 @@ fabric_lakehouse_write_table <- function(
     workspace_id = target$workspace_id,
     lakehouse_id = target$item_id,
     api_base = target$api_base,
-    default_schema = fabric_record_value(
-      lakehouse_record %||% list(),
-      "defaultSchema",
-      "default_schema"
-    ),
+    default_schema = fabric_default_schema(lakehouse_record),
     lakehouse_record = lakehouse_record,
     workspace_record = target$workspace_record
   )
@@ -1417,7 +1409,7 @@ fabric_lakehouse_write_table <- function(
 # Lightweight discovery omits workload properties. A detailed Lakehouse
 # without a default schema uses the legacy Tables/<name> layout.
 .fabric_lakehouse_schema_enabled <- function(record) {
-  if (!is.null(fabric_record_value(record, "default_schema", "defaultSchema"))) {
+  if (!is.null(fabric_default_schema(record))) {
     return(TRUE)
   }
   if (.fabric_lakehouse_needs_schema(record)) {
@@ -1466,7 +1458,7 @@ fabric_lakehouse_write_table <- function(
     detail,
     list(id = target$lakehouse_id, workspaceId = target$workspace_id, type = "Lakehouse")
   )
-  detail$properties[["defaultSchema"]]
+  fabric_default_schema(detail)
 }
 
 .fabric_lakehouse_url <- function(target) {

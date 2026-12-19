@@ -1189,6 +1189,44 @@ test_that("lightweight Lakehouses use the same schema for reads and loads", {
   expect_length(calls, 8L)
 })
 
+test_that("Lakehouse operations agree on the default schema or stop before use", {
+  local_mocked_bindings(
+    .httr2_perform = function(...) stop("Unexpected HTTP request"),
+    fabric_delta_read_uri = function(...) stop("Unexpected read"),
+    onelake_reserve_staging = function(...) stop("Unexpected staging")
+  )
+  item <- lakehouse_table_test_item()
+  item$default_schema <- "sales"
+  expect_error(fabric_lakehouse_read_table(item, "orders", token = "test"), "conflicting default schema")
+  expect_error(
+    fabric_lakehouse_load_table(item, "orders", "Files/new.csv", token = "test"),
+    "conflicting default schema"
+  )
+  expect_error(fabric_lakehouse_table(item, "orders", token = "test"), "conflicting default schema")
+  expect_error(fabric_onelake_table_exists(item, "orders", token = "test"), "conflicting default schema")
+  expect_error(
+    fabric_delta_resolve_public_target("orders", item$workspaceId, item, NULL, NULL),
+    "conflicting default schema"
+  )
+  item$default_schema <- "dbo"
+  expect_identical(fabric_default_schema(item), "dbo")
+  item$defaultSchema <- "sales"
+  expect_error(fabric_default_schema(item), "conflicting default schema")
+})
+
+test_that("conflicting schema metadata stops an overwrite before staging", {
+  skip_if_not_installed("arrow")
+  item <- lakehouse_table_test_item()
+  item$default_schema <- "sales"
+  local_mocked_bindings(onelake_reserve_staging = function(...) stop("Unexpected staging"))
+  expect_error(
+    fabric_lakehouse_write_table(
+      item, "orders", data.frame(id = 1L), token = "fabric", storage_token = "storage"
+    ),
+    "conflicting default schema"
+  )
+})
+
 test_that("lightweight lists and single rows resolve the Lakehouse schema", {
   record <- unclass(lakehouse_table_test_item())
   record$properties <- NULL
