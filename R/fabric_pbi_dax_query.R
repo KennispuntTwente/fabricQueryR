@@ -1779,6 +1779,41 @@ pbi_check_dax_error <- function(error, level) {
   )
 }
 
+# Use only exact response fields. In particular, R's partial matching must
+# never turn an unrelated field such as 'identifier' into a target ID.
+pbi_lookup_id <- function(records, name, kind) {
+  hits <- Filter(function(record) {
+    value <- fabric_record_identity(
+      record[names(record) == "name"], "name", "Power BI name", tolower,
+      "fabric_pbi_target_conflict"
+    )
+    !is.null(value) && identical(tolower(value), tolower(name))
+  }, records)
+  dataset <- kind == "Dataset"
+  if (!length(hits)) {
+    .fabric_abort(sprintf(
+      "%s '%s' not found%s", kind, name, if (dataset) " in workspace" else ""
+    ))
+  }
+  if (length(hits) > 1L) {
+    .fabric_abort(sprintf(
+      "%s name '%s' is ambiguous%s (%d case-insensitive matches). Use %s_id",
+      kind, name, if (dataset) " in the workspace" else "", length(hits), tolower(kind)
+    ))
+  }
+  hit <- hits[[1L]]
+  id <- fabric_record_identity(
+    hit[names(hit) == "id"], "id", "Power BI ID", tolower, "fabric_pbi_target_conflict"
+  )
+  if (is.null(id) || !fabric_is_guid(id)) {
+    .fabric_abort(
+      sprintf("Power BI returned no valid ID for %s '%s'", tolower(kind), name),
+      class = "fabric_pbi_target_conflict"
+    )
+  }
+  id
+}
+
 #' Get a workspace (group) GUID by its name
 #'
 #' @param credential Internal audience-aware credential
@@ -1799,25 +1834,7 @@ pbi_get_group_id_by_name <- function(
     credential,
     offset_pagination = TRUE
   )
-  hits <- vals[vapply(
-    vals,
-    function(g) tolower(g$name) == tolower(workspace_name),
-    logical(1)
-  )]
-  if (length(hits) == 0) {
-    .fabric_abort(sprintf("Workspace '%s' not found", workspace_name))
-  }
-
-  if (length(hits) > 1L) {
-    .fabric_abort(
-      sprintf(
-        "Workspace name '%s' is ambiguous (%d case-insensitive matches). Use workspace_id",
-        workspace_name,
-        length(hits)
-      )
-    )
-  }
-  hits[[1]]$id
+  pbi_lookup_id(vals, workspace_name, "Workspace")
 }
 
 #' Get a dataset GUID by its name in a workspace
@@ -1842,25 +1859,7 @@ pbi_get_dataset_id_by_name <- function(
     sprintf("%s/groups/%s/datasets", api_base, group_id)
   }
   vals <- pbi_get_collection(url, credential)
-  hits <- vals[vapply(
-    vals,
-    function(d) tolower(d$name) == tolower(dataset_name),
-    logical(1)
-  )]
-  if (length(hits) == 0) {
-    .fabric_abort(sprintf("Dataset '%s' not found in workspace", dataset_name))
-  }
-
-  if (length(hits) > 1L) {
-    .fabric_abort(
-      sprintf(
-        "Dataset name '%s' is ambiguous in the workspace (%d case-insensitive matches). Use dataset_id",
-        dataset_name,
-        length(hits)
-      )
-    )
-  }
-  hits[[1]]$id
+  pbi_lookup_id(vals, dataset_name, "Dataset")
 }
 
 #' Read a complete Power BI collection

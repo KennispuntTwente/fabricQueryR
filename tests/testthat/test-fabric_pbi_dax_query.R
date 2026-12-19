@@ -1562,6 +1562,25 @@ test_that("Power BI collection paging follows offsets and next links", {
   expect_equal(calls[[2]], "https://example.test/groups?page=2")
 })
 
+test_that("Power BI looks up only exact name and ID fields", {
+  local_mocked_bindings(pbi_get_collection = function(...) list(record))
+  for (lookup in list(
+    function() pbi_get_group_id_by_name("token", "sales"),
+    function() pbi_get_dataset_id_by_name("token", "workspace", "sales")
+  )) {
+    record <- list(nameBackup = "Sales", id = pbi_test_dataset_id)
+    expect_error(lookup(), "not found")
+    record <- list(name = "Sales", identifier = pbi_test_dataset_id)
+    expect_error(lookup(), class = "fabric_pbi_target_conflict")
+    record <- list(name = "Sales", id = "unusable")
+    expect_error(lookup(), class = "fabric_pbi_target_conflict")
+    record <- list(name = "Sales", id = pbi_test_dataset_id)
+    expect_identical(lookup(), pbi_test_dataset_id)
+    record <- c(record, list(id = pbi_test_workspace_id))
+    expect_error(lookup(), class = "fabric_pbi_target_conflict")
+  }
+})
+
 test_that("Power BI name lookup rejects ambiguous case-insensitive names", {
   local_mocked_bindings(
     pbi_get_collection = function(...) {
