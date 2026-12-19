@@ -15,8 +15,14 @@ test_that("package and test code use exact field names to prevent partial matche
     base, file.path(base, "00_pkg_src", "fabricQueryR"),
     Sys.getenv("GITHUB_WORKSPACE", unset = NA_character_)
   )
-  roots <- roots[!is.na(roots) & file.exists(file.path(roots, "tests", "testthat.R")) &
-    !file.exists(file.path(roots, "Meta", "package.rds"))]
+  # The check directory itself also contains tests/testthat.R. Only scan
+  # a directory that contains both the package sources and the tests.
+  roots <- roots[
+    !is.na(roots) & file.exists(file.path(roots, "DESCRIPTION")) &
+      dir.exists(file.path(roots, "R")) &
+      file.exists(file.path(roots, "tests", "testthat.R")) &
+      !file.exists(file.path(roots, "Meta", "package.rds"))
+  ]
   skip_if_not(length(roots) > 0L, "Package sources are unavailable")
   root <- roots[[1L]]
   paths <- unlist(lapply(c("R", "tests"), function(folder) {
