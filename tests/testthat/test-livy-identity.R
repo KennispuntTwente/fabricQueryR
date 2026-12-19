@@ -1,3 +1,47 @@
+test_that("a rejected acquisition is released only when this call created it", {
+  id <- "aaaaaaaa-1111-4111-8111-111111111111"
+  url <- "https://example.test/livy"
+  reply <- list(id = id, state = "Idle", sessionId = NULL, replId = "repl")
+  closed <- character()
+  local_mocked_bindings(
+    fabric_livy_json = function(...) reply,
+    fabric_livy_ok = function(method, url, deadline, ...) {
+      expect_identical(method, "DELETE")
+      expect_s3_class(deadline, "POSIXct")
+      closed <<- c(closed, url)
+      TRUE
+    }
+  )
+  expect_error(
+    fabric_livy_session_attach(url, id, high_concurrency = TRUE, token = "offline", verbose = FALSE),
+    class = "fabric_livy_protocol_error"
+  )
+  expect_length(closed, 0L)
+  expect_error(
+    fabric_livy_query(url, "SELECT 1", "sql", high_concurrency = TRUE, token = "offline", verbose = FALSE),
+    class = "fabric_livy_protocol_error"
+  )
+  expect_identical(closed, paste(url, "highConcurrencySessions", id, sep = "/"))
+})
+
+test_that("high-concurrency readiness requires both IDs in the latest poll", {
+  ready <- list(id = "context", state = "Idle", sessionId = "backing", replId = "repl")
+  polls <- 0L
+  local_mocked_bindings(fabric_livy_json = function(method, ...) {
+    if (method == "POST") return(ready)
+    polls <<- polls + 1L
+    switch(polls, ready["state"], ready[c("state", "sessionId")],
+           ready[c("state", "replId")], ready)
+  })
+  session <- fabric_livy_session(
+    "https://example.test/livy", high_concurrency = TRUE, token = "offline", verbose = FALSE
+  )
+  session[["status"]]()
+  expect_error(session[["submit"]]("SELECT 1", "sql"), "wait")
+  session[["wait"]](timeout = 5, poll_interval = 0)
+  expect_identical(polls, 4L)
+})
+
 test_that("a rejected Livy poll leaves the original execution target and state intact", {
   a <- "aaaaaaaa-1111-4111-8111-111111111111"
   b <- "bbbbbbbb-2222-4222-8222-222222222222"

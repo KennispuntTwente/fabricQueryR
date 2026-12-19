@@ -198,15 +198,7 @@ fabric_livy_query <- function(
       return(NULL)
     }
     cleanup_pending <<- FALSE
-    tryCatch(
-      {
-        cleanup_timeout <- getOption("fabricqueryr.livy.cleanup_timeout", 30)
-        fabric_livy_check_number(cleanup_timeout, "Livy cleanup timeout")
-        session[["close"]](deadline = Sys.time() + cleanup_timeout)
-        NULL
-      },
-      error = .fabric_livy_cleanup_condition
-    )
+    .fabric_livy_close_session(session)
   }
   on.exit(
     {
@@ -274,6 +266,16 @@ fabric_livy_query <- function(
     )
   }
   invisible(execution[["result"]])
+}
+
+# Bound cleanup even if session creation failed before returning a handle.
+.fabric_livy_close_session <- function(session) {
+  tryCatch({
+    timeout <- getOption("fabricqueryr.livy.cleanup_timeout", 30)
+    fabric_livy_check_number(timeout, "Livy cleanup timeout")
+    session[["close"]](deadline = Sys.time() + timeout)
+    NULL
+  }, error = .fabric_livy_cleanup_condition)
 }
 
 # Convert arbitrary cleanup failures into a condition that cannot retain the

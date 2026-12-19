@@ -329,7 +329,8 @@ FabricLivySession <- R6::R6Class(
         "sessions"
       }
       private[["collection_url"]] <- fabric_livy_endpoint(livy_url, type)
-      if (is.null(response)) {
+      created <- is.null(response)
+      if (created) {
         inform(verbose, "Creating Fabric Livy session")
         response <- fabric_livy_json(
           "POST",
@@ -341,9 +342,27 @@ FabricLivySession <- R6::R6Class(
       }
       id <- as.character(response[["id"]] %||% "")
       fabric_livy_check_string(id, "Livy session response id")
+      fabric_livy_validate_id(response[["id"]], NULL, "session")
       self[["id"]] <- id
       self[["url"]] <- paste0(private[["collection_url"]], "/", id)
+      # The caller cannot close a new acquisition if validation stops here.
+      if (created && high_concurrency) {
+        initialized <- FALSE
+        on.exit({
+          if (!initialized) {
+            cleanup_error <- .fabric_livy_close_session(self)
+            if (!is.null(cleanup_error)) {
+              .fabric_warn(
+                "The high-concurrency session could not be closed after startup failed",
+                class = "fabric_livy_cleanup_warning",
+                parent = cleanup_error
+              )
+            }
+          }
+        }, add = TRUE)
+      }
       private[["update"]](response)
+      initialized <- TRUE
       invisible(self)
     },
 
@@ -416,13 +435,6 @@ FabricLivySession <- R6::R6Class(
         )
         state <- fabric_livy_state(response)
         .fabric_poll_progress_update(progress, state)
-        ready <- if (self[["high_concurrency"]]) {
-          identical(state, "idle") &&
-            nzchar(self[["session_id"]] %||% "") &&
-            nzchar(self[["repl_id"]] %||% "")
-        } else {
-          identical(state, "idle")
-        }
 
         fabric_state <- tolower(
           response[["fabricSessionStateInfo"]][["state"]] %||% ""
@@ -439,7 +451,7 @@ FabricLivySession <- R6::R6Class(
         ) {
           fabric_livy_abort_session(response)
         }
-        if (ready) {
+        if (private[["ready"]]()) {
           .fabric_poll_progress_done(progress)
           return(invisible(self))
         }
@@ -468,7 +480,7 @@ FabricLivySession <- R6::R6Class(
       if (state != "idle" && !state %in% .fabric_livy_session_terminal_states) {
         self[["status"]]()
       }
-      if (!identical(tolower(self[["state"]] %||% ""), "idle")) {
+      if (!private[["ready"]]()) {
         .fabric_abort(
           "The Livy session is not ready; call session$wait() first"
         )
@@ -590,6 +602,15 @@ FabricLivySession <- R6::R6Class(
       if (isTRUE(self[["closed"]])) {
         .fabric_abort("The Livy session is closed")
       }
+    },
+
+    # Keep cached IDs for consistency checks, but only the latest response
+    # can confirm that the shared session and its REPL are ready together.
+    ready = function() {
+      response <- self[["response"]]
+      identical(fabric_livy_state(response), "idle") &&
+        (!self[["high_concurrency"]] ||
+          (!is.null(response[["sessionId"]]) && !is.null(response[["replId"]])))
     },
 
     # Copy fields from one Livy response onto the session and return that
