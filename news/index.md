@@ -39,9 +39,6 @@
 
 ### Jobs and schedules
 
-- Jobs, refreshes and shortcuts now recognize matching IDs and names
-  when you look them up in a named vector such as `ids["prod"]`.
-
 - Scheduling examples use a future start and leave the schedule disabled
   for review so the notebook won’t run immediately.
 
@@ -91,6 +88,10 @@
 
 ### Discovery and connections
 
+- You can use IDs and names from a named vector such as `ids["prod"]`
+  without false mismatch errors in discovery, OneLake, Lakehouse loads,
+  KQL, GraphQL, jobs, refreshes and shortcuts.
+
 - Table rows keep their source when you combine listings, drop the `raw`
   column, or use a raw OneLake record directly. Readers check the
   table’s source, name, and schema. SQL reads also check the server,
@@ -114,8 +115,10 @@
   results directly.
   [`fabric_item()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_item.md)
   uses the workspace’s current private address when refreshing an item
-  and keeps the previous address if none is supplied. It also recognizes
-  My Workspace when you request the item’s default identity.
+  and keeps the previous address if none is supplied. After a rename, it
+  uses the workspace’s current name in the semantic model’s connection
+  string. It also recognizes My Workspace when you request the item’s
+  default identity.
 
 - [`fabric_catalog_search()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_catalog_search.md)
   checks the number and length of item types before sending a search.
@@ -176,8 +179,14 @@
 
 - KQL now reads results sent in parts even when the response omits the
   part labels. Unrecognized parts raise an error so rows aren’t skipped.
-  KQL also applies time zone offsets when converting timestamps to UTC
-  and rejects unexpected text after a timestamp.
+  If Kusto reports a failure in a status table, you get an error with
+  the rows received so far in `partial_data`. KQL also applies time zone
+  offsets when converting timestamps to UTC and rejects unexpected text
+  after a timestamp.
+
+- KQL ingestion catches invalid dates and time zone offsets before
+  upload and flags incomplete or malformed timestamps when checking
+  progress.
 
 - [`fabric_kql_write_table()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_kql_write_table.md)
   checks staging settings and column names before creating a table so an
@@ -200,9 +209,9 @@
   typo can’t silently select a different table or column.
 
 - `fabric_pbi_dax_query(api = "arrow")` keeps milliseconds so you can
-  tell events within the same second apart. It also keeps `-2147483648`
-  distinct from missing values, even when all other numbers in the
-  column are small.
+  tell events within the same second apart, even when you write the
+  stream to Parquet. It also keeps `-2147483648` distinct from missing
+  values, even when all other numbers in the column are small.
 
 - [`fabric_pbi_dax_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_dax_query.md)
   and
@@ -255,6 +264,9 @@
   don’t lose the rest of the text.
 
 ### OneLake
+
+- Warehouse writes now check that `COPY INTO` supports your Parquet
+  compression before uploading any files.
 
 - [`fabric_onelake_write_file()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_onelake_object_files.md)
   rejects missing value markers that could split a CSV row or add an

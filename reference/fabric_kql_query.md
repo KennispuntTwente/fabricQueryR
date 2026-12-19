@@ -119,10 +119,15 @@ in KQL, or pass these values as separate scalar parameters
 ## Advanced request options
 
 `request_properties` controls server behavior such as timeouts and
-result truncation. Most users can leave it empty Microsoft Fabric does
-not support the `queryconsistency` or `query_weakconsistency_session_id`
-request properties. Do not include either name in `request_properties`,
-even though Azure Data Explorer supports them
+result truncation. Most users can leave it empty. With
+`deferpartialqueryfailures = TRUE`, Kusto can report a failure in a
+status table. A partial failure raises `fabric_kql_partial_error`. You
+can inspect the rows received in the error's `partial_data` field.
+
+Microsoft Fabric does not support the `queryconsistency` or
+`query_weakconsistency_session_id` request properties. Do not include
+either name in `request_properties`, even though Azure Data Explorer
+supports them
 
 ## Result types
 

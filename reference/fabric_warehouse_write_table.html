@@ -170,7 +170,10 @@ might have reached the Warehouse.</p></dd>
 
 
 <dt id="arg-compression">compression<a class="anchor" aria-label="anchor" href="#arg-compression"></a></dt>
-<dd><p>Parquet compression codec passed to Arrow.</p></dd>
+<dd><p>Parquet compression. Use <code>"snappy"</code>, <code>"gzip"</code>, or
+<code>"uncompressed"</code> for writes that may use <code>COPY INTO</code>, including when
+<code>create_if_missing = TRUE</code>. Drop overwrite uses CTAS and passes the
+codec directly to Arrow.</p></dd>
 
 
 <dt id="arg-target-file-size">target_file_size<a class="anchor" aria-label="anchor" href="#arg-target-file-size"></a></dt>

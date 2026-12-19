@@ -157,8 +157,11 @@ and cast them in KQL, or pass these values as separate scalar parameters</p>
 
 
 <p><code>request_properties</code> controls server behavior such as timeouts and result
-truncation. Most users can leave it empty
-Microsoft Fabric does not support the <code>queryconsistency</code> or
+truncation. Most users can leave it empty.
+With <code>deferpartialqueryfailures = TRUE</code>, Kusto can report a failure in a
+status table. A partial failure raises <code>fabric_kql_partial_error</code>. You can
+inspect the rows received in the error's <code>partial_data</code> field.</p>
+<p>Microsoft Fabric does not support the <code>queryconsistency</code> or
 <code>query_weakconsistency_session_id</code> request properties. Do not include either
 name in <code>request_properties</code>, even though Azure Data Explorer supports them</p>
     </div>

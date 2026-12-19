@@ -128,7 +128,10 @@ fabric_warehouse_write_table(
 
 - compression:
 
-  Parquet compression codec passed to Arrow.
+  Parquet compression. Use `"snappy"`, `"gzip"`, or `"uncompressed"` for
+  writes that may use `COPY INTO`, including when
+  `create_if_missing = TRUE`. Drop overwrite uses CTAS and passes the
+  codec directly to Arrow.
 
 - target_file_size:
 
