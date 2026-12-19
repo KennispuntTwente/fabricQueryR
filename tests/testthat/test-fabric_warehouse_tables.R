@@ -356,6 +356,22 @@ test_that("Warehouse writes reject conflicting overwrite options before staging"
   )
 })
 
+test_that("Warehouse COPY checks Parquet compression before staging", {
+  local_mocked_bindings(.fabric_warehouse_prepare_data = function(...) stop("preparing data"))
+  write <- function(...) {
+    fabric_warehouse_write_table("wh", "orders", data.frame(id = 1L), "staging", ...)
+  }
+  for (codec in c("snappy", "GZIP", "uncompressed")) {
+    expect_error(write(compression = codec), "preparing data")
+  }
+  expect_error(write(compression = "zstd"), "compression.*snappy, gzip, uncompressed")
+  expect_error(write(mode = "Overwrite", compression = "lz4"), "compression.*snappy")
+  expect_error(write(create_if_missing = TRUE, compression = "brotli"), "compression.*snappy")
+  expect_error(write(overwrite_method = "Drop", compression = "zstd"), "compression.*snappy")
+  expect_error(write(mode = "Overwrite", overwrite_method = "Drop", compression = "zstd"),
+               "preparing data")
+})
+
 test_that("Warehouse schema and table names reject unsupported spellings", {
   expect_error(
     .fabric_warehouse_identifier("sales/archive", "table"),

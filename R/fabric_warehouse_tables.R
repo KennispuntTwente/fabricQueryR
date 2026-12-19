@@ -368,7 +368,10 @@ fabric_warehouse_read_table <- function(
 #' @param keep_staging_on_failure Whether to retain staged files after a
 #'   confirmed pre-load failure. Staging is always retained when SQL execution
 #'   might have reached the Warehouse.
-#' @param compression Parquet compression codec passed to Arrow.
+#' @param compression Parquet compression. Use `"snappy"`, `"gzip"`, or
+#'   `"uncompressed"` for writes that may use `COPY INTO`, including when
+#'   `create_if_missing = TRUE`. Drop overwrite uses CTAS and passes the
+#'   codec directly to Arrow.
 #' @param target_file_size Soft maximum size in bytes for each staged Parquet
 #'   part. Fabric recommends files between 100 MB and 1 GB for Warehouse loads.
 #' @param max_rows_per_file Optional exact maximum rows per staged part.
@@ -501,7 +504,15 @@ fabric_warehouse_write_table <- function(
   .fabric_operation_logical(keep_staging_on_failure, "keep_staging_on_failure")
   .fabric_operation_logical(create_if_missing, "create_if_missing")
   .fabric_operation_logical(verbose, "verbose")
-  .fabric_warehouse_nonempty(compression, "compression")
+  # With create_if_missing, an existing table still needs COPY INTO.
+  drop_overwrite <- identical(mode, "Overwrite") && identical(overwrite_method, "Drop")
+  if (drop_overwrite) {
+    .fabric_warehouse_nonempty(compression, "compression")
+  } else {
+    compression <- .fabric_warehouse_choice(
+      compression, c("snappy", "gzip", "uncompressed"), "compression"
+    )
+  }
   staging_root <- .fabric_warehouse_files_path(staging_root, "staging_root")
   prepared <- .fabric_warehouse_prepare_data(data)
   .fabric_warehouse_column_names(prepared[["names"]])
@@ -680,9 +691,7 @@ fabric_warehouse_write_table <- function(
       }
     )
   }
-  create_with_ctas <- isTRUE(create_if_missing) &&
-    !table_exists ||
-    identical(mode, "Overwrite") && identical(overwrite_method, "Drop")
+  create_with_ctas <- (isTRUE(create_if_missing) && !table_exists) || drop_overwrite
   if (!create_with_ctas) {
     tryCatch(
       .fabric_warehouse_validate_destination_columns(
@@ -712,11 +721,7 @@ fabric_warehouse_write_table <- function(
       }
       if (create_with_ctas) {
         sql_started <- TRUE
-        if (
-          identical(mode, "Overwrite") &&
-            identical(overwrite_method, "Drop") &&
-            table_exists
-        ) {
+        if (drop_overwrite && table_exists) {
           .fabric_warehouse_execute(
             connection,
             paste("DROP TABLE", table_sql)
@@ -794,9 +799,7 @@ fabric_warehouse_write_table <- function(
       mode = mode,
       overwrite_method = overwrite_method,
       table_created = isTRUE(create_if_missing) && !table_exists,
-      table_recreated = identical(mode, "Overwrite") &&
-        identical(overwrite_method, "Drop") &&
-        table_exists,
+      table_recreated = drop_overwrite && table_exists,
       rows = serialized[["rows"]],
       bytes = serialized[["total_bytes"]],
       file_count = serialized[["file_count"]],

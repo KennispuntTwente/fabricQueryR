@@ -221,6 +221,9 @@ lose the rest of the text.
 
 ## OneLake
 
+* Warehouse writes now check that `COPY INTO` supports your Parquet
+compression before uploading any files.
+
 * `fabric_onelake_write_file()` rejects missing value markers that could
 split a CSV row or add an extra column.
 

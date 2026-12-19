@@ -85,7 +85,10 @@ directories.}
 confirmed pre-load failure. Staging is always retained when SQL execution
 might have reached the Warehouse.}
 
-\item{compression}{Parquet compression codec passed to Arrow.}
+\item{compression}{Parquet compression. Use \code{"snappy"}, \code{"gzip"}, or
+\code{"uncompressed"} for writes that may use \verb{COPY INTO}, including when
+\code{create_if_missing = TRUE}. Drop overwrite uses CTAS and passes the
+codec directly to Arrow.}
 
 \item{target_file_size}{Soft maximum size in bytes for each staged Parquet
 part. Fabric recommends files between 100 MB and 1 GB for Warehouse loads.}
