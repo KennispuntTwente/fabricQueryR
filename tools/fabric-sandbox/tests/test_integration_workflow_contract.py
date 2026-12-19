@@ -239,7 +239,7 @@ def test_live_lro_suite_requires_a_regional_power_bi_route():
         'test_that("Fabric long-running operations', maxsplit=1
     )[1].split("\ntest_that(", maxsplit=1)[0]
     assert 'fabric_host_matches(operation_host, "analysis.windows.net")' in lro_test
-    assert ".fabric_audience$power_bi %in% audiences" in lro_test
+    assert '.fabric_audience[["power_bi"]] %in% audiences' in lro_test
 
 
 def test_delta_matrices_install_the_locked_delta_rs_oracle():
@@ -345,7 +345,7 @@ def test_live_power_bi_suite_cancels_an_enhanced_refresh():
 
     assert 'mode = "enhanced"' in tests
     assert "fabric_pbi_refresh_cancel(refresh)" in tests
-    assert 'expect_identical(detail$state, "Cancelled")' in tests
+    assert 'expect_identical(detail[["state"]], "Cancelled")' in tests
 
 
 def test_delegated_power_bi_suite_requires_a_personal_dataset():
