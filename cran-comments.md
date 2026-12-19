@@ -4,5 +4,5 @@
 
 ## Reverse dependencies
 
-There are no reverse dependencies on CRAN or Bioconductor as of 2026-12-15.
+There are no reverse dependencies on CRAN or Bioconductor as of 2026-12-20.
 
