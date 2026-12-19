@@ -804,7 +804,6 @@ test_that("GraphQL pagination retains pages and failure context", {
       body <- switch(
         failure,
         graphql = list(
-          data = NULL,
           errors = list(list(message = "Service rejected page"))
         ),
         graphql_error_policy = list(
@@ -855,6 +854,18 @@ test_that("GraphQL pagination retains pages and failure context", {
       expect_length(error[["pages"]][["pages"]], 2L)
     }
     if (failure %in% c("graphql", "graphql_error_policy")) {
+      collection <- expect_error(
+        fabric_graphql_collect(error[["pages"]], c("products", "items")),
+        class = "fabric_graphql_collection_error"
+      )
+      partial <- collection[["partial_data"]]
+      expect_identical(partial[["id"]], 1L)
+      expect_false(attr(partial, "complete"))
+      expect_identical(attr(partial, "page_count"), 2L)
+      expect_identical(attr(partial, "errors"), error[["result"]][["errors"]])
+      expect_identical(collection[["errors"]], attr(partial, "errors"))
+      expect_error(fabric_graphql_collect(error[["pages"]], c("products", "typo")),
+                   "not found on page 1")
       expect_s3_class(error[["parent"]], "fabric_graphql_error")
       expect_identical(
         error[["result"]][["errors"]][[1L]][["message"]],

@@ -750,7 +750,7 @@ fabric_graphql_collect <- function(pages, path) {
 
   # 2 Locate and bind the selected row objects -----------------------------------------------------
 
-  rows <- graphql_collect_page_rows(pages[["pages"]], path)
+  rows <- graphql_collect_page_rows(pages[["pages"]], path, complete)
   result <- graphql_rows_result(
     rows,
     complete = complete,
@@ -766,8 +766,8 @@ fabric_graphql_collect <- function(pages, path) {
       c(
         "GraphQL row collection is incomplete",
         "x" = paste(
-          "Pagination stopped before the API reported completion, either at",
-          "{.arg max_pages} or Fabric's 100,000-item pagination limit"
+          "Pagination stopped after an error or at a limit",
+          "({.arg max_pages} or Fabric's 100,000-item pagination limit)"
         ),
         "i" = "Partial rows are available in {.field partial_data}"
       ),
@@ -1135,7 +1135,7 @@ graphql_validate_path <- function(path) {
 
 # Locate row arrays in each GraphQL page. Returns one flat list of named row
 # objects, tolerating a missing/null path only on a page with retained errors
-graphql_collect_page_rows <- function(pages, path) {
+graphql_collect_page_rows <- function(pages, path, complete) {
   rows <- list()
   for (page_number in seq_along(pages)) {
     page <- pages[[page_number]]
@@ -1144,6 +1144,12 @@ graphql_collect_page_rows <- function(pages, path) {
         "GraphQL page %d is not a fabric_graphql_result",
         page_number
       ))
+    }
+    # Pagination retains a failed final response for its diagnostics. An
+    # error without data has no row path to validate, even for a valid query.
+    if (!complete && page_number == length(pages) &&
+        is.null(page[["data"]]) && length(page[["errors"]])) {
+      next
     }
     located <- graphql_find_path(page[["data"]], path)
     if (!located[["found"]] || is.null(located[["value"]])) {

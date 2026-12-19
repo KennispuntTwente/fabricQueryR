@@ -167,7 +167,8 @@ when Power BI sends them with trailing decimal zeros or in scientific notation.
 reaches its 15 MB limit for JSON results.
 
 * `fabric_graphql_collect()` now flags a path to a single object so its
-fields don't end up as separate rows.
+fields don't end up as separate rows. If the last page contains only
+errors, you can still recover earlier rows from `partial_data`.
 
 * `fabric_function_invoke()` reports the HTTP error even when Fabric sends
 an empty response, so you can identify sign-in and permission problems.
