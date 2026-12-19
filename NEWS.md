@@ -95,8 +95,9 @@ with `Hierarchy/Workspace/Id`.
 and `fabric_kql_ingest()` point to `$details()` or `fabric_item(detail = TRUE)`
 when a discovered item lacks the endpoint needed to connect.
 
-* Item records accept both `workspaceId` and `workspace_id`. If they disagree,
-the operation stops before it can use the wrong workspace.
+* Item records accept both `workspaceId` and `workspace_id`. Conflicting
+workspace IDs now stop the operation, including when one is in the
+item's properties or the supplied workspace record.
 
 * `fabric_items()`, `fabric_item()`, and `$details()` clear stale discovery
 errors when a retry succeeds and report the latest error when it fails.

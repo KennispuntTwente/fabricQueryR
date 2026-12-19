@@ -951,7 +951,7 @@ fabric_workspace_details <- function(
   api_base,
   prefer_workspace_endpoints = FALSE
 ) {
-  id <- fabric_record_value(record, "id")
+  id <- fabric_workspace_record_id(record)
   if (!is.character(id) || length(id) != 1L || !fabric_is_guid(id)) {
     .fabric_abort("A workspace record must contain a canonical GUID `id`")
   }
@@ -1065,14 +1065,21 @@ fabric_add_workspace_context <- function(
 
 # A discovery response may omit identity fields, but must not change the target.
 fabric_validate_discovery_identity <- function(detail, record, resource = "item") {
-  for (field in c("id", "workspaceId", "workspace_id", "type")) {
-    actual <- detail[[field]]
-    expected <- if (field == "workspace_id") record[["workspaceId"]] else record[[field]]
-    if (is.null(actual) || is.null(expected)) next
-    if (!is.character(actual) || !identical(tolower(actual), tolower(expected))) {
+  conflict <- paste0("fabric_", resource, "_target_conflict")
+  for (field in c("id", "type", "workspaceId")) {
+    expected <- record[[field]]
+    if (field == "workspaceId" && resource == "workspace") expected <- record[["id"]]
+    if (is.null(expected)) next
+    actual <- if (field == "workspaceId") {
+      fabric_item_workspace_id(detail)
+    } else {
+      # Workload properties may have their own unrelated id and type.
+      fabric_record_identity(detail[names(detail) == field], field, field, tolower, conflict)
+    }
+    if (!is.null(actual) && !identical(tolower(actual), tolower(expected))) {
       .fabric_abort(
         paste0("Fabric returned a different ", field, " for the requested ", resource),
-        class = paste0("fabric_", resource, "_target_conflict")
+        class = conflict
       )
     }
   }
@@ -1081,7 +1088,7 @@ fabric_validate_discovery_identity <- function(detail, record, resource = "item"
 
 # Check every copy of a target field. A first-match lookup can choose a
 # different destination depending on the order of the aliases at each caller.
-fabric_record_identity <- function(record, fields, label, ignore_case = FALSE,
+fabric_record_identity <- function(record, fields, label, normalize = identity,
                                    class = "fabric_item_target_conflict") {
   if (inherits(record, "FabricRecord")) record <- record$as_list()
   value <- NULL
@@ -1097,8 +1104,7 @@ fabric_record_identity <- function(record, fields, label, ignore_case = FALSE,
         .fabric_abort(paste("Invalid", label, "in item metadata"), class = class)
       }
       candidate <- unname(candidate)
-      if (!is.null(value) && !identical(value, candidate) &&
-          !(ignore_case && identical(tolower(value), tolower(candidate)))) {
+      if (!is.null(value) && !identical(normalize(value), normalize(candidate))) {
         .fabric_abort(paste("The item has conflicting", label, "values"), class = class)
       }
       value <- value %||% candidate
@@ -1113,16 +1119,17 @@ fabric_default_schema <- function(record) {
 
 # Fabric records and R lists can use different spellings for the same owner.
 fabric_item_workspace_id <- function(item) {
-  id <- fabric_record_value(item, "workspaceId")
-  alias <- fabric_record_value(item, "workspace_id")
-  if (!is.null(id) && !is.null(alias) &&
-      !identical(tolower(as.character(id)), tolower(as.character(alias)))) {
-    .fabric_abort(
-      "The item has conflicting workspaceId and workspace_id values",
-      class = "fabric_item_target_conflict"
-    )
-  }
-  id %||% alias
+  fabric_record_identity(item, c("workspaceId", "workspace_id"), "workspaceId and workspace_id", tolower)
+}
+
+# Catalog workspaces repeat their own ID as workspaceId. On items these
+# fields identify different resources, so only compare them for workspaces.
+fabric_workspace_record_id <- function(record) {
+  if (is.null(record[["id"]])) return(NULL)
+  fabric_record_identity(
+    c(record[names(record) == "id"], list(workspaceId = fabric_item_workspace_id(record))),
+    c("id", "workspaceId"), "workspace ID", tolower, "fabric_workspace_target_conflict"
+  )
 }
 
 # Check that `item` belongs to `workspace_id`. Returns invisibly and prevents a
@@ -1138,7 +1145,8 @@ fabric_validate_item_workspace <- function(item, workspace_id) {
       )
   ) {
     .fabric_abort(
-      "The discovered item belongs to a different workspace"
+      "The discovered item belongs to a different workspace",
+      class = "fabric_item_target_conflict"
     )
   }
   invisible(TRUE)
@@ -1336,7 +1344,7 @@ fabric_resolve_workspace <- function(
 
   supplied <- fabric_as_record(workspace)
   if (!is.null(supplied)) {
-    supplied_id <- fabric_record_value(supplied, "id")
+    supplied_id <- fabric_workspace_record_id(supplied)
     supplied_type <- fabric_record_value(supplied, "type", "workspaceType")
     if (
       !is.character(supplied_id) ||

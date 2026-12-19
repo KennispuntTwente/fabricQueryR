@@ -1937,10 +1937,7 @@ print.fabric_job_instance <- function(x, ...) {
           (!is.null(workspace_type) && !identical(tolower(workspace_type), "workspace"))) {
         .fabric_abort("default_lakehouse_workspace must be a workspace or GUID")
       }
-      supplied_workspace_id <- fabric_record_value(
-        supplied_workspace %||% list(),
-        "id"
-      ) %||%
+      supplied_workspace_id <- fabric_workspace_record_id(supplied_workspace) %||%
         default_lakehouse_workspace
 
       if (!is.null(inferred_workspace)) {

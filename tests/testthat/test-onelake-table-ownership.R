@@ -1,3 +1,30 @@
+test_that("workspace identities agree across nested fields and explicit records", {
+  item <- lakehouse_table_test_item()
+  workspace <- list(id = item$workspaceId, workspace_id = lakehouse_table_test_operation)
+  local_mocked_bindings(.httr2_perform = function(...) stop("Unexpected HTTP request"))
+  for (x in list(workspace, FabricWorkspace$new(workspace))) {
+    expect_error(onelake_resolve_target(x, item), class = "fabric_workspace_target_conflict")
+    expect_error(fabric_job_run(item, workspace = x, token = "test"), class = "fabric_workspace_target_conflict")
+    expect_error(
+      fabric_warehouse_table(warehouse_write_test_warehouse(), "orders", workspace = x, token = "test"),
+      class = "fabric_workspace_target_conflict"
+    )
+  }
+  item$properties$workspaceId <- toupper(item$workspaceId)
+  expect_identical(fabric_item_workspace_id(item), item$workspaceId)
+  expect_error(
+    fabric_workspace_record_id(list(id = item$workspaceId, id = lakehouse_table_test_operation)),
+    class = "fabric_workspace_target_conflict"
+  )
+  item$properties$workspaceId <- lakehouse_table_test_operation
+  expect_error(onelake_resolve_target(NULL, item), class = "fabric_item_target_conflict")
+  expect_error(fabric_job_run(item, token = "test"), class = "fabric_item_target_conflict")
+  expect_error(
+    fabric_validate_discovery_identity(list(properties = item$properties), item),
+    class = "fabric_item_target_conflict"
+  )
+})
+
 test_that("item workspace IDs agree across files, jobs, table reads and loads", {
   item <- lakehouse_table_test_item()
   workspace <- item$workspaceId

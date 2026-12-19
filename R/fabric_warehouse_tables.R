@@ -866,11 +866,7 @@ fabric_warehouse_write_table <- function(
     )
     workspace_record <- resolved$raw
   }
-  supplied_workspace_id <- fabric_record_value(
-    workspace_record %||% list(),
-    "id",
-    "workspaceId"
-  )
+  supplied_workspace_id <- fabric_workspace_record_id(workspace_record)
   if (
     is.null(supplied_workspace_id) &&
       is.character(workspace) &&
@@ -896,9 +892,7 @@ fabric_warehouse_write_table <- function(
       )
     )
   }
-  workspace_value <- record_workspace_id %||%
-    fabric_record_value(workspace_record %||% list(), "id", "workspaceId") %||%
-    workspace
+  workspace_value <- record_workspace_id %||% supplied_workspace_id %||% workspace
   needs_lookup <- is.null(record) ||
     is.null(fabric_record_value(record, "id")) ||
     is.null(record_workspace_id)

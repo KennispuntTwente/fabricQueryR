@@ -649,11 +649,7 @@ fabric_delta_resolve_public_target <- function(
   workspace_target <- workspace_name
   workspace_record <- fabric_as_record(workspace_name)
   if (!is.null(workspace_record)) {
-    workspace_name <- fabric_record_value(
-      workspace_record,
-      "id",
-      "workspaceId"
-    )
+    workspace_name <- fabric_workspace_record_id(workspace_record)
   }
 
   lakehouse_target <- lakehouse_name
