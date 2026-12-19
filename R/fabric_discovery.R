@@ -1090,8 +1090,17 @@ fabric_validate_discovery_identity <- function(detail, record, resource = "item"
 # different destination depending on the order of the aliases at each caller.
 fabric_record_identity <- function(record, fields, label, normalize = identity,
                                    class = "fabric_item_target_conflict") {
+  values <- fabric_record_values(record, fields, label, class)
+  if (!length(values)) return(NULL)
+  if (length(values) > 1L && length(unique(normalize(values))) > 1L) {
+    .fabric_abort(paste("The item has conflicting", label, "values"), class = class)
+  }
+  values[[1L]]
+}
+
+fabric_record_values <- function(record, fields, label, class) {
   if (inherits(record, "FabricRecord")) record <- record$as_list()
-  value <- NULL
+  values <- character()
   for (layer in list(record, record[["properties"]])) {
     if (!is.list(layer)) next
     for (i in which(names(layer) %in% fields)) {
@@ -1103,14 +1112,10 @@ fabric_record_identity <- function(record, fields, label, normalize = identity,
       if (!is.character(candidate) || length(candidate) != 1L || !nzchar(trimws(candidate))) {
         .fabric_abort(paste("Invalid", label, "in item metadata"), class = class)
       }
-      candidate <- unname(candidate)
-      if (!is.null(value) && !identical(normalize(value), normalize(candidate))) {
-        .fabric_abort(paste("The item has conflicting", label, "values"), class = class)
-      }
-      value <- value %||% candidate
+      values <- c(values, unname(candidate))
     }
   }
-  value
+  values
 }
 
 fabric_default_schema <- function(record) {

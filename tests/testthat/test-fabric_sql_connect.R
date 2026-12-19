@@ -14,13 +14,42 @@ test_that("SQL catalogs prefer explicit fields over display names", {
     "caller"
   )
   record$sql_database <- "record_catalog"
+  expect_error(fabric_sql_connection_info(record), class = "fabric_sql_target_conflict")
   expect_identical(
-    fabric_sql_connection_info(record)$database,
+    fabric_sql_connection_info(record, database = "record_catalog")$database,
     "record_catalog"
   )
   record$sql_database <- NULL
   record$sql_connection_string <- "example.datawarehouse.fabric.microsoft.com"
   expect_identical(fabric_sql_connection_info(record)$database, "Friendly name")
+})
+
+test_that("SQL item fields cannot mix a new endpoint with stale connection details", {
+  item <- warehouse_write_test_warehouse()
+  conn <- paste0("Server=tcp:", toupper(item$sql_server), ",1433;Database=", item$sql_database)
+  item$properties <- list(connectionString = conn)
+  info <- fabric_sql_connection_info(item)
+  expect_identical(tolower(info$server), item$sql_server)
+  expect_identical(info$database, item$sql_database)
+  item$sql_server <- paste0(item$sql_server, ",1444")
+  expect_error(fabric_sql_connection_info(item), class = "fabric_sql_target_conflict")
+  expect_identical(fabric_sql_connection_info(item, port = 1555)$port, 1555L)
+  item$sql_server <- "other.datawarehouse.fabric.microsoft.com"
+  expect_error(fabric_sql_connection_info(item), class = "fabric_sql_target_conflict")
+  item$sql_server <- NULL
+  item$sql_database <- "Old"
+  expect_error(fabric_sql_connection_info(item), class = "fabric_sql_target_conflict")
+  local_mocked_bindings(fabric_item = function(...) stop("Unexpected lookup"))
+  expect_error(
+    .fabric_warehouse_resolve_item(item, NULL, "Warehouse", NULL, .fabric_api_base, FALSE, TRUE, "warehouse"),
+    class = "fabric_sql_target_conflict"
+  )
+  for (type in c("Lakehouse", "MirroredDatabase")) {
+    item$type <- type
+    item$properties <- list(sqlEndpointProperties = list(connectionString = conn))
+    expect_error(fabric_sql_connection_info(item), class = "fabric_sql_target_conflict")
+    expect_identical(fabric_sql_connection_info(item, database = "Override")$database, "Override")
+  }
 })
 
 test_that("SQL connection info parses portal strings and bare endpoints", {

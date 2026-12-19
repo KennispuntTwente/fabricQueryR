@@ -114,6 +114,9 @@ lists and clears the private connection label when the SQL endpoint changes.
 `FabricMirroredDatabase` objects use the database named in the SQL connection
 string, even over a private connection. A snapshot keeps its own database
 when it shares a server with the live Warehouse.
+SQL connections reject conflicting details in a record so a stale
+database name can't redirect a query or write. To choose another
+database or port, pass `database` or `port` explicitly.
 
 * `fabric_kql_query()` preserves all digits and trailing zeros in decimal
 columns, even when Fabric returns them as numbers. KQL and Spark SQL queries

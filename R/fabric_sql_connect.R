@@ -64,7 +64,6 @@ fabric_sql_connection_info <- function(
 
   record <- fabric_as_record(server)
   discovered_type <- NULL
-  connection_string <- NULL
 
   if (!is.null(record)) {
     # Only SQL-capable discovery records may become connection targets
@@ -88,40 +87,15 @@ fabric_sql_connection_info <- function(
       )
     }
 
-    # Prefer a complete connection string, then fall back to separate fields
-    connection_string <- fabric_record_value(
-      record,
-      "sql_connection_string",
-      "connectionString"
-    )
-    server_value <- connection_string %||%
-      fabric_record_value(
-        record,
-        "sql_server",
-        "serverFqdn"
-      )
-    database <- database %||%
-      fabric_record_value(
-        record,
-        "sql_database",
-        "databaseName"
-      )
-    if (is.null(server_value)) {
-      .fabric_abort(
-        paste0(
-          "This SQL discovery record does not contain a SQL endpoint; ",
-          "retrieve workload details with $details() or fabric_item(detail = TRUE)"
-        ),
-        class = "fabric_sql_target_error"
-      )
-    }
+    # Check connection strings and separate fields together.
+    fabric_item_workspace_id(record)
+    parsed <- fabric_sql_record_target(record, discovered_type, database, port)
   } else {
-    server_value <- server
+    fabric_sql_scalar(server, "server")
+    parsed <- fabric_parse_sql_connection_string(server)
   }
 
   # Normalize copied connection strings and direct server names identically
-  fabric_sql_scalar(server_value, "server")
-  parsed <- fabric_parse_sql_connection_string(server_value)
   database <- database %||% parsed$database
   # Use the display name only when no authoritative catalog is available.
   if (
@@ -176,6 +150,47 @@ fabric_sql_connection_info <- function(
       source = if (is.null(record)) "character" else "discovery"
     ),
     class = c("fabric_sql_connection_info", "list")
+  )
+}
+
+# Compare the parts of each connection string with the separate fields.
+# Only function arguments can override the discovered database and port.
+fabric_sql_record_target <- function(record, type, database, port) {
+  conflict <- c("fabric_sql_target_conflict", "fabric_sql_target_error")
+  fields <- c("sql_connection_string", "connectionString", "sql_server", "serverFqdn")
+  endpoints <- fabric_record_values(record, fields, "SQL endpoint", conflict)
+  if (type %in% c("lakehouse", "mirroreddatabase")) {
+    sql <- record[["properties"]][["sqlEndpointProperties"]]
+    endpoints <- c(endpoints, fabric_record_values(sql, "connectionString", "SQL endpoint", conflict))
+  }
+  if (!length(endpoints)) {
+    .fabric_abort(
+      paste0(
+        "This SQL discovery record does not contain a SQL endpoint; ",
+        "retrieve workload details with $details() or fabric_item(detail = TRUE)"
+      ),
+      class = c("fabric_sql_missing_endpoint", "fabric_sql_target_error")
+    )
+  }
+  parsed <- lapply(unique(endpoints), fabric_parse_sql_connection_string)
+  servers <- vapply(parsed, `[[`, character(1), "server")
+  ports <- unlist(lapply(parsed, `[[`, "port"), use.names = FALSE)
+  catalogs <- c(
+    fabric_record_values(record, c("sql_database", "databaseName"), "SQL database", conflict),
+    unlist(lapply(parsed, `[[`, "database"), use.names = FALSE)
+  )
+  if (length(unique(tolower(servers))) > 1L ||
+      (is.null(port) && length(unique(ports)) > 1L) ||
+      (is.null(database) && length(unique(catalogs)) > 1L)) {
+    .fabric_abort(
+      "The item has conflicting SQL server, port or database details. Refresh it with fabric_item().",
+      class = conflict
+    )
+  }
+  list(
+    server = servers[[1L]],
+    port = if (length(ports)) ports[[1L]],
+    database = if (length(catalogs)) catalogs[[1L]]
   )
 }
 

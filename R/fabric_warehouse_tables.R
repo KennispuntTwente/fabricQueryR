@@ -897,9 +897,12 @@ fabric_warehouse_write_table <- function(
     is.null(fabric_record_value(record, "id")) ||
     is.null(record_workspace_id)
   if (isTRUE(require_sql) && !needs_lookup) {
-    needs_lookup <- inherits(
-      try(fabric_sql_connection_info(record), silent = TRUE),
-      "try-error"
+    needs_lookup <- tryCatch(
+      {
+        fabric_sql_connection_info(record)
+        FALSE
+      },
+      fabric_sql_missing_endpoint = function(error) TRUE
     )
   }
   if (needs_lookup) {
