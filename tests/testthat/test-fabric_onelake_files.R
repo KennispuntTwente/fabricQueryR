@@ -1507,6 +1507,46 @@ test_that("failed atomic replacement leaves the original destination intact", {
   expect_true(destination_was_present)
 })
 
+test_that("Windows replacement tolerates a short lock and stops on a persistent one", {
+  from <- tempfile()
+  to <- tempfile()
+  on.exit(unlink(c(from, to)), add = TRUE)
+  writeLines("replacement", from)
+  writeLines("original", to)
+  clock <- operation_test_clock()
+  locked <- function(from, to) {
+    warning("Access is denied")
+    FALSE
+  }
+  replace_file <- function(rename, windows = TRUE) {
+    .onelake_file_rename(
+      from, to, .windows = windows, .rename = rename,
+      .sleep = clock[["sleep"]], .now = clock[["now"]]
+    )
+  }
+  expect_false(replace_file(locked))
+  expect_identical(clock[["delays"]](), c(0.025, 0.075, 0.15))
+  expect_identical(readLines(to), "original")
+  expect_identical(readLines(from), "replacement")
+
+  clock <- operation_test_clock()
+  brief_lock <- function(from, to) {
+    if (!length(clock[["delays"]]())) return(locked(from, to))
+    TRUE
+  }
+  expect_true(replace_file(brief_lock))
+  expect_length(clock[["delays"]](), 1L)
+  expect_false(replace_file(function(...) FALSE, windows = FALSE))
+  expect_length(clock[["delays"]](), 1L)
+
+  clock <- operation_test_clock()
+  expect_false(replace_file(function(...) {
+    clock[["sleep"]](5)
+    FALSE
+  }))
+  expect_identical(clock[["delays"]](), 5)
+})
+
 test_that("atomic replacement publishes one complete staged download", {
   temporary <- tempfile("onelake-staged-")
   dest <- tempfile("onelake-existing-")

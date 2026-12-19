@@ -2104,10 +2104,27 @@ onelake_commit_new_download <- function(temporary, dest) {
   )
 }
 
-# Rename local `from` to `to`. Returns the base-R result and remains a small test
-# seam for race and rollback behavior in atomic downloads
-.onelake_file_rename <- function(from, to) {
-  file.rename(from, to)
+# A Windows reader can briefly block replacement. Retry only the local rename,
+# keeping the destination in place and the validated download beside it.
+.onelake_file_rename <- function(
+  from,
+  to,
+  .windows = .Platform[["OS.type"]] == "windows",
+  .rename = file.rename,
+  .sleep = Sys.sleep,
+  .now = Sys.time
+) {
+  if (!.windows) return(.rename(from, to))
+  # R itself can spend several seconds retrying a sharing violation. Only
+  # retry fast failures here, without repeating that whole wait.
+  deadline <- .now() + 0.5
+  for (delay in c(0, 0.025, 0.075, 0.15)) {
+    if (delay > 0 && .now() + delay >= deadline) break
+    if (delay > 0) .sleep(delay)
+    if (dir.exists(to) || !file.exists(from)) return(FALSE)
+    if (suppressWarnings(.rename(from, to))) return(TRUE)
+  }
+  FALSE
 }
 
 # Hard-link local `from` to absent `to`. Returns the base-R result and remains a
