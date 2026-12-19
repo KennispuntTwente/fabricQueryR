@@ -17,6 +17,12 @@ test_that("one-off Livy queries select, execute, and release either session type
         credential = credential
       )
       if (identical(url, collection_url) && method == "POST") {
+        if (high_concurrency && is.null(options[["session_tag"]])) {
+          return(list(
+            id = "query-context", state = "AcquiringHighConcurrencySession",
+            sessionId = "shared-session", replId = NULL
+          ))
+        }
         return(list(id = "query-context", state = "starting"))
       }
       if (identical(url, context_url) && method == "GET") {

@@ -4,7 +4,8 @@
 
 * Livy checks the exact session, statement, and batch IDs when connecting
 to a run or updating it. A high-concurrency session also keeps its original
-Spark session and REPL once Fabric assigns them.
+Spark session and REPL once Fabric assigns them. Queries now wait for the
+REPL when Fabric assigns the Spark session first.
 
 * `fabric_livy_query()` and `$livy_query()` on `FabricLakehouse` objects accept
 `high_concurrency = TRUE` to share Spark compute with other workloads. Use

@@ -34,6 +34,24 @@ test_that("a rejected Livy poll leaves the original execution target and state i
   expect_identical(batch[["state"]], "starting")
 })
 
+test_that("a high-concurrency poll remembers the session while waiting for its REPL", {
+  reply <- list(id = "context", state = "AcquiringHighConcurrencySession")
+  local_mocked_bindings(fabric_livy_json = function(...) reply)
+  session <- fabric_livy_session(
+    "https://example.test/livy", high_concurrency = TRUE, token = "offline", verbose = FALSE
+  )
+  reply[["sessionId"]] <- "backing"
+  session[["status"]]()
+  expect_identical(session[["session_id"]], "backing")
+  expect_null(session[["repl_id"]])
+  reply <- list(id = "context", state = "Idle", sessionId = "other", replId = "repl")
+  expect_error(session[["status"]](), class = "fabric_livy_protocol_error")
+  expect_null(session[["repl_id"]])
+  reply[["sessionId"]] <- "backing"
+  session[["wait"]](timeout = 5, poll_interval = 0)
+  expect_identical(session[["repl_id"]], "repl")
+})
+
 test_that("a similar field name cannot supply a Livy execution ID", {
   withr::local_options(list(warnPartialMatchDollar = TRUE))
   id <- "aaaaaaaa-1111-4111-8111-111111111111"

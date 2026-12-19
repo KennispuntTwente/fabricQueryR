@@ -600,10 +600,11 @@ FabricLivySession <- R6::R6Class(
         # The acquisition ID is distinct from the eventual execution target.
         fabric_livy_validate_id(response[["sessionId"]], self[["session_id"]], "backing session")
         fabric_livy_validate_id(response[["replId"]], self[["repl_id"]], "REPL")
-        if (is.null(self[["session_id"]]) &&
-            xor(is.null(response[["sessionId"]]), is.null(response[["replId"]]))) {
+        # Fabric can assign the backing session before the REPL is ready.
+        if (is.null(self[["session_id"]]) && is.null(response[["sessionId"]]) &&
+            !is.null(response[["replId"]])) {
           .fabric_abort(
-            "Livy returned an incomplete high-concurrency session and REPL pair",
+            "Livy returned a REPL without a backing session",
             class = "fabric_livy_protocol_error"
           )
         }
