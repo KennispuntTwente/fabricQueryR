@@ -17,7 +17,7 @@
 
 # Prepare an R or Arrow object for one-pass Parquet serialization. Returns a
 # RecordBatchReader so lazy Arrow inputs are never collected into an R object
-.fabric_parquet_prepare_data <- function(data, caller) {
+.fabric_parquet_prepare_data <- function(data, caller, parquet = TRUE) {
   if (!requireNamespace("arrow", quietly = TRUE)) {
     .fabric_abort(
       paste0(caller, " requires the optional arrow package"),
@@ -80,11 +80,35 @@
       class = c("fabric_arrow_error", "fabric_error")
     )
   }
-  list(
-    reader = reader,
-    schema = schema,
-    names = as.character(column_names)
-  )
+  # Power BI encodes instants as date64. Parquet dates only retain whole days.
+  # Leave date-only fields from other Arrow sources and native IPC streams alone.
+  if (parquet && !is.null(attr(data, "fabric_dax_resource", exact = TRUE))) {
+    fields <- .fabric_arrow_member(schema, "fields")
+    instants <- vapply(fields, function(field) {
+      type <- field[["type"]]
+      if (inherits(type, "DictionaryType")) type <- type[["value_type"]]
+      identical(type[["name"]], "date64")
+    }, logical(1))
+    if (any(instants)) {
+      fields[instants] <- lapply(fields[instants], function(field) {
+        .fabric_arrow_field_type(field, arrow::timestamp("ms", timezone = "UTC"))
+      })
+      metadata <- .fabric_arrow_member(schema, "metadata")
+      schema <- .fabric_arrow_member(do.call(arrow::schema, fields), "WithMetadata")(metadata)
+      reader <- .fabric_arrow_cast_reader(reader, schema)
+    }
+  }
+  list(reader = reader, schema = schema, names = as.character(column_names))
+}
+
+# Apply the storage schema one batch at a time, including on lazy inputs.
+.fabric_arrow_cast_reader <- function(reader, schema) {
+  force(reader)
+  force(schema)
+  list(read_next_batch = function() {
+    batch <- reader[["read_next_batch"]]()
+    if (is.null(batch)) NULL else .fabric_arrow_member(batch, "cast")(schema)
+  })
 }
 
 # Stream prepared record batches into one Parquet file. Returns exact row and

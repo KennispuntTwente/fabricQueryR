@@ -478,7 +478,9 @@ fabric_onelake_write_file <- function(
     .fabric_abort("CSV na markers cannot contain commas, double quotes, or line breaks")
   }
   .fabric_onelake_require_arrow()
-  prepared <- .fabric_parquet_prepare_data(data, "fabric_onelake_write_file()")
+  prepared <- .fabric_parquet_prepare_data(
+    data, "fabric_onelake_write_file()", parquet = identical(format, "parquet")
+  )
   .fabric_parquet_column_names(prepared[["names"]])
 
   local_path <- tempfile(

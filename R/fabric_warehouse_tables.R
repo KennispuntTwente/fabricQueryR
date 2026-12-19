@@ -1115,7 +1115,7 @@ fabric_warehouse_write_table <- function(
   })
   schema <- do.call(arrow::schema, fields)
   prepared[["schema"]] <- .fabric_arrow_member(schema, "WithMetadata")(metadata)
-  prepared[["reader"]] <- .fabric_warehouse_timestamp_reader(
+  prepared[["reader"]] <- .fabric_arrow_cast_reader(
     prepared[["reader"]],
     prepared[["schema"]]
   )
@@ -1128,16 +1128,6 @@ fabric_warehouse_write_table <- function(
     type <- type[["value_type"]]
   }
   type
-}
-
-# Cast one batch at a time so Dataset and stream inputs stay lazy.
-.fabric_warehouse_timestamp_reader <- function(reader, schema) {
-  force(reader)
-  force(schema)
-  list(read_next_batch = function() {
-    batch <- reader[["read_next_batch"]]()
-    if (is.null(batch)) NULL else .fabric_arrow_member(batch, "cast")(schema)
-  })
 }
 
 .fabric_warehouse_column_names <- function(value) {

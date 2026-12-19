@@ -14,6 +14,38 @@ test_that("Arrow data columns cannot mask table or schema members", {
   expect_identical(arrow::read_parquet(files[["paths"]][[1L]])[["Slice"]], 13:14)
 })
 
+test_that("Power BI streams keep milliseconds in Parquet files and table loads", {
+  skip_if_not_installed("arrow")
+  ms <- c(1743637905123, 1743637905990, -14234001, NA_real_)
+  values <- arrow::as_arrow_array(bit64::as.integer64(ms))[["cast"]](arrow::date64())
+  table <- arrow::arrow_table(instant = values, id = seq_along(ms))
+  ipc <- withr::local_tempfile(fileext = ".arrows")
+  arrow::write_ipc_stream(table, ipc)
+  stream <- function() pbi_parse_dax_arrow_response(ipc, result = "arrow_stream")
+  read_ms <- function(path) {
+    instant <- arrow::read_parquet(path)[["instant"]]
+    expect_s3_class(instant, "POSIXct")
+    round(as.numeric(instant) * 1000)
+  }
+
+  path <- withr::local_tempfile(fileext = ".parquet")
+  .fabric_parquet_write_stream(
+    .fabric_parquet_prepare_data(stream(), "test"), path, "snappy", "test", "fabric_error"
+  )
+  expect_identical(read_ms(path), ms)
+  parts <- .fabric_parquet_write_dataset(
+    .fabric_warehouse_prepare_data(stream()), withr::local_tempdir(), "snappy",
+    target_file_size = 1024^2, max_rows_per_file = 2L,
+    caller = "test", error_class = "fabric_error"
+  )
+  expect_identical(unlist(lapply(parts[["paths"]], read_ms), use.names = FALSE), ms)
+
+  for (input in list(.fabric_parquet_prepare_data(table, "test"),
+                     .fabric_parquet_prepare_data(stream(), "test", parquet = FALSE))) {
+    expect_identical(input[["schema"]][["instant"]][["type"]][["name"]], "date64")
+  }
+})
+
 test_that("Parquet staging writes batches and bounded files", {
   skip_if_not_installed("arrow")
   table <- arrow::Table[["create"]](value = 1:5)
