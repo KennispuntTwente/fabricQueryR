@@ -1378,6 +1378,27 @@ test_that("fabric_graphql_collect refuses incomplete pagination", {
   expect_identical(error[["partial_data"]][["id"]], 1L)
 })
 
+test_that("named GraphQL paths retain earlier rows after a matching page error", {
+  first <- graphql_parse_response(list(
+    data = list(orders = list(items = list(list(id = 123L))))
+  ))
+  pages <- function(field) {
+    failed <- graphql_parse_response(list(
+      data = list(orders = list(items = NULL)),
+      errors = list(list(message = "lookup failed", path = list("orders", field)))
+    ))
+    graphql_pages_result(list(first, failed), list(), complete = FALSE)
+  }
+  path <- c(root = "orders", field = "items")
+  error <- expect_error(
+    fabric_graphql_collect(pages("items"), path),
+    class = "fabric_graphql_collection_error"
+  )
+  expect_identical(error[["partial_data"]][["id"]], 123L)
+  expect_identical(attr(error[["partial_data"]], "path"), unname(path))
+  expect_error(fabric_graphql_collect(pages("count"), path), "not found on page 2")
+})
+
 test_that("fabric_graphql_collect validates row paths and scalar evolution", {
   result <- graphql_parse_response(list(
     data = list(products = list(items = list(list(id = 1L))))

@@ -1131,7 +1131,7 @@ graphql_validate_path <- function(path) {
   ) {
     .fabric_abort("path must contain one or more non-empty field names")
   }
-  path
+  unname(path)
 }
 
 # Locate row arrays in each GraphQL page. Returns one flat list of named row

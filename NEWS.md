@@ -205,6 +205,9 @@ warnings about partial name matches as errors.
 * KQL and Livy reject malformed table rows so values can't end up
 under the wrong column names.
 
+* `fabric_graphql_collect()` keeps earlier rows in `partial_data` when a
+later page fails, even if you supply the field path as a named vector.
+
 * Combining GraphQL results no longer reports the first result's
 pagination and errors as if they applied to all rows.
 
