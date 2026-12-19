@@ -1052,6 +1052,29 @@ test_that("ADBC parameter translation ignores SQL literals and comments", {
   )
 })
 
+test_that("an empty parameter list runs SQL without binding any values", {
+  local_mocked_bindings(
+    fabric_sql_require_backend = function(...) invisible(TRUE),
+    fabric_sql_connect = function(...) list(),
+    .fabric_sql_db_disconnect = function(...) invisible(TRUE),
+    .fabric_sql_db_get_query = function(con, sql, params, ...) {
+      expect_null(params)
+      expect_identical(sql, "SELECT '?' AS value")
+      data.frame(value = "?")
+    }
+  )
+  for (backend in c("adbc", "odbc")) {
+    result <- fabric_sql_query(
+      "unused", "SELECT '?' AS value", params = list(), backend = backend, token = "token"
+    )
+    expect_identical(result[["value"]], "?")
+  }
+  expect_error(
+    fabric_sql_query("unused", "SELECT ?", params = list(), backend = "adbc", token = "token"),
+    "1 SQL placeholder for 0 values", class = "fabric_sql_execution_error"
+  )
+})
+
 test_that("fabric_sql_query uses ADBC parameters and returns Arrow streams", {
   # Requires adbi, which is not on CRAN.
   skip_on_cran()

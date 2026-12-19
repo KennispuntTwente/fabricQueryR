@@ -726,7 +726,10 @@ fabric_sql_query <- function(
   } else {
     sql
   }
-  query_params <- if (adbc_params) {
+  # An explicit empty list still validates the ADBC placeholder count above.
+  query_params <- if (!length(params)) {
+    NULL
+  } else if (adbc_params) {
     stats::setNames(params, paste0("@p", seq_along(params)))
   } else {
     params
