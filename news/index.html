@@ -37,17 +37,19 @@
 <h2 class="pkg-version" data-toc-text="1.1.0" id="fabricqueryr-110">fabricQueryR 1.1.0<a class="anchor" aria-label="anchor" href="#fabricqueryr-110"></a></h2>
 <div class="section level3">
 <h3 id="spark-1-1-0">Spark<a class="anchor" aria-label="anchor" href="#spark-1-1-0"></a></h3>
-<ul><li><p>Livy checks the exact session, statement, and batch IDs when connecting to a run or updating it. A high-concurrency session also keeps its original Spark session and REPL once Fabric assigns them. Queries now wait for the REPL when Fabric assigns the Spark session first.</p></li>
+<ul><li><p>Livy checks the exact session, statement, and batch IDs when connecting to a run or updating it. A high-concurrency session also keeps its original Spark session and REPL once Fabric assigns them. Queries wait until Fabric reports both together and release the new session if startup fails.</p></li>
 <li><p><code><a href="../reference/fabric_livy_query.html">fabric_livy_query()</a></code> and <code>$livy_query()</code> on <code>FabricLakehouse</code> objects accept <code>high_concurrency = TRUE</code> to share Spark compute with other workloads. Use <code>session_tag</code> to help Fabric group related queries.</p></li>
 <li><p><code>FabricLakehouse</code> methods <code>$livy_query()</code>, <code>$livy_session()</code>, and <code>$livy_batch_submit()</code> accept a <code>livy_url</code> copied from Lakehouse settings. This overrides the discovered endpoint and keeps the same sign-in.</p></li>
 <li><p><code><a href="../reference/fabric_livy_query.html">fabric_livy_query()</a></code> keeps ordinary JSON fields from PySpark, SparkR, and Scala even when the result looks like a Spark SQL table. You can tell nested arrays from single values, empty arrays from empty objects, and missing records from records with missing fields. Arrays of missing values also keep their length on R 4.1 to 4.3.</p></li>
-<li><p>Spark SQL keeps nested decimals and large IDs exact when Livy describes the column types as text. Fields named <code>schema</code> and <code>values</code> also keep their own decimal values.</p></li>
+<li><p>Spark SQL keeps nested decimals and large IDs exact when Livy describes the column types as text. This includes decimals in fields named <code>schema</code> or <code>values</code> and columns reported as <code>NUMERIC</code> or <code>DEC</code>. Alternative Spark type names also give the same R types for integers, floats and timestamps.</p></li>
 <li><p>Both Livy table formats now raise an error when Spark reports a truncated result. You can inspect the rows it returned in <code>partial_data</code>.</p></li>
 </ul></div>
 <div class="section level3">
 <h3 id="jobs-and-schedules-1-1-0">Jobs and schedules<a class="anchor" aria-label="anchor" href="#jobs-and-schedules-1-1-0"></a></h3>
-<ul><li><p>Scheduling examples use a future start and leave the schedule disabled for review so the notebook won’t run immediately.</p></li>
+<ul><li><p>Jobs, refreshes and shortcuts now recognize matching IDs and names when you look them up in a named vector such as <code>ids["prod"]</code>.</p></li>
+<li><p>Scheduling examples use a future start and leave the schedule disabled for review so the notebook won’t run immediately.</p></li>
 <li><p>Jobs, refreshes, and long-running operations check the workspace and item in returned links. Jobs and refreshes also check that the link identifies the run. Check history before retrying an accepted submission.</p></li>
+<li><p>Jobs, refreshes and long-running operations now keep the correct UTC time when a timestamp ends in spaces and flag unexpected trailing text.</p></li>
 <li><p><code><a href="../reference/fabric_job_run.html">fabric_job_status()</a></code> can now look up a data pipeline run by ID without you having to know which Fabric API started it.</p></li>
 <li><p><code><a href="../reference/fabric_job_run.html">fabric_job_run()</a></code> can now find a notebook run in the job history when Fabric lists it as <code>Execute</code> and leaves the run ID out of its reply. It excludes earlier runs and checks the workspace and item so you won’t accidentally monitor or cancel another run. If Fabric gives no way to identify the new run, it tells you immediately.</p></li>
 <li><p>When you create or list schedules, the package checks the returned IDs and job types to help prevent changes to the wrong schedule.</p></li>
@@ -77,6 +79,7 @@
 <li><p>KQL rejects leading and trailing spaces in table and column names so a typo can’t silently select a different table or column.</p></li>
 <li><p><code>fabric_pbi_dax_query(api = "arrow")</code> keeps milliseconds so you can tell events within the same second apart. It also keeps <code>-2147483648</code> distinct from missing values, even when all other numbers in the column are small.</p></li>
 <li><p><code><a href="../reference/fabric_pbi_dax_query.html">fabric_pbi_dax_query()</a></code> and <code><a href="../reference/fabric_graphql_collect.html">fabric_graphql_collect()</a></code> convert large JSON results to tibbles faster. DAX queries also keep large whole numbers exact when Power BI sends them with trailing decimal zeros or in scientific notation.</p></li>
+<li><p><code><a href="../reference/fabric_pbi_dax_query.html">fabric_pbi_dax_query()</a></code> now flags malformed JSON results that could otherwise look empty or repeat rows.</p></li>
 <li><p>The DAX guide explains how to check for missing rows when Power BI reaches its 15 MB limit for JSON results.</p></li>
 <li><p><code><a href="../reference/fabric_graphql_collect.html">fabric_graphql_collect()</a></code> now flags a path to a single object so its fields don’t end up as separate rows. If the last page contains only errors, you can still recover earlier rows from <code>partial_data</code>.</p></li>
 <li><p><code><a href="../reference/fabric_function_invoke.html">fabric_function_invoke()</a></code> reports the HTTP error even when Fabric sends an empty response, so you can identify sign-in and permission problems. It also rejects infinite values and <code>NaN</code> so they can’t reach a function as missing inputs.</p></li>

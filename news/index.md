@@ -7,8 +7,8 @@
 - Livy checks the exact session, statement, and batch IDs when
   connecting to a run or updating it. A high-concurrency session also
   keeps its original Spark session and REPL once Fabric assigns them.
-  Queries now wait for the REPL when Fabric assigns the Spark session
-  first.
+  Queries wait until Fabric reports both together and release the new
+  session if startup fails.
 
 - [`fabric_livy_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_livy_query.md)
   and `$livy_query()` on `FabricLakehouse` objects accept
@@ -28,14 +28,19 @@
   also keep their length on R 4.1 to 4.3.
 
 - Spark SQL keeps nested decimals and large IDs exact when Livy
-  describes the column types as text. Fields named `schema` and `values`
-  also keep their own decimal values.
+  describes the column types as text. This includes decimals in fields
+  named `schema` or `values` and columns reported as `NUMERIC` or `DEC`.
+  Alternative Spark type names also give the same R types for integers,
+  floats and timestamps.
 
 - Both Livy table formats now raise an error when Spark reports a
   truncated result. You can inspect the rows it returned in
   `partial_data`.
 
 ### Jobs and schedules
+
+- Jobs, refreshes and shortcuts now recognize matching IDs and names
+  when you look them up in a named vector such as `ids["prod"]`.
 
 - Scheduling examples use a future start and leave the schedule disabled
   for review so the notebook won’t run immediately.
@@ -44,6 +49,10 @@
   item in returned links. Jobs and refreshes also check that the link
   identifies the run. Check history before retrying an accepted
   submission.
+
+- Jobs, refreshes and long-running operations now keep the correct UTC
+  time when a timestamp ends in spaces and flag unexpected trailing
+  text.
 
 - [`fabric_job_status()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_run.md)
   can now look up a data pipeline run by ID without you having to know
@@ -201,6 +210,10 @@
   convert large JSON results to tibbles faster. DAX queries also keep
   large whole numbers exact when Power BI sends them with trailing
   decimal zeros or in scientific notation.
+
+- [`fabric_pbi_dax_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_dax_query.md)
+  now flags malformed JSON results that could otherwise look empty or
+  repeat rows.
 
 - The DAX guide explains how to check for missing rows when Power BI
   reaches its 15 MB limit for JSON results.
