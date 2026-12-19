@@ -1225,6 +1225,11 @@ pbi_dax_arrow_tibble <- function(table) {
       })
       return(as.character(unlist(values, use.names = FALSE)))
     }
+    if (identical(type[["name"]], "date64")) {
+      # Power BI stores instants in date64. Direct R conversion drops milliseconds.
+      timestamp <- column[["cast"]](arrow::timestamp("ms", timezone = "UTC"))
+      return(timestamp[["as_vector"]]())
+    }
     if (identical(type[["name"]], "int64")) {
       exact <- column[["cast"]](arrow::utf8())[["as_vector"]]()
       if (any(exact == "-9223372036854775808", na.rm = TRUE)) {

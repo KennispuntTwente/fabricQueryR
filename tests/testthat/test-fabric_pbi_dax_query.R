@@ -1692,6 +1692,20 @@ test_that("Power BI API bases accept explicit custom HTTPS origins", {
     )
   }
 })
+test_that("Arrow DAX preserves milliseconds on both sides of the Unix epoch", {
+  skip_if_not_installed("arrow")
+  ms <- c("1743637905123", "1743637905990", "-14234001", NA_character_)
+  values <- arrow::as_arrow_array(bit64::as.integer64(ms))[["cast"]](arrow::date64())
+  path <- tempfile(fileext = ".arrow")
+  on.exit(unlink(path), add = TRUE)
+  arrow::write_ipc_stream(arrow::arrow_table(at = values), path)
+
+  at <- pbi_parse_dax_arrow_response(path)[["at"]]
+  expect_s3_class(at, "POSIXct")
+  expect_identical(attr(at, "tzone"), "UTC")
+  expect_identical(round(as.numeric(at) * 1000), as.numeric(ms))
+})
+
 test_that("Arrow DAX keeps the R integer boundary distinct from a missing value", {
   skip_if_not_installed("arrow")
   withr::local_options(list(arrow.int64_downcast = TRUE))
