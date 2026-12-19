@@ -8,6 +8,8 @@ test_that("the field access check distinguishes R operators from literal text", 
 })
 
 test_that("package and test code use exact field names to prevent partial matches", {
+  # CI checks the whole repository, including test files excluded on CRAN.
+  skip_on_cran()
   # R CMD check unpacks the source separately. Coverage runs the installed
   # tests, where DESCRIPTION is present but R/ contains only a lazy loader.
   base <- testthat::test_path("..", "..")

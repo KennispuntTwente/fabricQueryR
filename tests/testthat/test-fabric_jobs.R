@@ -65,7 +65,11 @@ test_that("job status and history reject responses for a different run or item",
   expect_error(fabric_job_status(job), class = "fabric_job_protocol_error")
   body[["id"]] <- job[["id"]]
   body[["itemId"]] <- job[["id"]]
-  expect_error(fabric_job_wait(job), class = "fabric_job_protocol_error")
+  clock <- operation_test_clock()
+  expect_error(
+    fabric_job_wait(job, .now = clock[["now"]], .sleep = clock[["sleep"]]),
+    class = "fabric_job_protocol_error"
+  )
   expect_error(fabric_job_instances(job_test_item(), token = "test"), "different item")
   body[["itemId"]] <- job[["item_id"]]
   body[["jobType"]] <- "SparkJob"
