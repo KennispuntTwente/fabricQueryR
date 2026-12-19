@@ -129,14 +129,16 @@
   Lakehouse loads reject conflicting details so a run or write can’t end
   up in the wrong workspace, item, or schema. Refreshing an item with
   [`fabric_item()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_item.md)
-  also updates Eventhouse database lists and clears the private
-  connection label when the SQL endpoint changes.
+  also updates Eventhouse database lists and removes outdated connection
+  details so a later query doesn’t use an old address or database.
 
 - [`fabric_pbi_dax_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_dax_query.md),
   [`fabric_pbi_refresh()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_refresh.md),
   and `$details()` work with `FabricSemanticModel` objects in My
   Workspace. For queries and refreshes, use `my_workspace = TRUE` when
-  discovery omits the workspace type.
+  discovery omits the workspace type. Power BI checks names and IDs and
+  flags conflicting workspace types so queries and refreshes go to the
+  intended model.
 
 - `FabricLakehouse`, `FabricWarehouse`, `FabricWarehouseSnapshot`, and
   `FabricMirroredDatabase` objects use the database named in the SQL
@@ -226,7 +228,8 @@
 
 - To prevent accidental overwrites, Lakehouse and Warehouse writes now
   require a single write mode. Shortcuts also require a single conflict
-  policy.
+  policy. When creating a shortcut, you now get an error if Fabric
+  reports a different connection, OneLake item, or target path.
 
 - Lakehouse reads, loads, and writes now use the same default schema
   whether you supply a name, ID, or lightweight discovery result, even
@@ -242,7 +245,8 @@
   Warehouse, or mirrored database, even when both have a table with the
   same name. This also works with `$sql_read_table()` and rows converted
   to lists. Lakehouse reads keep a shortcut’s local name even when
-  another table shares the name of its target.
+  another table shares the name of its target. Listings no longer borrow
+  a same-named table’s location from another schema.
 
 - [`fabric_warehouse_read_table()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_warehouse_read_table.md)
   uses the schema in raw OneLake table records so it doesn’t read a
@@ -252,15 +256,19 @@
   workspace you supply has no address of its own. Lakehouse reads and
   writes also keep the private OneLake address found when looking up a
   workspace by name. Mirrored database reads use the workspace’s current
-  address even if the database still has an older one.
+  address even if the database still has an older one. Conflicting
+  addresses within a record now raise an error so discovery and file
+  operations can’t silently use different endpoints.
 
 - If a Lakehouse write loses its connection, the error now helps you
   check the outcome before retrying an append, so you can avoid
   duplicate rows.
 
 - Table listings with `detail = TRUE` use the latest column information.
-  OneLake lookups and existence checks flag conflicting results so a
-  table in another schema or catalog can’t be mistaken for yours.
+  Lookups and listings keep the requested schema even if the response
+  includes a similarly named field. OneLake lookups and existence checks
+  flag conflicting results so a table in another schema or catalog can’t
+  be mistaken for yours.
 
 - [`fabric_onelake_delete()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_onelake_files.md)
   no longer retries a deletion after a lost response, so it won’t delete
