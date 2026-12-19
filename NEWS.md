@@ -147,6 +147,8 @@ This also applies to IDs nested in Spark arrays, maps, and structs.
 
 * KQL now reads results sent in parts even when the response omits
 the part labels. Unrecognized parts raise an error so rows aren't skipped.
+If Kusto reports a failure in a status table, you get an error with the
+rows received so far in `partial_data`.
 KQL also applies time zone offsets when converting timestamps to UTC and
 rejects unexpected text after a timestamp.
 

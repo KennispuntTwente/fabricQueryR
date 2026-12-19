@@ -1291,6 +1291,51 @@ test_that("inline Kusto errors are separated from data before conversion", {
   }
 })
 
+test_that("Kusto deferred failures retain partial rows even with a clean final frame", {
+  header <- list(FrameType = "DataSetHeader", Version = "v2.0", IsProgressive = FALSE)
+  data <- list(
+    FrameType = "DataTable", TableId = 0L, TableKind = "PrimaryResult",
+    TableName = "QueryStatus", Columns = list(list(ColumnName = "Severity", ColumnType = "int")),
+    Rows = list(list(1L))
+  )
+  status <- list(
+    FrameType = "DataTable", TableId = 1L, TableKind = "QueryCompletionInformation",
+    TableName = "QueryCompletionInformation",
+    Columns = list(
+      list(ColumnName = "StatusDescription", ColumnType = "string"),
+      list(ColumnName = "Severity", ColumnType = "int")
+    ),
+    Rows = list(list("warning", 3L), list("one shard failed", 2L))
+  )
+  frames <- function() list(header, data, status, kusto_test_completion())
+  for (severity in 0:2) {
+    status[["Rows"]][[2L]][[2L]] <- severity
+    error <- rlang::catch_cnd(kusto_parse_response(frames(), retain_raw_frames = TRUE))
+    expect_s3_class(error, "fabric_kql_partial_error")
+    expect_match(conditionMessage(error), "one shard failed")
+    expect_identical(error[["partial_data"]][["Severity"]], 1L)
+    expect_identical(error[["raw_frames"]], frames())
+    expect_true(error[["completion"]][["HasErrors"]])
+  }
+  status[["TableKind"]] <- "QueryProperties"
+  status[["TableName"]] <- "QueryStatus"
+  expect_error(kusto_parse_response(frames()), class = "fabric_kql_partial_error")
+  status[["Rows"]] <- list(list("warning", 3L))
+  expect_identical(kusto_parse_response(frames())[["Severity"]], 1L)
+  status[["Rows"]] <- list(list("unknown", NULL))
+  expect_error(kusto_parse_response(frames()), class = "fabric_kql_protocol_error")
+  status[["TableName"]] <- "Trace"
+  status[["Rows"]] <- list(list("trace", 1L))
+  expect_identical(kusto_parse_response(frames())[["Severity"]], 1L)
+  status[["TableKind"]] <- "QueryCompletionInformation"
+  status[["Columns"]] <- data[["Columns"]]
+  status[["Rows"]] <- list(list(1L))
+  expect_error(kusto_parse_response(frames()), "Kusto reported a partial query failure")
+  status[["Columns"]] <- list(list(ColumnName = "Payload", ColumnType = "dynamic"))
+  status[["Rows"]] <- list(list(list(Count = 1L)))
+  expect_identical(kusto_parse_response(frames())[["Severity"]], 1L)
+})
+
 test_that("Kusto partial failures retain returned data and diagnostics", {
   frames <- list(
     list(FrameType = "DataSetHeader", Version = "v2.0", IsProgressive = FALSE),

@@ -500,7 +500,11 @@ kusto_read_identifier <- function(value) {
 #'
 #' @section Advanced request options:
 #' `request_properties` controls server behavior such as timeouts and result
-#' truncation. Most users can leave it empty
+#' truncation. Most users can leave it empty.
+#' With `deferpartialqueryfailures = TRUE`, Kusto can report a failure in a
+#' status table. A partial failure raises `fabric_kql_partial_error`. You can
+#' inspect the rows received in the error's `partial_data` field.
+#'
 #' Microsoft Fabric does not support the `queryconsistency` or
 #' `query_weakconsistency_session_id` request properties. Do not include either
 #' name in `request_properties`, even though Azure Data Explorer supports them
@@ -1253,7 +1257,7 @@ kusto_parse_response <- function(
   table_order <- character()
   progressive_tables <- character()
   completed <- character()
-  inline_errors <- list()
+  errors <- list()
 
   table_indexes <- if (length(frames) > 2L) {
     seq.int(2L, length(frames) - 1L)
@@ -1274,7 +1278,7 @@ kusto_parse_response <- function(
         logical(1)
       )
       for (failure in frame[["Rows"]][failures]) {
-        inline_errors <- c(inline_errors, failure[["OneApiErrors"]])
+        errors <- c(errors, failure[["OneApiErrors"]])
       }
       frame[["Rows"]] <- frame[["Rows"]][!failures]
     }
@@ -1408,10 +1412,6 @@ kusto_parse_response <- function(
     ))
   }
   completion <- frames[[length(frames)]]
-  if (length(inline_errors)) {
-    completion[["HasErrors"]] <- TRUE
-    completion[["OneApiErrors"]] <- c(completion[["OneApiErrors"]], inline_errors)
-  }
 
   # 3 Convert result tables ------------------------------------------------------------------------
 
@@ -1438,6 +1438,21 @@ kusto_parse_response <- function(
     character(1)
   )
   names(auxiliary_results) <- make.unique(auxiliary_names, sep = "_")
+
+  # Deferred failures can be reported separately from the rows and final frame.
+  # Only inspect auxiliary tables, even if a user's result is named QueryStatus.
+  for (index in seq_along(auxiliary)) {
+    frame <- auxiliary[[index]]
+    status <- c(frame[["TableKind"]], frame[["TableName"]])
+    if (any(tolower(status) %in% c("querystatus", "querycompletioninformation"))) {
+      errors <- c(errors, kusto_status_errors(auxiliary_results[[index]]))
+    }
+  }
+  if (length(errors)) {
+    kusto_require_flag(completion, "HasErrors", "DataSetCompletion")
+    completion[["HasErrors"]] <- TRUE
+    completion[["OneApiErrors"]] <- c(completion[["OneApiErrors"]], errors)
+  }
 
   results <- lapply(primary, kusto_parse_table)
   result_names <- vapply(
@@ -1619,6 +1634,23 @@ kusto_progressive_table_key <- function(frame, type, tables, completed) {
     kusto_abort_malformed(paste(type, "was received after TableCompletion"))
   }
   key
+}
+
+# Kusto also sends completion statistics without a severity column.
+kusto_status_errors <- function(table) {
+  severity <- table[["Severity"]]
+  if (is.null(severity)) return(list())
+  if (!is.numeric(severity) || !all(is.finite(severity))) {
+    kusto_abort_malformed("invalid query status Severity")
+  }
+  lapply(which(severity <= 2L), function(index) {
+    description <- table[["StatusDescription"]][[index]]
+    if (!is.character(description) || length(description) != 1L ||
+        is.na(description) || !nzchar(description)) {
+      description <- "Kusto reported a partial query failure"
+    }
+    list(code = "PartialQueryFailure", message = description)
+  })
 }
 
 # Check the final completion frame and raise typed partial-result errors
