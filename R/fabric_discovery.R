@@ -1036,8 +1036,9 @@ fabric_add_workspace_context <- function(
 ) {
   # A fresh Core item can omit the workspace details from an earlier lookup.
   record[["workspaceId"]] <- record[["workspaceId"]] %||% workspace[["id"]]
-  record[["workspaceDisplayName"]] <- record[["workspaceDisplayName"]] %||%
-    fabric_record_value(workspace, "displayName") %||%
+  # A cached item can predate a workspace rename. An ID alone has no current name.
+  record[["workspaceDisplayName"]] <- fabric_record_value(workspace, "displayName") %||%
+    record[["workspaceDisplayName"]] %||%
     previous[["workspaceDisplayName"]] %||% workspace[["displayName"]]
   record[["workspaceType"]] <- fabric_record_workspace_type(record) %||%
     fabric_record_workspace_type(workspace[["raw"]], workspace = TRUE) %||%

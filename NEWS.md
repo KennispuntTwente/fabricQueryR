@@ -95,7 +95,9 @@ items it finds. It preserves workspace-specific addresses and adds Livy and
 GraphQL endpoints so you can use `FabricLakehouse` and `FabricGraphQLApi`
 results directly. `fabric_item()` uses the workspace's current private address
 when refreshing an item and keeps the previous address if none is supplied.
-It also recognizes My Workspace when you request the item's default identity.
+After a rename, it uses the workspace's current name in the semantic
+model's connection string. It also recognizes My Workspace when you
+request the item's default identity.
 
 * `fabric_catalog_search()` checks the number and length of item types before
 sending a search. The help shows how to limit results to one workspace

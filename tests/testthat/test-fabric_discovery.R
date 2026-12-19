@@ -509,6 +509,25 @@ test_that("a refreshed Lakehouse uses the current workspace endpoint for both lo
   expect_true(startsWith(urls[[4L]], explicit))
 })
 
+test_that("a refreshed semantic model uses the current workspace name for XMLA", {
+  model <- list(
+    id = "22222222-2222-4222-8222-222222222222", type = "SemanticModel",
+    workspaceId = "11111111-1111-4111-8111-111111111111", displayName = "Sales"
+  )
+  cached <- c(model, list(workspaceDisplayName = "Old"))
+  workspace <- list(id = model[["workspaceId"]], type = "Workspace", displayName = "New name")
+  local_mocked_bindings(.httr2_json = function(...) model)
+  refresh <- function(ws, detail = TRUE, include = NULL) {
+    fabric_item(ws, cached, detail = detail, include = include, output = "list", token = "test")
+  }
+  for (item in list(refresh(workspace), refresh(workspace, FALSE),
+                    refresh(workspace, include = "DefaultIdentity"))) {
+    expect_identical(item[["workspaceDisplayName"]], "New name")
+    expect_match(item[["dax_connection_string"]], "/myorg/New%20name;", fixed = TRUE)
+  }
+  expect_match(refresh(workspace[["id"]])[["dax_connection_string"]], "/myorg/Old;", fixed = TRUE)
+})
+
 test_that("requesting the default identity retains My Workspace on an item refresh", {
   id <- "11111111-1111-4111-8111-111111111111"
   core <- list(
