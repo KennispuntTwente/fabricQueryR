@@ -124,8 +124,8 @@ SQL connections reject conflicting details in a record so a stale
 database name can't redirect a query or write. To choose another
 database or port, pass `database` or `port` explicitly.
 
-* `fabric_sql_query()` accepts an empty parameter list when a generated
-query has no filters to bind.
+* `fabric_sql_query()` prepares long queries with parameters faster and
+accepts an empty parameter list when a generated query has no filters to bind.
 
 * `fabric_kql_query()` preserves all digits and trailing zeros in decimal
 columns, even when Fabric returns them as numbers. KQL and Spark SQL queries

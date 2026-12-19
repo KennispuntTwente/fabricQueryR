@@ -1052,6 +1052,15 @@ test_that("ADBC parameter translation ignores SQL literals and comments", {
   )
 })
 
+test_that("long SQL rewrites only the placeholders between repeated fragments", {
+  fragment <- " /* ? */ + LEN('customer?') + "
+  sql <- paste0("SELECT ", strrep(paste0("?", fragment), 1000L), "?")
+  expected <- paste0(
+    "SELECT ", paste0("@p", 1:1000, fragment, collapse = ""), "@p1001"
+  )
+  expect_identical(fabric_sql_adbc_parameter_sql(sql, as.list(1:1001)), expected)
+})
+
 test_that("an empty parameter list runs SQL without binding any values", {
   local_mocked_bindings(
     fabric_sql_require_backend = function(...) invisible(TRUE),

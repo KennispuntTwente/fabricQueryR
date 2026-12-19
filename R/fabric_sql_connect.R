@@ -1326,17 +1326,12 @@ fabric_sql_adbc_parameter_sql <- function(sql, params) {
   # Only question marks in executable SQL should become parameter expressions
 
   chars <- strsplit(sql, "", fixed = TRUE)[[1L]]
-  output <- character()
   state <- "normal"
   block_depth <- 0L
   marker <- 0L
   position <- 1L
   total <- length(chars)
 
-  # Append supplied characters to rewritten SQL; updates the local output buffer
-  append_chars <- function(...) {
-    output <<- c(output, ...)
-  }
   # Return the character after the current position, or empty text at the end
   next_char <- function() {
     if (position < total) chars[[position + 1L]] else ""
@@ -1344,7 +1339,7 @@ fabric_sql_adbc_parameter_sql <- function(sql, params) {
 
   # 2 Rewrite executable placeholders --------------------------------------------------------------
 
-  # Rewrite executable placeholders only after its structure has been validated
+  # Reuse the split text. A replacement occupies one slot regardless of its length.
 
   while (position <= total) {
     current <- chars[[position]]
@@ -1358,34 +1353,27 @@ fabric_sql_adbc_parameter_sql <- function(sql, params) {
       } else if (identical(current, "[")) {
         state <- "bracket"
       } else if (identical(current, "-") && identical(following, "-")) {
-        append_chars(current, following)
         position <- position + 2L
         state <- "line_comment"
         next
       } else if (identical(current, "/") && identical(following, "*")) {
-        append_chars(current, following)
         position <- position + 2L
         state <- "block_comment"
         block_depth <- 1L
         next
       } else if (identical(current, "?")) {
         marker <- marker + 1L
-        append_chars(
-          if (marker <= length(replacements)) replacements[[marker]] else "?"
-        )
-        position <- position + 1L
-        next
+        if (marker <= length(replacements)) {
+          chars[[position]] <- replacements[[marker]]
+        }
       }
-      append_chars(current)
       position <- position + 1L
       next
     }
 
     if (identical(state, "single_quote")) {
-      append_chars(current)
       if (identical(current, "'")) {
         if (identical(following, "'")) {
-          append_chars(following)
           position <- position + 2L
           next
         }
@@ -1396,10 +1384,8 @@ fabric_sql_adbc_parameter_sql <- function(sql, params) {
     }
 
     if (identical(state, "double_quote")) {
-      append_chars(current)
       if (identical(current, "\"")) {
         if (identical(following, "\"")) {
-          append_chars(following)
           position <- position + 2L
           next
         }
@@ -1410,10 +1396,8 @@ fabric_sql_adbc_parameter_sql <- function(sql, params) {
     }
 
     if (identical(state, "bracket")) {
-      append_chars(current)
       if (identical(current, "]")) {
         if (identical(following, "]")) {
-          append_chars(following)
           position <- position + 2L
           next
         }
@@ -1424,7 +1408,6 @@ fabric_sql_adbc_parameter_sql <- function(sql, params) {
     }
 
     if (identical(state, "line_comment")) {
-      append_chars(current)
       if (current %in% c("\r", "\n")) {
         state <- "normal"
       }
@@ -1432,16 +1415,13 @@ fabric_sql_adbc_parameter_sql <- function(sql, params) {
       next
     }
 
-    append_chars(current)
     if (identical(current, "/") && identical(following, "*")) {
-      append_chars(following)
       position <- position + 2L
       block_depth <- block_depth + 1L
       next
     }
 
     if (identical(current, "*") && identical(following, "/")) {
-      append_chars(following)
       position <- position + 2L
       block_depth <- block_depth - 1L
       if (block_depth == 0L) {
@@ -1469,7 +1449,7 @@ fabric_sql_adbc_parameter_sql <- function(sql, params) {
       class = "fabric_sql_execution_error"
     )
   }
-  paste0(output, collapse = "")
+  paste0(chars, collapse = "")
 }
 
 # Validate connection/query retry settings. Returns invisibly before either
