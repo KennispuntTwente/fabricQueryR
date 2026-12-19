@@ -1207,12 +1207,13 @@ fabric_livy_parse_json <- function(value, kind = NULL) {
     if (inherits(cell, "integer64")) as.character(cell) else cell
   })
   present <- Filter(Negate(is.null), value)
-  scalars <- length(present) &&
-    all(vapply(
-      present,
-      function(cell) is.atomic(cell) && !is.object(cell) && length(cell) == 1L,
-      logical(1)
-    ))
+  # Before R 4.4, is.atomic(NULL) allowed rbind() to collapse an all-null array.
+  if (!length(present)) return(value)
+  scalars <- all(vapply(
+    present,
+    function(cell) is.atomic(cell) && !is.object(cell) && length(cell) == 1L,
+    logical(1)
+  ))
   if (scalars) {
     types <- unique(vapply(present, typeof, character(1)))
     if (all(types %in% c("integer", "double")) && "double" %in% types) {

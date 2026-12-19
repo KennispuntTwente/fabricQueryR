@@ -209,6 +209,13 @@ jobs:
       - name: Install package without suggested dependencies
         run: R CMD INSTALL .
 
+      - name: Verify Livy keeps arrays of missing values on R 4.1
+        shell: Rscript {0}
+        run: |
+          parse <- getFromNamespace("fabric_livy_parse_json", "fabricQueryR")
+          value <- jsonlite::parse_json('{"rows":[null,null],"missing":null}')
+          stopifnot(identical(parse(value, kind = "pyspark"), value))
+
       - name: Verify POSIXlt job parameters on R 4.1
         shell: Rscript {0}
         run: |

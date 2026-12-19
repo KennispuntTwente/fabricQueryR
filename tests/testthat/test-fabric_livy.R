@@ -2992,6 +2992,8 @@ test_that("generic Livy JSON keeps scalar and array positions and identifies nul
 })
 
 test_that("generic Livy JSON keeps empty arrays, objects and nulls distinct", {
+  nulls <- fabric_livy_decode_json('[[null,null],[null,null]]')
+  expect_identical(fabric_livy_parse_json(nulls), nulls)
   value <- fabric_livy_decode_json(
     '[{"value":[]},{"value":{}},{"value":null},{"value":{"id":7}}]'
   )
