@@ -161,6 +161,15 @@ test_that("catalog GraphQL records retain their discovery API endpoint", {
   }
 })
 
+test_that("catalog search forwards the workspace hierarchy filter unchanged", {
+  filter <- sprintf("Type eq 'Lakehouse' and Hierarchy/Workspace/Id eq '%s'", catalog_test_workspace_id)
+  httr2::local_mocked_responses(function(req) {
+    expect_identical(req$body$data$filter, filter)
+    catalog_test_response(list(value = list(catalog_test_entry())), req$url)
+  })
+  expect_length(fabric_catalog_search(filter = filter, token = "test"), 1L)
+})
+
 test_that("catalog search validates filters before making requests", {
   calls <- 0L
   httr2::local_mocked_responses(function(req) {

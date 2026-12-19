@@ -88,7 +88,8 @@ when refreshing an item and keeps the previous address if none is supplied.
 It also recognizes My Workspace when you request the item's default identity.
 
 * `fabric_catalog_search()` checks the number and length of item types before
-sending a search. The help now explains how to filter by workspace.
+sending a search. The help shows how to limit results to one workspace
+with `Hierarchy/Workspace/Id`.
 
 * `fabric_sql_connection_info()` and KQL functions such as `fabric_kql_query()`
 and `fabric_kql_ingest()` point to `$details()` or `fabric_item(detail = TRUE)`

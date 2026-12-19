@@ -11,7 +11,8 @@
 #' @param types Up to 500 unique Fabric item types, each at most 50 characters
 #'   long. These are converted to a `Type eq ... or Type eq ...` filter.
 #' @param filter Optional raw catalog filter string. Combine `Type` and
-#'   `WorkspaceId` conditions using `eq`, `ne`, `and`, `or`, and parentheses.
+#'   `Hierarchy/Workspace/Id` conditions using `eq`, `ne`, `and`, `or`, and
+#'   parentheses.
 #'   Fabric accepts up to 12 workspace GUIDs per filter. Supply either `types`
 #'   or `filter`.
 #' @param page_size Optional number of results requested per page, from 1 to
@@ -60,6 +61,12 @@
 #' # `$onelake_list()` calls fabric_onelake_list()
 #' lakehouse <- entries[[1L]]
 #' lakehouse$onelake_list(path = "Tables")
+#'
+#' # Find Warehouses in the same workspace
+#' fabric_catalog_search(filter = sprintf(
+#'   "Type eq 'Warehouse' and Hierarchy/Workspace/Id eq '%s'",
+#'   lakehouse$workspaceId
+#' ))
 #' }
 #' @export
 fabric_catalog_search <- function(

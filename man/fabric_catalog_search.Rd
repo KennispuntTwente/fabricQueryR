@@ -27,7 +27,8 @@ catalog entries without a text query.}
 long. These are converted to a \verb{Type eq ... or Type eq ...} filter.}
 
 \item{filter}{Optional raw catalog filter string. Combine \code{Type} and
-\code{WorkspaceId} conditions using \code{eq}, \code{ne}, \code{and}, \code{or}, and parentheses.
+\code{Hierarchy/Workspace/Id} conditions using \code{eq}, \code{ne}, \code{and}, \code{or}, and
+parentheses.
 Fabric accepts up to 12 workspace GUIDs per filter. Supply either \code{types}
 or \code{filter}.}
 
@@ -100,6 +101,12 @@ entries <- fabric_catalog_search(
 # `$onelake_list()` calls fabric_onelake_list()
 lakehouse <- entries[[1L]]
 lakehouse$onelake_list(path = "Tables")
+
+# Find Warehouses in the same workspace
+fabric_catalog_search(filter = sprintf(
+  "Type eq 'Warehouse' and Hierarchy/Workspace/Id eq '\%s'",
+  lakehouse$workspaceId
+))
 }
 }
 \references{
