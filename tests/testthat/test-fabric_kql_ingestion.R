@@ -953,6 +953,12 @@ test_that("KQL file details use each submitted source at most once", {
   expect_error(check(file(a), file(NULL, ids[1])), class = "fabric_kql_ingestion_protocol_error")
   expect_error(check(file(b, ids[1])), class = "fabric_kql_ingestion_protocol_error")
   expect_error(check(file(tolower(b))), class = "fabric_kql_ingestion_protocol_error")
+  for (url in c("other.csv", "", "http://example.test/data/A.csv", "https://example.test")) {
+    expect_error(check(file(url)), class = "fabric_kql_ingestion_protocol_error")
+    expect_error(check(file(url, ids[1])), class = "fabric_kql_ingestion_protocol_error")
+  }
+  expect_error(check(file(NULL)), class = "fabric_kql_ingestion_protocol_error")
+  expect_error(check(file(a), urls = c("invalid", b)), class = "fabric_kql_ingestion_protocol_error")
 })
 
 test_that("KQL ingestion checks each reported result before confirming success", {

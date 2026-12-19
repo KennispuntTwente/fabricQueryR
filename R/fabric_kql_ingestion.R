@@ -1186,7 +1186,11 @@ kusto_ingestion_blob_key <- function(url) {
   # Compare decoded paths without the credential suffix. ABFSS puts the
   # container before the host, while HTTPS puts it first in the path.
   parsed <- tryCatch(httr2::url_parse(sub("[;?].*$", "", url)), error = function(e) NULL)
-  if (is.null(parsed$hostname) || is.null(parsed$path)) return(NA_character_)
+  if (!nzchar(parsed$hostname %||% "") || !nzchar(parsed$path %||% "") ||
+      !is.null(parsed$fragment) || !is.null(parsed$password) ||
+      (tolower(parsed$scheme) == "abfss") != nzchar(parsed$username %||% "")) {
+    return(NA_character_)
+  }
   host <- tolower(parsed$hostname)
   host <- sub("[.]dfs[.](core[.]windows[.]net|fabric[.]microsoft[.]com)$", ".blob.\\1", host)
   container <- if (tolower(parsed$scheme) == "abfss") paste0("/", parsed$username) else ""
@@ -1207,7 +1211,14 @@ kusto_check_reported_sources <- function(details, sources) {
   # Each remaining URL can account for at most one submitted occurrence.
   submitted <- vapply(sources[["url"]], kusto_ingestion_blob_key, character(1))
   urls <- vapply(details$url, kusto_ingestion_blob_key, character(1))
-  if (anyNA(submitted)) return(invisible(NULL))
+  # A missing URL can be covered by a known ID. An unrecognizable URL
+  # must never disable the comparison or authorize removal of staged data.
+  if (anyNA(submitted) || any(is.na(urls) & (!is.na(details$url) | !identified))) conflict()
+  if (!length(sources[["source_id"]])) {
+    if (anyNA(urls)) conflict()
+    identified[] <- FALSE
+    matched <- integer()
+  }
   if (any(urls[identified] != submitted[matched], na.rm = TRUE)) conflict()
   remaining <- submitted[!seq_along(submitted) %in% matched]
   for (url in urls[!identified & !is.na(urls)]) {

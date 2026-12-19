@@ -1595,6 +1595,7 @@ test_that("invalid KQL status reports retain the staged files for recovery", {
   reports <- lapply(list(
     list(status = "Failed"), list(status = "Rejected"),
     list(status = "Succeeded", url = "https://example.test/other.parquet"),
+    list(status = "Succeeded", url = "unexpected-file.parquet"),
     list(status = "Succeeded", failureStatus = "Permanent")
   ), function(detail) kusto_ingestion_test_status(succeeded = 1L, details = list(detail)))
   reports[[length(reports) + 1L]] <- kusto_ingestion_test_status(succeeded = TRUE)
