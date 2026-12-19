@@ -890,6 +890,46 @@ test_that("item discovery records partial detail failures", {
   )
 })
 
+test_that("a detail refresh replaces all copies of previous connection details", {
+  workspace <- "11111111-1111-4111-8111-111111111111"
+  item <- list(
+    id = "22222222-2222-4222-8222-222222222222", workspaceId = workspace,
+    type = "Warehouse", displayName = "Old"
+  )
+  local_mocked_bindings(
+    .httr2_json = function(...) list(displayName = "Sales", properties = properties)
+  )
+  refresh <- function(...) {
+    fabric_item(workspace, c(item, list(...)), token = "test", output = "list")
+  }
+  properties <- list(connectionString = "new.datawarehouse.fabric.microsoft.com")
+  old <- "old.datawarehouse.fabric.microsoft.com"
+  current <- refresh(sql_connection_string = old, serverFqdn = old, databaseName = "Old")
+  expect_identical(fabric_sql_connection_info(current)$server, properties$connectionString)
+  expect_identical(fabric_sql_connection_info(current)$database, "Sales")
+  properties <- list()
+  expect_error(
+    fabric_sql_connection_info(refresh(connectionString = old)),
+    class = "fabric_sql_missing_endpoint"
+  )
+
+  item$type <- "KQLDatabase"
+  properties <- list(queryServiceUri = "https://new.kusto.fabric.microsoft.com")
+  current <- refresh(
+    database_name = "Old", display_name = "Old",
+    queryServiceUri = "https://old.kusto.fabric.microsoft.com",
+    ingestionServiceUri = "https://ingest-old.kusto.fabric.microsoft.com"
+  )
+  expect_identical(kusto_record_database(current), "Sales")
+  expect_identical(kusto_record_endpoint(current, "query"), properties$queryServiceUri)
+  expect_null(kusto_record_endpoint(current, "ingestion"))
+
+  item$type <- "SemanticModel"
+  properties <- list()
+  current <- refresh(workspaceType = "Personal", dax_connection_string = "old")
+  expect_null(current[["dax_connection_string"]])
+})
+
 test_that("refreshing an item replaces workload arrays and stale SQL routing", {
   workspace <- "11111111-1111-4111-8111-111111111111"
   item <- list(

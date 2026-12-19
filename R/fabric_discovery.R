@@ -1568,10 +1568,17 @@ fabric_enrich_item <- function(
     workspace_name <- record[["workspaceDisplayName"]]
     # Workload fields are snapshots. A recursive merge would retain old
     # array entries (such as Eventhouse database IDs) and omitted properties.
-    record$sql_private_link_type <- NULL
-    record$default_schema <- NULL
-    record$defaultSchema <- NULL
-    record$properties <- NULL
+    # A previous record can also carry copies outside properties. Replace
+    # them together, even when the new response omits an old endpoint.
+    stale <- c(
+      "properties", "default_schema", "defaultSchema", "sql_private_link_type",
+      "sql_connection_string", "connectionString", "sql_server", "serverFqdn",
+      "sql_database", "databaseName", "query_service_uri", "queryServiceUri",
+      "ingestion_service_uri", "ingestionServiceUri", "database_name",
+      "dax_connection_string"
+    )
+    if (!is.null(detail[["displayName"]])) stale <- c(stale, "display_name")
+    record[names(record) %in% stale] <- NULL
     record[names(detail)] <- detail
     record$workspaceDisplayName <- workspace_name
 

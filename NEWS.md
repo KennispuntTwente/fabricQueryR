@@ -104,7 +104,8 @@ errors when a retry succeeds and report the latest error when it fails.
 Discovery, jobs, and Lakehouse loads reject conflicting details so a run
 or write can't end up in the wrong workspace, item, or schema.
 Refreshing an item with `fabric_item()` also updates Eventhouse database
-lists and clears the private connection label when the SQL endpoint changes.
+lists and removes outdated connection details so a later query doesn't
+use an old address or database.
 
 * `fabric_pbi_dax_query()`, `fabric_pbi_refresh()`, and `$details()` work with
 `FabricSemanticModel` objects in My Workspace. For queries and refreshes, use
