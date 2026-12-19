@@ -1,3 +1,34 @@
+test_that("KQL aliases and the endpoints used to check and load a table must agree", {
+  db <- list(
+    id = "sales", type = "KQLDatabase", displayName = "Sales", workspaceId = "team",
+    properties = list(
+      queryServiceUri = "https://alpha.kusto.fabric.microsoft.com",
+      ingestionServiceUri = "https://ingest-alpha.kusto.fabric.microsoft.com"
+    )
+  )
+  query <- function(x) kusto_resolve_target(x)
+  ingest <- function(x) kusto_resolve_ingestion_target(x, NULL, "Orders")
+  check <- function(x, other = NULL) kusto_write_management_target(x, ingest(x), other)
+  db$database_name <- "Other"
+  for (operation in list(query, ingest, check)) {
+    expect_error(operation(db), class = "fabric_kql_target_conflict")
+  }
+  db$database_name <- "Sales"
+  db$query_service_uri <- "https://beta.kusto.fabric.microsoft.com"
+  expect_error(query(db), class = "fabric_kql_target_conflict")
+  expect_error(check(db), class = "fabric_kql_target_conflict")
+  db$query_service_uri <- "https://ALPHA.kusto.fabric.microsoft.com:443/v1/rest/query"
+  db$ingestion_service_uri <- "https://ingest-beta.kusto.fabric.microsoft.com"
+  expect_error(ingest(db), class = "fabric_kql_target_conflict")
+  db$ingestion_service_uri <- NULL
+  expect_identical(check(db)$database, "Sales")
+  other <- db
+  other$workspaceId <- "another-team"
+  expect_error(check(db, other), class = "fabric_kql_target_conflict")
+  db$properties$ingestionServiceUri <- "https://ingest-beta.kusto.fabric.microsoft.com"
+  expect_error(check(db), class = "fabric_kql_target_conflict")
+})
+
 test_that("KQL validates database identifiers before labelling a listing", {
   db <- list(
     id = "aaaaaaaa-1111-4111-8111-111111111111", type = "KQLDatabase", displayName = "Events",

@@ -660,6 +660,29 @@ fabric_kql_query <- function(
   )
 }
 
+# Query and ingestion must use the same database, regardless of which
+# spelling the caller or Fabric used for its name and endpoints.
+kusto_record_database <- function(record) {
+  fabric_record_identity(
+    record, c("database_name", "displayName", "display_name"), "KQL database name",
+    function(x) tolower(trimws(x)), "fabric_kql_target_conflict"
+  )
+}
+
+kusto_record_endpoint <- function(record, service) {
+  query <- identical(service, "query")
+  fields <- if (query) c("query_service_uri", "queryServiceUri") else
+    c("ingestion_service_uri", "ingestionServiceUri")
+  normalize <- function(url) {
+    url <- sub("/+$", "", tolower(trimws(url)))
+    if (query) url <- sub("/v[12]/rest/query$", "", url)
+    sub(":443$", "", url)
+  }
+  fabric_record_identity(
+    record, fields, paste("KQL", service, "endpoint"), normalize, "fabric_kql_target_conflict"
+  )
+}
+
 kusto_table_source <- function(cluster, database) {
   record <- fabric_as_record(cluster)
   target <- kusto_resolve_target(record %||% cluster, database)
@@ -719,11 +742,8 @@ kusto_resolve_target <- function(
         "cluster discovery record must be an Eventhouse or KQLDatabase item"
       )
     }
-    cluster <- fabric_record_value(
-      record,
-      "query_service_uri",
-      "queryServiceUri"
-    )
+    fabric_item_workspace_id(record)
+    cluster <- kusto_record_endpoint(record, "query")
     if (is.null(cluster)) {
       .fabric_abort(paste0(
         "This KQL discovery record does not contain a query-service URI; ",
@@ -732,7 +752,7 @@ kusto_resolve_target <- function(
     }
 
     if (identical(type, "kqldatabase")) {
-      name <- fabric_record_value(record, "database_name", "displayName", "display_name")
+      name <- kusto_record_database(record)
       if (!is.null(database)) {
         database <- kusto_ingestion_target_name(database, "database")
         kusto_validate_database(name, database)

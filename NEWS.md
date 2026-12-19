@@ -131,7 +131,8 @@ to the upload, invalid counts, or conflicting results, the staged files
 stay available for review.
 
 * KQL functions now catch conflicting database names and cluster addresses
-before you read, export, or write data in the wrong place. A table selected
+before you read, export, or write data in the wrong place. Writes also
+check that the schema lookup and upload use the same cluster. A table selected
 with `fabric_kql_tables()` stays tied to its source even when two databases
 share a name or you convert the row to a list. Accented letters now count
 as one character each toward Kusto's name length limit.

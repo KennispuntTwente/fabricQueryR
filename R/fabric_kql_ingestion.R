@@ -565,9 +565,9 @@ kusto_ingestion_item_target <- function(record) {
       type = type, item_id = fabric_record_value(record, "id"),
       workspace_id = fabric_item_workspace_id(record)
     ),
-    url = fabric_record_value(record, "ingestion_service_uri", "ingestionServiceUri"),
+    url = kusto_record_endpoint(record, "ingestion"),
     database = if (type == "kqldatabase") {
-      fabric_record_value(record, "database_name", "displayName", "display_name")
+      kusto_record_database(record)
     }
   )
 }
@@ -2760,10 +2760,7 @@ kusto_write_management_target <- function(
   query_cluster
 ) {
   record <- fabric_as_record(cluster)
-  if (is.null(query_cluster) && !is.null(record)) {
-    return(kusto_resolve_target(record, ingestion_target$database))
-  }
-  expected <- fabric_record_value(record, "query_service_uri", "queryServiceUri")
+  expected <- kusto_record_endpoint(record, "query")
   parsed <- httr2::url_parse(ingestion_target$url)
   trusted <- any(vapply(
     c(
@@ -2774,33 +2771,36 @@ kusto_write_management_target <- function(
     function(suffix) fabric_host_matches(parsed$hostname, suffix),
     logical(1)
   ))
-  if (is.null(expected) && trusted && startsWith(tolower(parsed$hostname), "ingest-")) {
-    expected <- sub("^https://ingest-", "https://", ingestion_target$url, ignore.case = TRUE)
+  paired_host <- NULL
+  if (trusted && startsWith(tolower(parsed$hostname), "ingest-")) {
+    paired_host <- sub("^ingest-", "", tolower(parsed$hostname))
+    expected <- expected %||% paste0("https://", paired_host)
   }
-  if (is.null(query_cluster) && !trusted) {
+  if (is.null(query_cluster) && is.null(record) && !trusted) {
     .fabric_abort(
       "query_cluster is required to create a table through a custom endpoint",
       class = c("fabric_kql_table_create_error", "fabric_kql_write_error")
     )
   }
   target <- kusto_resolve_target(
-    query_cluster %||% expected %||% ingestion_target$url,
+    query_cluster %||% record %||% expected %||% ingestion_target$url,
     ingestion_target$database
   )
-  if (is.null(query_cluster)) {
-    return(target)
-  }
-
   # A database and its Eventhouse may supply the same pair of endpoints.
   other <- fabric_as_record(query_cluster)
-  paired <- fabric_record_value(other, "ingestion_service_uri", "ingestionServiceUri")
+  paired <- kusto_record_endpoint(other, "ingestion")
+  workspace <- fabric_item_workspace_id(record)
+  other_workspace <- fabric_item_workspace_id(other)
   host <- function(url) tolower(httr2::url_parse(trimws(url))$hostname)
   if (
-    (!is.null(expected) && host(expected) != host(target$url)) ||
+    (!is.null(paired_host) && paired_host != host(target$url)) ||
+      (!is.null(expected) && host(expected) != host(target$url)) ||
       (!is.null(paired) && host(paired) != tolower(parsed$hostname)) ||
-      (!is.null(record$id) && !is.null(other$id) &&
-        identical(tolower(record$type), tolower(other$type)) &&
-        tolower(record$id) != tolower(other$id))
+      (!is.null(workspace) && !is.null(other_workspace) &&
+        tolower(workspace) != tolower(other_workspace)) ||
+      (!is.null(record[["id"]]) && !is.null(other[["id"]]) &&
+        identical(tolower(record[["type"]]), tolower(other[["type"]])) &&
+        tolower(record[["id"]]) != tolower(other[["id"]]))
   ) {
     .fabric_abort(
       "query_cluster and the ingestion target belong to different KQL items or clusters",
