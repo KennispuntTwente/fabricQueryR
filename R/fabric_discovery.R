@@ -584,7 +584,7 @@ fabric_item <- function(
     previous = supplied
   )
   record <- fabric_add_workspace_endpoints(record, ws, previous = supplied)
-  if (!is.null(type) && !identical(tolower(record[["type"]]), tolower(type))) {
+  if (!is.null(type) && !fabric_same_id(record[["type"]], type)) {
     .fabric_abort(
       sprintf(
         "Item '%s' has type '%s', not '%s'",
@@ -1077,7 +1077,7 @@ fabric_validate_discovery_identity <- function(detail, record, resource = "item"
       # Workload properties may have their own unrelated id and type.
       fabric_record_identity(detail[names(detail) == field], field, field, tolower, conflict)
     }
-    if (!is.null(actual) && !identical(tolower(actual), tolower(expected))) {
+    if (!is.null(actual) && !fabric_same_id(actual, expected)) {
       .fabric_abort(
         paste0("Fabric returned a different ", field, " for the requested ", resource),
         class = conflict

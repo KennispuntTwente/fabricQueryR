@@ -254,9 +254,10 @@ kusto_database_table_schema <- function(tables, table, error_class) {
 }
 
 kusto_check_table_name <- function(metadata, key, table, error_class) {
+  table <- unname(table)
   if (!is.list(metadata) || !identical(unname(key), table) ||
-      !identical(metadata[["Name"]] %||% table, table) ||
-      !identical(metadata[["name"]] %||% table, table)) {
+      !identical(unname(metadata[["Name"]] %||% table), table) ||
+      !identical(unname(metadata[["name"]] %||% table), table)) {
     .fabric_abort("Kusto returned a schema for a different table", class = error_class)
   }
 }
@@ -716,7 +717,7 @@ kusto_validate_table_source <- function(reference, target) {
   }
   kusto_validate_database(source[["database_id"]], target[["database_id"]])
   if (!is.null(source[["workspace_id"]]) && !is.null(target[["workspace_id"]]) &&
-      !identical(tolower(source[["workspace_id"]]), tolower(target[["workspace_id"]]))) {
+      !fabric_same_id(source[["workspace_id"]], target[["workspace_id"]])) {
     .fabric_abort(
       "The selected table belongs to a different workspace",
       class = "fabric_kql_target_conflict"

@@ -865,7 +865,7 @@ onelake_resolve_target <- function(
             class = "fabric_onelake_target_error"
           )
         }
-        if (!identical(workspace_value, recorded_name)) {
+        if (!identical(unname(workspace_value), unname(recorded_name))) {
           .fabric_abort(
             "The discovered item belongs to a different workspace",
             class = "fabric_onelake_target_error"
@@ -876,7 +876,7 @@ onelake_resolve_target <- function(
     if (
       !is.null(workspace_value) &&
         fabric_is_guid(as.character(workspace_value)) &&
-        !identical(tolower(workspace_value), tolower(item_workspace))
+        !fabric_same_id(workspace_value, item_workspace)
     ) {
       .fabric_abort(
         "The discovered item belongs to a different workspace"
@@ -920,7 +920,7 @@ onelake_resolve_target <- function(
 
       if (
         !is.null(known_suffix) &&
-          !identical(tolower(known_suffix), tolower(item_type))
+          !fabric_same_id(known_suffix, item_type)
       ) {
         .fabric_abort(
           "item_type conflicts with the item's existing type suffix"
@@ -950,8 +950,8 @@ onelake_resolve_target <- function(
   structure(
     list(
       dfs_base = dfs_base,
-      workspace = workspace_value,
-      item = item_value,
+      workspace = unname(workspace_value),
+      item = unname(item_value),
       path = onelake_normalize_path(path, allow_empty = TRUE)
     ),
     class = "fabric_onelake_target"

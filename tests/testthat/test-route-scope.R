@@ -1,3 +1,44 @@
+test_that("discovery, Lakehouse and OneLake accept named IDs without relaxing checks", {
+  lake <- lakehouse_table_test_item()
+  workspace <- c(prod = lake[["workspaceId"]])
+  id <- c(prod = lake[["id"]])
+  local_mocked_bindings(
+    .httr2_json = function(...) lake,
+    .fabric_lakehouse_load_submit = function(target, settings, ...) settings[["schema"]]
+  )
+  item <- fabric_item(workspace, id, type = c(prod = "Lakehouse"), detail = FALSE,
+                      output = "list", token = "test")
+  expect_identical(item[["id"]], lake[["id"]])
+  expect_identical(
+    fabric_lakehouse_load_table(id, "Orders", "Files/orders.parquet",
+                                workspace = workspace, token = "test"),
+    "dbo"
+  )
+  target <- onelake_resolve_target(workspace, lake, "Files")
+  expect_identical(onelake_resolve_target(workspace, id, "Files"), target)
+  records <- list(list(name = paste0(id, "/Files/orders.parquet")))
+  expect_identical(onelake_list_tibble(records, target)[["path"]], "Files/orders.parquet")
+  lake[["workspaceDisplayName"]] <- "Finance"
+  expect_identical(onelake_resolve_target(c(prod = "Finance"), lake, "Files"), target)
+  expect_error(onelake_resolve_target(c(prod = "finance"), lake, "Files"), "different workspace")
+  expect_error(fabric_item(workspace, workspace, token = "test"), class = "fabric_item_target_conflict")
+})
+
+test_that("named GraphQL and KQL selectors still check the actual target", {
+  api <- lakehouse_table_test_item()
+  api[["type"]] <- "GraphQLApi"
+  expect_identical(graphql_resolve_endpoint(api, c(prod = api[["workspaceId"]])),
+                   graphql_resolve_endpoint(api))
+  expect_error(graphql_resolve_endpoint(api, c(prod = api[["id"]])), "conflicts")
+  expect_true(kusto_validate_database("Finance", c(prod = "finance")))
+  tables <- list(Orders = list(Name = "Orders"))
+  expect_identical(kusto_database_table_schema(tables, c(prod = "Orders"), "fabric_error"),
+                   tables[["Orders"]])
+  tables[["Orders"]][["Name"]] <- "orders"
+  expect_error(kusto_database_table_schema(tables, c(prod = "Orders"), "fabric_error"),
+               "different table")
+})
+
 test_that("job submission and status accept IDs selected from named vectors", {
   item <- job_test_item()
   workspace <- item[["workspaceId"]]

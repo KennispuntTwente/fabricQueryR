@@ -580,7 +580,7 @@ kusto_validate_ingestion_owner <- function(handle, record) {
   for (field in fields) {
     expected <- handle[["owner"]][[field]]
     actual <- item[["owner"]][[field]]
-    if (!is.null(expected) && !is.null(actual) && !identical(tolower(expected), tolower(actual))) {
+    if (!is.null(expected) && !is.null(actual) && !fabric_same_id(expected, actual)) {
       .fabric_abort(
         "This ingestion belongs to a different KQL item or workspace",
         class = c("fabric_kql_target_conflict", "fabric_kql_ingestion_error")
@@ -603,7 +603,7 @@ kusto_validate_ingestion_owner <- function(handle, record) {
 kusto_validate_database <- function(expected, database, error_class = NULL) {
   if (
     !is.null(expected) && !is.null(database) &&
-      !identical(tolower(trimws(expected)), tolower(database))
+      !fabric_same_id(trimws(expected), database)
   ) {
     .fabric_abort(
       "The supplied target belongs to a different KQL database",

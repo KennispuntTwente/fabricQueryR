@@ -1423,7 +1423,7 @@ graphql_resolve_endpoint <- function(
       ) {
         .fabric_abort("api discovery record workspaceId must be a GUID")
       }
-      if (!identical(tolower(workspace_id), tolower(record_workspace_id))) {
+      if (!fabric_same_id(workspace_id, record_workspace_id)) {
         .fabric_abort(
           "workspace_id conflicts with the api discovery record workspaceId"
         )

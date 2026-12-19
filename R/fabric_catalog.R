@@ -307,7 +307,7 @@ fabric_catalog_search <- function(
   }
   for (field in c("workspaceId", "workspace_id")) {
     id <- entry[[field]]
-    if (!is.null(id) && (!is.character(id) || !identical(tolower(id), tolower(workspace[["id"]])))) {
+    if (!is.null(id) && (!is.character(id) || !fabric_same_id(id, workspace[["id"]]))) {
       .fabric_catalog_abort_protocol("Fabric returned conflicting catalog workspace IDs")
     }
   }
