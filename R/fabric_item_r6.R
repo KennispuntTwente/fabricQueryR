@@ -454,12 +454,12 @@ FabricItem <- R6::R6Class(
         list(
           id = workspace_id,
           displayName = private$value("workspaceDisplayName"),
-          type = private$value("workspaceType"),
+          type = fabric_record_workspace_type(private$record),
           tenantId = private$value("workspaceTenantId"),
           ownerUserPrincipalName = private$value("workspaceOwner"),
-          apiEndpoint = private$value("workspaceApiEndpoint"),
-          oneLakeEndpoints = private$record$workspaceOneLakeEndpoints %||%
-            list(dfsEndpoint = private$value("workspaceOneLakeDfsEndpoint"))
+          apiEndpoint = fabric_record_api_endpoint(private$record),
+          oneLakeEndpoints = private$record[["workspaceOneLakeEndpoints"]],
+          oneLakeDfsEndpoint = onelake_record_dfs_endpoint(private$record)
         )
       )
       private$invoke(

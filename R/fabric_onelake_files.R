@@ -959,28 +959,23 @@ onelake_resolve_target <- function(
 # Read a workspace-specific DFS endpoint from `record`. Returns URL text or
 # `NULL` so target resolution can fall back to the public OneLake endpoint
 onelake_record_dfs_endpoint <- function(record) {
-  if (is.null(record)) {
-    return(NULL)
+  if (inherits(record, "FabricRecord")) record <- record$as_list()
+  fields <- c("workspaceOneLakeDfsEndpoint", "oneLakeDfsEndpoint", "dfsEndpoint", "dfs_endpoint")
+  containers <- c("oneLakeEndpoints", "one_lake_endpoints", "workspaceOneLakeEndpoints")
+  candidates <- list()
+  for (layer in list(record, record[["properties"]])) {
+    if (!is.list(layer)) next
+    candidates <- c(candidates, layer[names(layer) %in% fields])
+    for (group in layer[names(layer) %in% containers]) {
+      if (is.list(group)) candidates <- c(candidates, group[names(group) %in% fields])
+    }
   }
-  endpoint <- fabric_record_value(
-    record,
-    "workspaceOneLakeDfsEndpoint",
-    "oneLakeDfsEndpoint",
-    "dfsEndpoint",
-    "dfs_endpoint"
+  normalize <- function(url) {
+    sub(":443$", "", vapply(url, onelake_validate_endpoint, character(1)))
+  }
+  fabric_record_identity(
+    candidates, fields, "OneLake DFS endpoint", normalize, "fabric_onelake_target_error"
   )
-
-  if (!is.null(endpoint)) {
-    return(endpoint)
-  }
-  endpoints <- record$oneLakeEndpoints %||%
-    record$one_lake_endpoints %||%
-    record$workspaceOneLakeEndpoints
-  if (is.list(endpoints)) {
-    endpoints$dfsEndpoint %||% endpoints$dfs_endpoint
-  } else {
-    NULL
-  }
 }
 
 # Parse and validate a full HTTPS, ABFS, or ABFSS OneLake `uri`. Returns a

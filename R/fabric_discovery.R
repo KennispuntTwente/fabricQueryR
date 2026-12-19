@@ -516,12 +516,10 @@ fabric_item <- function(
     # Catalog records carry the workspace endpoint even when the caller
     # supplies only its ID. Keep it through a fresh Core lookup with include.
     if (
-      !api_base_supplied && !is.null(supplied[["workspaceApiEndpoint"]]) &&
-        is.null(fabric_record_value(
-          ws$raw, "apiEndpoint", "api_endpoint", "workspaceApiEndpoint"
-        ))
+      !api_base_supplied && is.null(fabric_record_api_endpoint(ws$raw)) &&
+        !is.null(fabric_record_api_endpoint(supplied))
     ) {
-      ws$raw$apiEndpoint <- supplied[["workspaceApiEndpoint"]]
+      ws$raw$apiEndpoint <- fabric_record_api_endpoint(supplied)
       base <- fabric_workspace_api_base(ws$raw, base)
     }
   }
@@ -925,18 +923,21 @@ fabric_typed_item_list <- function(workspace, .type, .detail, ...) {
 # Add workspace-specific API and OneLake endpoints to `record`. Returns the
 # updated item record for the discovery functions
 fabric_add_workspace_endpoints <- function(record, workspace, previous = NULL) {
-  record$workspaceApiEndpoint <- fabric_record_value(
-    workspace$raw, "apiEndpoint", "api_endpoint", "workspaceApiEndpoint"
-  ) %||% record[["workspaceApiEndpoint"]]
+  api <- fabric_record_api_endpoint(workspace$raw)
+  if (!is.null(api)) {
+    record[c("apiEndpoint", "api_endpoint")] <- NULL
+    record$workspaceApiEndpoint <- api
+  }
   onelake <- workspace$raw[["oneLakeEndpoints"]] %||%
-    workspace$raw[["one_lake_endpoints"]]
-  if (is.list(onelake)) {
+    workspace$raw[["one_lake_endpoints"]] %||% workspace$raw[["workspaceOneLakeEndpoints"]]
+  dfs <- onelake_record_dfs_endpoint(workspace$raw)
+  if (!is.null(dfs) || is.list(onelake)) {
+    record[c("oneLakeEndpoints", "one_lake_endpoints", "oneLakeDfsEndpoint",
+             "dfsEndpoint", "dfs_endpoint")] <- NULL
     record$workspaceOneLakeEndpoints <- onelake
-    record$workspaceOneLakeDfsEndpoint <- onelake[["dfsEndpoint"]] %||%
-      onelake[["dfs_endpoint"]]
-  } else if (!is.null(previous)) {
-    record$workspaceOneLakeDfsEndpoint <- onelake_record_dfs_endpoint(record) %||%
-      onelake_record_dfs_endpoint(previous)
+    record$workspaceOneLakeDfsEndpoint <- dfs
+  } else if (!is.null(previous) && is.null(onelake_record_dfs_endpoint(record))) {
+    record$workspaceOneLakeDfsEndpoint <- onelake_record_dfs_endpoint(previous)
     record$workspaceOneLakeEndpoints <- record[["workspaceOneLakeEndpoints"]] %||%
       previous[["workspaceOneLakeEndpoints"]]
   }
@@ -1297,15 +1298,20 @@ fabric_record_value <- function(record, ...) {
   NULL
 }
 
+fabric_record_api_endpoint <- function(record) {
+  normalize <- function(url) {
+    sub(":443$", "", sub("/v1$", "", sub("/+$", "", tolower(trimws(url)))))
+  }
+  fabric_record_identity(
+    record, c("apiEndpoint", "api_endpoint", "workspaceApiEndpoint"),
+    "workspace API endpoint", normalize, "fabric_workspace_target_conflict"
+  )
+}
+
 # Choose a trusted workspace API endpoint from `record`, falling back to the
 # caller's base URL. Returns a normalized v1 URL for workspace requests
 fabric_workspace_api_base <- function(record, fallback) {
-  endpoint <- fabric_record_value(
-    record,
-    "apiEndpoint",
-    "api_endpoint",
-    "workspaceApiEndpoint"
-  )
+  endpoint <- fabric_record_api_endpoint(record)
 
   if (is.null(endpoint)) {
     return(fallback)

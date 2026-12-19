@@ -403,6 +403,36 @@ test_that("item details cannot redirect an existing item to another target", {
   expect_identical(refreshed$displayName, "Renamed")
 })
 
+test_that("workspace routes agree within a record and use the latest workspace", {
+  withr::local_options(list(warnPartialMatchDollar = TRUE))
+  api <- "https://new.z13.api.fabric.microsoft.com"
+  dfs <- "https://new.z13.dfs.fabric.microsoft.com"
+  old <- "https://old.z13.dfs.fabric.microsoft.com"
+  item <- lakehouse_table_test_item()
+  item$workspaceOneLakeEndpointsOld <- list(dfsEndpoint = old)
+  item$oneLakeEndpoints <- list(dfsEndpointBackup = old)
+  expect_null(onelake_record_dfs_endpoint(item))
+  item$oneLakeEndpoints <- list(dfsEndpoint = old)
+  item$workspaceOneLakeDfsEndpoint <- dfs
+  for (x in list(item, FabricLakehouse$new(item))) {
+    expect_error(onelake_resolve_target(NULL, x), class = "fabric_onelake_target_error")
+    expect_identical(onelake_resolve_target(NULL, x, dfs_base = dfs)$dfs_base, dfs)
+  }
+  expect_error(FabricLakehouse$new(item)$details(), class = "fabric_onelake_target_error")
+  workspace <- list(
+    id = item$workspaceId, apiEndpoint = api, api_endpoint = paste0(api, ":443/v1/"),
+    dfsEndpoint = dfs, oneLakeEndpoints = list(dfs_endpoint = paste0(dfs, ":443/"))
+  )
+  fresh <- fabric_item(workspace, item, detail = FALSE, token = "test")
+  expect_identical(onelake_resolve_target(NULL, fresh)$dfs_base, dfs)
+  expect_identical(fresh$workspaceApiEndpoint, api)
+  workspace$api_endpoint <- "https://old.z13.api.fabric.microsoft.com"
+  expect_error(
+    fabric_item(workspace, item, detail = FALSE, token = "test"),
+    class = "fabric_workspace_target_conflict"
+  )
+})
+
 test_that("plain catalog records keep private routing through item lookups", {
   api <- "https://workspace.z13.api.fabric.microsoft.com"
   dfs <- "https://workspace.z13.dfs.fabric.microsoft.com"

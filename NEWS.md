@@ -219,6 +219,8 @@ workspace you supply has no address of its own. Lakehouse reads and writes
 also keep the private OneLake address found when looking up a workspace by name.
 Mirrored database reads use the workspace's current address even if the
 database still has an older one.
+Conflicting addresses within a record now raise an error so discovery
+and file operations can't silently use different endpoints.
 
 * If a Lakehouse write loses its connection, the error now helps you check
 the outcome before retrying an append, so you can avoid duplicate rows.
