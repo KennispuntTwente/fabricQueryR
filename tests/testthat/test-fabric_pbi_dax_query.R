@@ -1692,6 +1692,21 @@ test_that("Power BI API bases accept explicit custom HTTPS origins", {
     )
   }
 })
+test_that("Arrow DAX keeps the R integer boundary distinct from a missing value", {
+  skip_if_not_installed("arrow")
+  withr::local_options(list(arrow.int64_downcast = TRUE))
+  for (other in c("42", "2147483648")) {
+    exact <- c("-2147483648", other, NA_character_)
+    column <- arrow::as_arrow_array(exact)[["cast"]](arrow::int64())
+    table <- arrow::arrow_table(value = column)
+    path <- tempfile(fileext = ".arrow")
+    withr::defer(unlink(path))
+    arrow::write_ipc_stream(table, path)
+    result <- pbi_parse_dax_arrow_response(path)
+    expect_identical(as.character(result[["value"]]), exact)
+  }
+})
+
 test_that("ordinary Arrow int64 columns preserve the minimum and null", {
   skip_if_not_installed("arrow")
   exact <- c("-9223372036854775808", "9223372036854775807", NA_character_)

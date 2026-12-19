@@ -1230,6 +1230,10 @@ pbi_dax_arrow_tibble <- function(table) {
       if (any(exact == "-9223372036854775808", na.rm = TRUE)) {
         return(exact)
       }
+      # Arrow may downcast a whole column to R integers, where this value is NA.
+      if (any(exact == "-2147483648", na.rm = TRUE)) {
+        return(bit64::as.integer64(exact))
+      }
     }
     column[["as_vector"]]()
   })

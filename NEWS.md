@@ -149,6 +149,9 @@ as one character each toward Kusto's name length limit.
 * KQL rejects leading and trailing spaces in table and column names
 so a typo can't silently select a different table or column.
 
+* `fabric_pbi_dax_query(api = "arrow")` keeps `-2147483648` distinct from
+missing values, even when all other numbers in the column are small.
+
 * `fabric_pbi_dax_query()` and `fabric_graphql_collect()` convert large JSON
 results to tibbles faster.
 
