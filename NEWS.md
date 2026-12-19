@@ -150,6 +150,9 @@ the part labels. Unrecognized parts raise an error so rows aren't skipped.
 KQL also applies time zone offsets when converting timestamps to UTC and
 rejects unexpected text after a timestamp.
 
+* KQL ingestion catches invalid dates and time zone offsets before upload
+and flags incomplete or malformed timestamps when checking progress.
+
 * `fabric_kql_write_table()` checks staging settings and column names
 before creating a table so an invalid write doesn't leave an empty table.
 When staging in OneLake, each write reserves a new folder so cleanup

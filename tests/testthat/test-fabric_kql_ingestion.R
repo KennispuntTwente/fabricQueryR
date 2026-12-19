@@ -328,6 +328,40 @@ test_that("named ingestion sources serialize as blob arrays", {
   expect_identical(unname(lengths), c(1L, 2L, 1L, 2L))
 })
 
+test_that("KQL ingestion checks dates and offsets before creating tables or uploading files", {
+  cluster <- "https://ingest-cluster.kusto.fabric.microsoft.com"
+  local_mocked_bindings(.httr2_perform = function(...) stop("unexpected request"))
+  for (value in c("2026-02-29", "2026-02-31T12:00:00Z", "2026-03-01T25:00:00Z")) {
+    expect_error(
+      fabric_kql_write_table(cluster, "Orders", data.frame(id = 1L), database = "Sales",
+                             creation_time = value, create_if_missing = TRUE, token = "test"),
+      "creation_time must use ISO 8601"
+    )
+  }
+  for (value in c("2026-02-28", "2026-02-28T15:15:00+01:99", "2026-02-28T15:15:00+14:01")) {
+    expect_error(
+      fabric_kql_ingest(cluster, "Orders", "https://storage.test/orders.csv", database = "Sales",
+                        format = "csv", timestamp = value, token = "test"),
+      "timestamp must use ISO 8601"
+    )
+  }
+  expect_identical(kusto_ingestion_datetime("2024-02-29", "creation_time", TRUE), "2024-02-29")
+  time <- "2024-02-29T23:15:00.1234567-01:30"
+  expect_identical(kusto_ingestion_datetime(time, "timestamp", FALSE), time)
+})
+
+test_that("ingestion status requires the whole timestamp and respects its offset", {
+  expected <- as.POSIXct("2024-03-01 00:45:00", tz = "UTC")
+  for (suffix in c("-01:30 ", "-0130")) {
+    value <- paste0("2024-02-29T23:15:00", suffix)
+    expect_equal(kusto_ingestion_response_time(value, "startTime"), expected)
+  }
+  for (suffix in c("Zjunk", "+01:00junk", "+01:99", "")) {
+    expect_error(kusto_ingestion_response_time(paste0("2024-02-29T23:15:00", suffix), "startTime"),
+                 class = "fabric_kql_ingestion_protocol_error")
+  }
+})
+
 test_that("ingestion POSIXct metadata retains Kusto fractional ticks", {
   epoch <- 1767225600
   value <- structure(

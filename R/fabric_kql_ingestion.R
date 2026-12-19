@@ -1759,22 +1759,21 @@ kusto_ingestion_datetime <- function(value, name, allow_date) {
     return(NULL)
   }
   if (inherits(value, "POSIXt") && length(value) == 1L && !is.na(value)) {
-    return(fabric_format_kusto_datetime(value))
-  }
-  if (inherits(value, "Date") && length(value) == 1L && !is.na(value)) {
-    return(paste0(format(value, "%Y-%m-%d"), "T00:00:00Z"))
+    value <- fabric_format_kusto_datetime(value)
+  } else if (inherits(value, "Date") && length(value) == 1L && !is.na(value)) {
+    value <- paste0(format(value, "%Y-%m-%d"), "T00:00:00Z")
   }
   if (!is.character(value) || length(value) != 1L || is.na(value)) {
     .fabric_abort(sprintf("%s must be one ISO 8601 date-time", name))
   }
-  date <- "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
-  datetime <- paste0(
-    "^[0-9]{4}-[0-9]{2}-[0-9]{2}T",
-    "[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?",
-    "(Z|[+-][0-9]{2}:[0-9]{2})$"
-  )
-  valid <- grepl(datetime, value) || allow_date && grepl(date, value)
-  if (!valid) {
+  # Validate the instant without rewriting the caller's offset or fractional ticks.
+  instant <- if (allow_date && grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", value)) {
+    paste0(value, "T00:00:00Z")
+  } else {
+    value
+  }
+  if (!grepl("(Z|[+-][0-9]{2}:[0-9]{2})$", instant) ||
+      is.na(.fabric_parse_utc_time(instant))) {
     .fabric_abort(sprintf("%s must use ISO 8601 format", name))
   }
   value
@@ -1839,24 +1838,9 @@ kusto_ingestion_response_time <- function(value, name, optional = FALSE) {
       name
     ))
   }
-  parsed <- suppressWarnings(as.POSIXct(
-    value,
-    format = "%Y-%m-%dT%H:%M:%OSZ",
-    tz = "UTC"
-  ))
-  if (is.na(parsed)) {
-    offset <- sub(
-      "([+-][0-9]{2}):([0-9]{2})$",
-      "\\1\\2",
-      value
-    )
-    parsed <- suppressWarnings(as.POSIXct(
-      offset,
-      format = "%Y-%m-%dT%H:%M:%OS%z",
-      tz = "UTC"
-    ))
-  }
-  if (is.na(parsed)) {
+  value <- trimws(value)
+  parsed <- .fabric_parse_utc_time(value)
+  if (is.na(parsed) || !grepl("([Zz]|[+-][0-9]{2}:?[0-9]{2})$", value)) {
     kusto_ingestion_protocol_error(sprintf(
       "Kusto ingestion status field %s is not a valid timestamp",
       name
