@@ -1335,6 +1335,9 @@ fabric_livy_restore_numeric_tokens <- function(value, lexical, livy_table) {
     headers <- value[["schema"]][["fields"]]
   }
   if (is.list(headers) && is.list(value[["data"]]) && is.list(lexical[["data"]])) {
+    types <- lapply(headers, function(header) {
+      if (is.list(header)) fabric_livy_expand_type(header[["type"]])
+    })
     for (row_index in seq_along(value[["data"]])) {
       if (
         !is.list(value[["data"]][[row_index]]) ||
@@ -1350,8 +1353,7 @@ fabric_livy_restore_numeric_tokens <- function(value, lexical, livy_table) {
         ) {
           cell <- value[["data"]][[row_index]][[column_index]]
           token <- lexical[["data"]][[row_index]][[column_index]]
-          type <- headers[[column_index]][["type"]]
-          restored <- fabric_livy_numeric_cell(cell, type, token)
+          restored <- fabric_livy_numeric_cell(cell, types[[column_index]], token)
           value[["data"]][[row_index]][column_index] <- list(restored)
         }
       }
@@ -1519,7 +1521,7 @@ fabric_livy_parse_table <- function(value) {
   columns <- lapply(seq_len(column_count), function(column) {
     values <- lapply(rows, function(row) row[[column]])
     type <- if (is.list(headers[[column]])) headers[[column]][["type"]] else NULL
-    fabric_livy_convert_column(values, type)
+    fabric_livy_convert_column(values, fabric_livy_expand_type(type))
   })
 
   # 3 Return the typed table -----------------------------------------------------------------------
@@ -1541,6 +1543,69 @@ fabric_livy_parse_table <- function(value) {
   out
 }
 
+# Match Spark's inline array, map and struct declarations to its JSON schema.
+# Expand once per column in each pass and keep the original headers on the result.
+fabric_livy_expand_type <- function(type) {
+  if (is.list(type)) {
+    for (key in intersect(c("elementType", "valueType"), names(type))) {
+      type[[key]] <- fabric_livy_expand_type(type[[key]])
+    }
+    if (is.list(type[["fields"]])) {
+      type[["fields"]] <- lapply(type[["fields"]], function(field) {
+        if (is.list(field)) field[["type"]] <- fabric_livy_expand_type(field[["type"]])
+        field
+      })
+    }
+    return(type)
+  }
+  if (!is.character(type) || length(type) != 1L || is.na(type) ||
+      !grepl("<", type, fixed = TRUE)) return(type)
+  type <- trimws(type)
+  kind <- tolower(trimws(sub("<.*$", "", type)))
+  if (!kind %in% c("array", "map", "struct")) return(type)
+  invalid <- function() {
+    .fabric_abort(
+      "Livy returned an invalid nested Spark type",
+      class = "fabric_livy_protocol_error"
+    )
+  }
+  if (!endsWith(type, ">")) invalid()
+  inner <- sub("^[^<]*<", "", substr(type, 1L, nchar(type) - 1L))
+  if (kind == "struct" && !nzchar(trimws(inner))) {
+    return(list(type = kind, fields = list()))
+  }
+
+  # Ignore commas inside nested types, decimal precision and quoted field names.
+  marks <- gregexpr("`(?:``|[^`])*`|[<>,()]", inner, perl = TRUE)
+  tokens <- regmatches(inner, marks)[[1L]]
+  depth <- cumsum((tokens %in% c("<", "(")) - (tokens %in% c(">", ")")))
+  if (length(depth) && (any(depth < 0L) || depth[[length(depth)]] != 0L)) invalid()
+  commas <- marks[[1L]][tokens == "," & depth == 0L]
+  parts <- trimws(substring(inner, c(1L, commas + 1L), c(commas - 1L, nchar(inner))))
+  if (!all(nzchar(parts))) invalid()
+  if (kind == "array") {
+    if (length(parts) != 1L) invalid()
+    return(list(type = kind, elementType = fabric_livy_expand_type(parts[[1L]])))
+  }
+  if (kind == "map") {
+    if (length(parts) != 2L) invalid()
+    return(list(
+      type = kind, keyType = parts[[1L]], valueType = fabric_livy_expand_type(parts[[2L]])
+    ))
+  }
+  fields <- lapply(parts, function(part) {
+    match <- regexec("^(`(?:``|[^`])*`|[^`:]+) *: *(.+)$", part, perl = TRUE)
+    field <- regmatches(part, match)[[1L]]
+    if (!length(field)) invalid()
+    name <- trimws(field[[2L]])
+    if (startsWith(name, "`")) {
+      name <- gsub("``", "`", substr(name, 2L, nchar(name) - 1L), fixed = TRUE)
+    }
+    list(name = name, type = fabric_livy_expand_type(trimws(field[[3L]])))
+  })
+  list(type = kind, fields = fields)
+}
+
 # Normalize one Spark `type` spelling. Returns a base type name used to choose an
 # R column converter
 fabric_livy_spark_type <- function(type) {
@@ -1553,7 +1618,7 @@ fabric_livy_spark_type <- function(type) {
   }
   normalized <- tolower(trimws(type))
   normalized <- sub("_type$", "", normalized)
-  sub("[<(].*$", "", normalized)
+  trimws(sub("[<(].*$", "", normalized))
 }
 
 # Convert nullable scalar `values` to character. Returns a safe intermediate

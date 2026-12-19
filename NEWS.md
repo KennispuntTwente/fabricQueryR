@@ -20,8 +20,9 @@ You can tell nested arrays from single values, empty arrays
 from empty objects, and missing records from records with missing fields.
 Arrays of missing values also keep their length on R 4.1 to 4.3.
 
-* Spark SQL keeps nested decimals exact even when the data includes
-fields named `schema` and `values`.
+* Spark SQL keeps nested decimals and large IDs exact when Livy describes
+the column types as text. Fields named `schema` and `values` also keep
+their own decimal values.
 
 * Both Livy table formats now raise an error when Spark reports a
 truncated result. You can inspect the rows it returned in `partial_data`.

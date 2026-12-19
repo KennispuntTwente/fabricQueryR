@@ -3072,6 +3072,39 @@ test_that("Livy retains application flow through stored credentials", {
   )
   expect_s3_class(error, "fabric_multi_audience_auth_error")
 })
+test_that("inline Spark types preserve nested decimals and validate integer leaves", {
+  amount <- "1234567890123456789.123456789012340"
+  type <- "ARRAY < MAP<string, STRUCT<`Net, Total`: DECIMAL(38, 15), id: BIGINT>>>"
+  parse <- function(id) {
+    fabric_livy_parse_table(paste0(
+      '{"headers":[{"name":"amounts","type":"array<decimal(38,15)>"},',
+      '{"name":"items","type":"', type, '"}],',
+      '"data":[[[', amount, ',null],[{"key":{"id":', id, ',"Net, Total":', amount, '}}]],',
+      '[null,null]]}'
+    ))
+  }
+  result <- parse("9.007199254740993e15")
+  expect_identical(result[["amounts"]], list(list(amount, NULL), NULL))
+  item <- result[["items"]][[1L]][[1L]][["key"]]
+  expect_identical(item[["Net, Total"]], amount)
+  expect_identical(item[["id"]], "9007199254740993")
+  expect_identical(attr(result, "spark_schema")[[2L]][["type"]], type)
+  expect_error(parse("1.999999999999999999"), class = "fabric_livy_protocol_error")
+  expect_error(parse("9223372036854775808"), class = "fabric_livy_protocol_error")
+})
+
+test_that("inline and structured Spark types can be combined in SQL output", {
+  result <- fabric_livy_parse_sql_json(paste0(
+    '{"schema":{"type":"struct","fields":[{"name":"items",',
+    '"type":{"type":"array","elementType":"struct<value:decimal(6,3),id:int>"}}]},',
+    '"data":[[[[1.230,2],null]]]}'
+  ))
+  expect_identical(result[["items"]][[1L]], list(list("1.230", 2L), NULL))
+  for (type in c("array<>", "map<int>", "array<array<int>", "struct<value>")) {
+    expect_error(fabric_livy_expand_type(type), class = "fabric_livy_protocol_error")
+  }
+})
+
 test_that("Livy restores decimal leaves in arrays maps and structs", {
   decimal <- "12345678901234567890.123456789012345"
   raw <- paste0(
