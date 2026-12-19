@@ -1530,7 +1530,7 @@ kusto_validate_table_frame <- function(frame, type, require_rows) {
   kusto_require_string(frame, "TableKind", type)
   kusto_require_string(frame, "TableName", type)
   columns <- frame$Columns
-  if (!is.list(columns)) {
+  if (!is.list(columns) || !is.null(names(columns))) {
     kusto_abort_malformed(paste(type, "Columns must be an array"))
   }
 
@@ -1571,7 +1571,9 @@ kusto_restore_numbers <- function(rows, columns, lexical_rows) {
 # Check every row against `field_count`. Returns invisibly and prevents shifted
 # or truncated Kusto columns from reaching conversion
 kusto_validate_rows <- function(rows, field_count, type) {
+  if (!is.null(names(rows))) kusto_abort_malformed(paste(type, "Rows must be an array"))
   for (row in rows) {
+    if (!is.null(names(row))) kusto_abort_malformed(paste(type, "each row must be an array"))
     if (!is.list(row) || length(row) != field_count) {
       kusto_abort_malformed(sprintf(
         "%s row width must equal the declared %d columns",

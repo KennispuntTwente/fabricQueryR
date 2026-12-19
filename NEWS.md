@@ -156,6 +156,9 @@ warnings about partial name matches as errors.
 
 ## JSON results
 
+* KQL and Livy reject malformed table rows so values can't end up
+under the wrong column names.
+
 * Combining GraphQL results no longer reports the first result's
 pagination and errors as if they applied to all rows.
 

@@ -1544,6 +1544,13 @@ test_that("Livy preserves row counts for tables without columns", {
 })
 
 test_that("Livy table MIME output rejects malformed rows", {
+  fields <- list(list(name = "a", type = "int"), list(name = "b", type = "int"))
+  rows <- list(list(b = 2L, a = 1L))
+  expect_error(fabric_livy_parse_table(list(headers = fields, data = rows)), "rows must be arrays")
+  expect_error(
+    fabric_livy_parse_sql_json(list(schema = list(type = "struct", fields = fields), data = rows)),
+    "rows must be arrays"
+  )
   expect_error(
     fabric_livy_parse_table(list(
       headers = list(list(name = "id"), list(name = "label")),

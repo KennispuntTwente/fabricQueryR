@@ -1481,7 +1481,7 @@ fabric_livy_parse_table <- function(value) {
   }
   headers <- value[["headers"]]
   rows <- value[["data"]]
-  if (!is.list(headers) || !is.list(rows)) {
+  if (!is.list(headers) || !is.null(names(headers)) || !is.list(rows) || !is.null(names(rows))) {
     malformed("headers and data must be arrays")
   }
   column_names <- vapply(
@@ -1504,12 +1504,12 @@ fabric_livy_parse_table <- function(value) {
   column_count <- length(column_names)
   valid_rows <- vapply(
     rows,
-    function(row) is.list(row) && length(row) == column_count,
+    function(row) is.list(row) && is.null(names(row)) && length(row) == column_count,
     logical(1)
   )
 
   if (!all(valid_rows)) {
-    malformed("every row width must match the headers")
+    malformed("rows must be arrays and every row width must match the headers")
   }
 
   # 2 Convert each Spark column --------------------------------------------------------------------

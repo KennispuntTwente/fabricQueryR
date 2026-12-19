@@ -1406,6 +1406,18 @@ test_that("Kusto v2 parser validates progressive transitions", {
   )
   completion <- kusto_test_completion()
 
+  named <- fragment
+  named$Rows <- list(list(value = 1L))
+  expect_error(
+    kusto_parse_response(list(header, table_header, named, table_completion, completion)),
+    "each row must be an array"
+  )
+  table <- table_header
+  table$FrameType <- "DataTable"
+  table$Columns[[2L]] <- list(ColumnName = "second", ColumnType = "int")
+  table$Rows <- list(list(second = 2L, value = 1L))
+  expect_error(kusto_parse_response(list(header, table, completion)), "each row must be an array")
+
   inferred <- lapply(
     list(header, table_header, fragment, list(TableId = 4L, TableProgress = 90),
          table_completion, completion),
