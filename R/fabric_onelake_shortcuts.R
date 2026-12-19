@@ -1075,26 +1075,47 @@ fabric_onelake_shortcut_delete <- function(
 
 .fabric_shortcut_result <- function(body, path, name, generated = FALSE) {
   result <- .fabric_shortcut_tibble(list(body))
-  if (!identical(tolower(result[["path"]]), tolower(path)) ||
-      (!generated && !identical(tolower(result[["name"]]), tolower(name)))) {
+  if (!identical(result[["path"]], path) ||
+      (!generated && !identical(result[["name"]], name))) {
     .fabric_abort(
-      "Fabric returned a different shortcut path or name",
+      "Fabric returned a different shortcut path or name. Check the shortcut before retrying.",
       class = c("fabric_shortcut_protocol_error", "fabric_shortcut_error")
     )
   }
   result
 }
 
+# Only the host and identifiers are case-insensitive. Keep the case of
+# folders, bucket names and table names, including paths within URLs.
+.fabric_shortcut_target_value <- function(field, value) {
+  if (field == "subpath") {
+    return(sub("^/", "", .fabric_shortcut_optional_string(value %||% "")))
+  }
+  value <- .fabric_shortcut_optional_string(value)
+  if (field %in% c("workspaceId", "itemId", "connectionId")) return(tolower(value))
+  if (field %in% c("location", "environmentDomain")) {
+    url <- tryCatch(httr2::url_parse(value), error = function(error) NULL)
+    if (is.null(url)) return(NULL)
+    url[["hostname"]] <- tolower(url[["hostname"]])
+    url[["port"]] <- url[["port"]] %||% "443"
+    return(url)
+  }
+  value
+}
+
 .fabric_shortcut_check_target <- function(result, expected) {
   kind <- names(expected)[[1L]]
   actual <- result[["target"]][[1L]][[kind]]
-  fields <- intersect(c("workspaceId", "itemId", "path", "connectionId"), names(expected[[kind]]))
+  # For bucket targets, an omitted subpath requests the root.
+  fields <- setdiff(names(expected[[kind]]), "updateFabricItemSensitivity")
+  if ("subpath" %in% .fabric_shortcut_target_fields(kind)) fields <- union(fields, "subpath")
   if (!identical(tolower(result[["target_type"]]), tolower(kind)) ||
       !is.list(actual) || anyDuplicated(names(actual)) ||
       !all(vapply(fields, function(field) {
-        value <- .fabric_shortcut_optional_string(actual[[field]])
-        wanted <- expected[[kind]][[field]]
-        if (field == "path") identical(value, wanted) else identical(tolower(value), tolower(wanted))
+        identical(
+          .fabric_shortcut_target_value(field, actual[[field]]),
+          .fabric_shortcut_target_value(field, expected[[kind]][[field]])
+        )
       }, logical(1)))) {
     .fabric_abort(
       "Fabric returned a different shortcut target. Check the shortcut before retrying.",

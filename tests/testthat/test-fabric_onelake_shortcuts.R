@@ -241,6 +241,62 @@ test_that("shortcut create accepts documented connection-backed targets", {
   expect_equal(result[["target_type"]], "AdlsGen2")
 })
 
+test_that("a shortcut must match the requested external resource and local path", {
+  local_mocked_bindings(.httr2_json = function(...) reply)
+  create <- function(policy = "Abort") {
+    fabric_onelake_shortcut_create(
+      shortcut_test_item(), "Files/Sales", "orders", target,
+      conflict_policy = policy, token = "offline"
+    )
+  }
+  storage <- list(
+    connectionId = shortcut_test_connection_id,
+    location = "https://account.dfs.core.windows.net",
+    subpath = "/container/Orders"
+  )
+  providers <- list(
+    adlsGen2 = storage, amazonS3 = storage, azureBlobStorage = storage,
+    googleCloudStorage = storage, oneDriveSharePoint = storage,
+    s3Compatible = c(storage, list(bucket = "sales")),
+    dataverse = list(
+      connectionId = shortcut_test_connection_id, deltaLakeFolder = "exports",
+      environmentDomain = "https://org.crm.dynamics.com", tableName = "account"
+    )
+  )
+  for (kind in names(providers)) {
+    target <- providers[kind]
+    reply <- list(path = "Files/Sales", name = "orders", target = target)
+    expect_identical(create()[["name"]], "orders")
+    for (field in names(target[[kind]])) {
+      reply[["target"]] <- target
+      reply[["target"]][[kind]][[field]] <- paste0(target[[kind]][[field]], "other")
+      expect_error(create(), class = "fabric_shortcut_protocol_error")
+      reply[["target"]][[kind]][[field]] <- NULL
+      expect_error(create(), class = "fabric_shortcut_protocol_error")
+    }
+  }
+  target <- list(adlsGen2 = storage)
+  reply[["target"]] <- target
+  reply[["target"]][["adlsGen2"]][["location"]] <- "https://ACCOUNT.dfs.core.windows.net:443/"
+  reply[["target"]][["adlsGen2"]][["subpath"]] <- "container/Orders"
+  expect_identical(create()[["name"]], "orders")
+  reply[["target"]][["adlsGen2"]][["subpath"]] <- "container/orders"
+  expect_error(create(), class = "fabric_shortcut_protocol_error")
+  reply[["target"]] <- target
+  reply[["name"]] <- "Orders"
+  expect_error(create(), class = "fabric_shortcut_protocol_error")
+  expect_identical(create("GenerateUniqueName")[["name"]], "Orders")
+  reply[["path"]] <- "Files/sales"
+  expect_error(create("GenerateUniqueName"), class = "fabric_shortcut_protocol_error")
+
+  target <- list(amazonS3 = storage[c("connectionId", "location")])
+  reply <- list(path = "Files/Sales", name = "orders", target = target)
+  reply[["target"]][["amazonS3"]][["subpath"]] <- "/"
+  expect_identical(create()[["name"]], "orders")
+  reply[["target"]][["amazonS3"]][["subpath"]] <- "/other"
+  expect_error(create(), class = "fabric_shortcut_protocol_error")
+})
+
 test_that("bulk shortcut creation submits validated transforms as an LRO", {
   request <- NULL
   operation_id <- "66666666-6666-4666-8666-666666666666"
