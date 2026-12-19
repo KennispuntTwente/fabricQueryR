@@ -22,8 +22,9 @@ from empty objects, and missing records from records with missing fields.
 Arrays of missing values also keep their length on R 4.1 to 4.3.
 
 * Spark SQL keeps nested decimals and large IDs exact when Livy describes
-the column types as text. Fields named `schema` and `values` also keep
-their own decimal values.
+the column types as text. This includes decimals in fields named `schema`
+or `values` and columns reported as `NUMERIC` or `DEC`. Alternative Spark
+type names also give the same R types for integers, floats and timestamps.
 
 * Both Livy table formats now raise an error when Spark reports a
 truncated result. You can inspect the rows it returned in `partial_data`.

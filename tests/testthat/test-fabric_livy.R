@@ -3072,6 +3072,31 @@ test_that("Livy retains application flow through stored credentials", {
   )
   expect_s3_class(error, "fabric_multi_audience_auth_error")
 })
+test_that("Spark SQL type aliases keep decimal digits and typed missing values", {
+  amount <- "123456789012345.6789000"
+  result <- fabric_livy_parse_sql_json(paste0(
+    '{"schema":{"type":"struct","fields":[',
+    '{"name":"amount","type":"NUMERIC(38,10)"},',
+    '{"name":"items","type":"array<dec(38,10)>"},',
+    '{"name":"tiny","type":"TINYINT"},',
+    '{"name":"small","type":"smallint"},',
+    '{"name":"ratio","type":"real"},',
+    '{"name":"time","type":"timestamp_ltz"}]},',
+    '"data":[[', amount, ',[', amount, '],127,-32768,0.5,"2026-03-01T10:00:00+02:00"],',
+    '[null,null,null,null,null,null]]}'
+  ))
+  expect_identical(result[["amount"]], c(amount, NA_character_))
+  expect_identical(result[["items"]], list(list(amount), NULL))
+  expect_identical(result[["tiny"]], c(127L, NA_integer_))
+  expect_identical(result[["small"]], c(-32768L, NA_integer_))
+  expect_identical(result[["ratio"]], c(0.5, NA_real_))
+  expect_s3_class(result[["time"]], "POSIXct")
+  expect_equal(unname(result[["time"]]), as.POSIXct(c("2026-03-01 08:00:00", NA), tz = "UTC"))
+  expect_identical(attr(result, "spark_schema")[[1L]][["type"]], "NUMERIC(38,10)")
+  expect_error(fabric_livy_convert_column(list(128L), "tinyint"), class = "fabric_livy_protocol_error")
+  expect_error(fabric_livy_convert_column(list(-32769L), "smallint"), class = "fabric_livy_protocol_error")
+})
+
 test_that("inline Spark types preserve nested decimals and validate integer leaves", {
   amount <- "1234567890123456789.123456789012340"
   type <- "ARRAY < MAP<string, STRUCT<`Net, Total`: DECIMAL(38, 15), id: BIGINT>>>"

@@ -1620,8 +1620,16 @@ fabric_livy_spark_type <- function(type) {
     return(NULL)
   }
   normalized <- tolower(trimws(type))
-  normalized <- sub("_type$", "", normalized)
-  trimws(sub("[<(].*$", "", normalized))
+  normalized <- sub("_type$", "", trimws(sub("[<(].*$", "", normalized)))
+  # Resolve aliases before both numeric token recovery and column conversion.
+  switch(normalized,
+    dec =, numeric = "decimal",
+    tinyint = "byte",
+    smallint = "short",
+    real = "float",
+    timestamp_ltz = "timestamp",
+    normalized
+  )
 }
 
 # Convert nullable scalar `values` to character. Returns a safe intermediate
