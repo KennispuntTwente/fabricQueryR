@@ -1232,7 +1232,7 @@ kusto_parse_response <- function(
     "DataSetHeader", "DataSetCompletion", "DataTable", "TableHeader",
     "TableFragment", "TableProgress", "TableCompletion"
   )
-  if (any(!frame_types %in% supported)) {
+  if (!all(frame_types %in% supported)) {
     kusto_abort_malformed("the response contains an unknown frame type")
   }
 
