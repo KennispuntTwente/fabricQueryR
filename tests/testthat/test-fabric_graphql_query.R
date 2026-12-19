@@ -1314,6 +1314,37 @@ test_that("GraphQL nullable row elements retain positions and partial data", {
   expect_identical(attr(error$partial_data, "null_rows"), c(1L, 3L))
 })
 
+test_that("combined rows cannot claim completion or errors from just one collection", {
+  page <- function(rows, errors = NULL) {
+    graphql_parse_response(list(data = list(items = rows), errors = errors))
+  }
+  collect <- function(page, complete = TRUE) {
+    fabric_graphql_collect(graphql_pages_result(list(page), list(), complete), "items")
+  }
+  first <- collect(page(list(list(id = 1L))))
+  failed <- page(list(list(id = 2L), NULL), list(list(message = "partial")))
+  partial <- expect_error(collect(failed, FALSE), class = "fabric_graphql_collection_error")$partial_data
+  check <- function(out) {
+    expect_s3_class(out, "tbl_df")
+    expect_false(inherits(out, "fabric_graphql_rows"))
+    expect_equal(nrow(out), 3L)
+    for (field in c("complete", "errors", "page_count", "path", "null_rows")) {
+      expect_null(attr(out, field, exact = TRUE))
+    }
+  }
+  check(rbind(first, partial))
+  check(rbind(partial, first))
+  check(vctrs::vec_rbind(first, partial))
+  if (requireNamespace("dplyr", quietly = TRUE)) {
+    check(dplyr::bind_rows(first, partial))
+    check(dplyr::bind_rows(partial, first))
+    subset <- dplyr::mutate(dplyr::slice(partial, 2:1), flag = TRUE)
+    expect_false(attr(subset, "complete"))
+    expect_length(attr(subset, "errors"), 1L)
+    expect_identical(attr(subset, "null_rows"), 1L)
+  }
+})
+
 test_that("fabric_graphql_collect refuses incomplete pagination", {
   page <- graphql_parse_response(list(
     data = list(products = list(items = list(list(id = 1L))))

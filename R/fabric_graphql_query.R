@@ -680,6 +680,8 @@ fabric_graphql_cursor <- function(
 #'
 #' A successful result has class `fabric_graphql_rows` and reports completion,
 #' page count, path, and GraphQL errors in its printed header and attributes.
+#' Check these before combining results. Row binding returns a plain tibble
+#' because each collection has its own pagination and errors.
 #' Use `attr(rows, "errors")` to inspect partial GraphQL errors. If pagination
 #' stopped before `next_cursor` reported completion, including at `max_pages`,
 #' the function raises `fabric_graphql_collection_error`; its `partial_data`

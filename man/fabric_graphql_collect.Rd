@@ -41,6 +41,8 @@ operations without a row index can discard this attribute.
 
 A successful result has class \code{fabric_graphql_rows} and reports completion,
 page count, path, and GraphQL errors in its printed header and attributes.
+Check these before combining results. Row binding returns a plain tibble
+because each collection has its own pagination and errors.
 Use \code{attr(rows, "errors")} to inspect partial GraphQL errors. If pagination
 stopped before \code{next_cursor} reported completion, including at \code{max_pages},
 the function raises \code{fabric_graphql_collection_error}; its \code{partial_data}

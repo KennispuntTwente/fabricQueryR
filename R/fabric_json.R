@@ -160,10 +160,10 @@ fabric_json_is_unsafe_integer_token <- function(value) {
 # conversion. Follow the source row positions instead of inspecting the values.
 fabric_json_track_null_rows <- function(data, rows, keep_empty = FALSE) {
   positions <- which(vapply(rows, is.null, logical(1)))
-  if (length(positions)) {
+  if (length(positions) || keep_empty) {
     class(data) <- c("fabric_json_rows", class(data))
+    attr(data, "null_rows") <- positions
   }
-  if (length(positions) || keep_empty) attr(data, "null_rows") <- positions
   data
 }
 
@@ -187,14 +187,33 @@ fabric_json_track_null_rows <- function(data, rows, keep_empty = FALSE) {
 
 #' @exportS3Method dplyr::dplyr_row_slice
 dplyr_row_slice.fabric_json_rows <- function(data, i, ...) {
-  .fabric_json_slice_null_rows(NextMethod(), data, i)
+  data[i, , drop = FALSE]
+}
+
+# Changing columns leaves the original rows and their diagnostics intact.
+#' @exportS3Method dplyr::dplyr_col_modify
+dplyr_col_modify.fabric_json_rows <- function(data, cols) {
+  out <- NextMethod()
+  for (field in setdiff(names(attributes(data)), c("names", "row.names"))) {
+    attr(out, field) <- attr(data, field, exact = TRUE)
+  }
+  out
+}
+
+# A combined result cannot claim the page count, errors or completion of
+# the first input. Return a plain tibble when the source is no longer known.
+.fabric_json_drop_collection <- function(out) {
+  if (inherits(out, "fabric_graphql_rows")) {
+    return(tibble::new_tibble(lapply(out, identity), nrow = nrow(out)))
+  }
+  out
 }
 
 #' @exportS3Method dplyr::dplyr_reconstruct
 dplyr_reconstruct.fabric_json_rows <- function(data, template) {
   out <- NextMethod()
   if (nrow(out) != nrow(template)) attr(out, "null_rows") <- NULL
-  out
+  .fabric_json_drop_collection(out)
 }
 
 # Without a row index, restoring the old positions could mark unrelated rows.
@@ -202,12 +221,12 @@ dplyr_reconstruct.fabric_json_rows <- function(data, template) {
 vec_restore.fabric_json_rows <- function(x, to, ...) {
   out <- NextMethod()
   attr(out, "null_rows") <- NULL
-  out
+  .fabric_json_drop_collection(out)
 }
 
 #' @export
 rbind.fabric_json_rows <- function(..., deparse.level = 1) {
   out <- rbind.data.frame(..., deparse.level = deparse.level)
   attr(out, "null_rows") <- NULL
-  out
+  .fabric_json_drop_collection(out)
 }

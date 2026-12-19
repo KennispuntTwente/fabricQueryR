@@ -152,6 +152,9 @@ warnings about partial name matches as errors.
 
 ## JSON results
 
+* Combining GraphQL results no longer reports the first result's
+pagination and errors as if they applied to all rows.
+
 * GraphQL and Livy now keep track of missing records when you filter
 or reorder rows, so you can still tell them apart from records with
 missing fields.

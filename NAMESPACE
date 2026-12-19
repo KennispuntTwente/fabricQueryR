@@ -2,6 +2,7 @@
 
 S3method("[",fabric_json_rows)
 S3method(as.list,FabricRecord)
+S3method(dplyr::dplyr_col_modify,fabric_json_rows)
 S3method(dplyr::dplyr_reconstruct,fabric_json_rows)
 S3method(dplyr::dplyr_row_slice,fabric_json_rows)
 S3method(length,FabricRecord)
