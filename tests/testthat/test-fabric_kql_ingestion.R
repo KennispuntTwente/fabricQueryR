@@ -5,7 +5,7 @@ test_that("queued-ingestion targets use discovered ingestion coordinates", {
     "Raw Events"
   )
   expect_equal(
-    target$url,
+    target[["url"]],
     "https://ingest-cluster.kusto.fabric.microsoft.com"
   )
   expect_equal(
@@ -36,7 +36,7 @@ test_that("queued-ingestion targets use discovered ingestion coordinates", {
     database = NULL,
     table = "Raw"
   )
-  expect_equal(discovered$database, "Events")
+  expect_equal(discovered[["database"]], "Events")
 
   expect_error(
     kusto_resolve_ingestion_target(
@@ -52,7 +52,7 @@ test_that("queued-ingestion targets use discovered ingestion coordinates", {
       "https://trusted.example",
       "Events",
       "Raw"
-    )$url,
+    )[["url"]],
     "https://trusted.example"
   )
   expect_error(
@@ -86,8 +86,8 @@ test_that("source metadata validates URLs, GUIDs, sizes, and batch limits", {
     raw_sizes = c(100, NA)
   )
   expect_equal(vapply(records, `[[`, character(1), "source_id"), ids)
-  expect_equal(records[[1L]]$raw_size, 100)
-  expect_null(records[[2L]]$raw_size)
+  expect_equal(records[[1L]][["raw_size"]], 100)
+  expect_null(records[[2L]][["raw_size"]])
 
   generated <- kusto_ingestion_sources(
     data.frame(
@@ -98,7 +98,7 @@ test_that("source metadata validates URLs, GUIDs, sizes, and batch limits", {
     source_ids = NULL,
     raw_sizes = NULL
   )
-  expect_true(fabric_is_guid(generated[[1L]]$source_id))
+  expect_true(fabric_is_guid(generated[[1L]][["source_id"]]))
 
   expect_error(
     kusto_ingestion_sources(
@@ -187,7 +187,7 @@ test_that("fabric_kql_ingest sends the documented tracked payload", {
     captured <<- req
     kusto_ingestion_test_response(
       list(ingestionOperationId = "ingest_op_12345"),
-      url = req$url,
+      url = req[["url"]],
       headers = list("x-ms-request-id" = "service-request-id")
     )
   })
@@ -227,49 +227,49 @@ test_that("fabric_kql_ingest sends the documented tracked payload", {
   )
 
   expect_s3_class(handle, "fabric_kql_ingestion")
-  expect_equal(handle$id, "ingest_op_12345")
-  expect_equal(handle$request_id, "service-request-id")
-  expect_equal(handle$sources$source_id, source_id)
-  expect_false(grepl("source-secret", handle$sources$url, fixed = TRUE))
-  expect_match(handle$sources$url, "<redacted>", fixed = TRUE)
-  expect_equal(captured$options$timeout_ms, 17000)
+  expect_equal(handle[["id"]], "ingest_op_12345")
+  expect_equal(handle[["request_id"]], "service-request-id")
+  expect_equal(handle[["sources"]][["source_id"]], source_id)
+  expect_false(grepl("source-secret", handle[["sources"]][["url"]], fixed = TRUE))
+  expect_match(handle[["sources"]][["url"]], "<redacted>", fixed = TRUE)
+  expect_equal(captured[["options"]][["timeout_ms"]], 17000)
   expect_equal(
-    captured$url,
+    captured[["url"]],
     paste0(
       "https://ingest-cluster.kusto.fabric.microsoft.com/",
       "v1/rest/ingestion/queued/Telemetry/Raw%20Events"
     )
   )
-  expect_null(captured$headers[["x-ms-readonly"]])
+  expect_null(captured[["headers"]][["x-ms-readonly"]])
 
   encoded <- jsonlite::toJSON(
-    captured$body$data,
+    captured[["body"]][["data"]],
     auto_unbox = TRUE,
     digits = 22,
     null = "null"
   )
   payload <- jsonlite::fromJSON(encoded, simplifyVector = FALSE)
-  expect_length(payload$blobs, 1L)
-  expect_equal(payload$blobs[[1L]]$sourceId, source_id)
-  expect_equal(payload$blobs[[1L]]$rawSize, 1024L)
-  expect_true(payload$properties$enableTracking)
-  expect_equal(payload$properties$format, "csv")
-  expect_equal(payload$properties$ingestionMappingReference, "EventsCsv")
+  expect_length(payload[["blobs"]], 1L)
+  expect_equal(payload[["blobs"]][[1L]][["sourceId"]], source_id)
+  expect_equal(payload[["blobs"]][[1L]][["rawSize"]], 1024L)
+  expect_true(payload[["properties"]][["enableTracking"]])
+  expect_equal(payload[["properties"]][["format"]], "csv")
+  expect_equal(payload[["properties"]][["ingestionMappingReference"]], "EventsCsv")
   expect_equal(
-    unlist(payload$properties$tags),
+    unlist(payload[["properties"]][["tags"]]),
     c("environment:test", "ingest-by:events-2026-08-14")
   )
   expect_equal(
-    unlist(payload$properties$ingestIfNotExists),
+    unlist(payload[["properties"]][["ingestIfNotExists"]]),
     "events-2026-08-14"
   )
-  expect_true(payload$properties$ignoreFirstRecord)
+  expect_true(payload[["properties"]][["ignoreFirstRecord"]])
   expect_identical(
-    payload$properties$creationTime,
+    payload[["properties"]][["creationTime"]],
     "2026-08-14T00:00:00Z"
   )
-  expect_match(payload$properties$validationPolicy, "ValidationOptions")
-  expect_equal(payload$timestamp, "2026-08-14T10:00:00.0000000Z")
+  expect_match(payload[["properties"]][["validationPolicy"]], "ValidationOptions")
+  expect_equal(payload[["timestamp"]], "2026-08-14T10:00:00.0000000Z")
 })
 
 test_that("named ingestion sources serialize as blob arrays", {
@@ -278,7 +278,7 @@ test_that("named ingestion sources serialize as blob arrays", {
     requests[[length(requests) + 1L]] <<- req
     kusto_ingestion_test_response(
       list(ingestionOperationId = paste0("ingest_op_", length(requests))),
-      url = req$url
+      url = req[["url"]]
     )
   })
   source_cases <- list(
@@ -309,7 +309,7 @@ test_that("named ingestion sources serialize as blob arrays", {
     requests,
     function(req) {
       jsonlite::toJSON(
-        req$body$data,
+        req[["body"]][["data"]],
         auto_unbox = TRUE,
         digits = 22,
         null = "null"
@@ -321,7 +321,7 @@ test_that("named ingestion sources serialize as blob arrays", {
   lengths <- vapply(
     encoded,
     function(body) {
-      length(jsonlite::fromJSON(body, simplifyVector = FALSE)$blobs)
+      length(jsonlite::fromJSON(body, simplifyVector = FALSE)[["blobs"]])
     },
     integer(1)
   )
@@ -356,7 +356,7 @@ test_that("fabric_kql_ingest adds tags only when requested", {
     requests[[length(requests) + 1L]] <<- req
     kusto_ingestion_test_response(
       list(ingestionOperationId = paste0("tag_operation_", length(requests))),
-      url = req$url
+      url = req[["url"]]
     )
   })
   ingest <- function(...) {
@@ -375,17 +375,17 @@ test_that("fabric_kql_ingest adds tags only when requested", {
   ingest(tags = "environment:test")
   ingest(ingest_if_not_exists = "events-2026-08-14")
 
-  properties <- lapply(requests, function(req) req$body$data$properties)
+  properties <- lapply(requests, function(req) req[["body"]][["data"]][["properties"]])
   expect_false("tags" %in% names(properties[[1L]]))
   expect_false("ingestIfNotExists" %in% names(properties[[1L]]))
-  expect_equal(as.character(properties[[2L]]$tags), "environment:test")
+  expect_equal(as.character(properties[[2L]][["tags"]]), "environment:test")
   expect_false("ingestIfNotExists" %in% names(properties[[2L]]))
   expect_equal(
-    as.character(properties[[3L]]$tags),
+    as.character(properties[[3L]][["tags"]]),
     "ingest-by:events-2026-08-14"
   )
   expect_equal(
-    as.character(properties[[3L]]$ingestIfNotExists),
+    as.character(properties[[3L]][["ingestIfNotExists"]]),
     "events-2026-08-14"
   )
 })
@@ -396,7 +396,7 @@ test_that("fabric_kql_ingest omits a mapping reference for identity mapping", {
     captured <<- req
     kusto_ingestion_test_response(
       list(ingestionOperationId = "identity_mapping_operation"),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -415,7 +415,7 @@ test_that("fabric_kql_ingest omits a mapping reference for identity mapping", {
   )
 
   expect_false(
-    "ingestionMappingReference" %in% names(captured$body$data$properties)
+    "ingestionMappingReference" %in% names(captured[["body"]][["data"]][["properties"]])
   )
 })
 
@@ -444,7 +444,7 @@ test_that("submission failures are not replayed after throttling", {
     kusto_ingestion_test_response(
       list(error = list(code = "TooManyRequests", message = "slow down")),
       status = 429L,
-      url = req$url,
+      url = req[["url"]],
       headers = list("retry-after" = "30")
     )
   })
@@ -461,7 +461,7 @@ test_that("submission failures are not replayed after throttling", {
     error = identity
   )
   expect_s3_class(error, "fabric_kql_ingestion_submission_error")
-  expect_equal(error$status, 429L)
+  expect_equal(error[["status"]], 429L)
   expect_equal(calls, 1L)
   expect_match(conditionMessage(error), "not replayed", fixed = TRUE)
 })
@@ -481,7 +481,7 @@ test_that("queued ingestion counts token acquisition against its deadline", {
       requests <<- requests + 1L
       kusto_ingestion_test_response(
         list(ingestionOperationId = "must-not-submit"),
-        url = req$url
+        url = req[["url"]]
       )
     },
     .package = "httr2"
@@ -501,7 +501,7 @@ test_that("queued ingestion counts token acquisition against its deadline", {
   ))
 
   expect_s3_class(error, "fabric_kql_ingestion_submission_error")
-  expect_s3_class(error$parent, "fabric_http_deadline_error")
+  expect_s3_class(error[["parent"]], "fabric_http_deadline_error")
   expect_identical(token_calls, 1L)
   expect_identical(requests, 0L)
   expect_identical(now, started + 6)
@@ -517,7 +517,7 @@ test_that("submission permission failures retain HTTP diagnostics", {
         )
       ),
       status = 403L,
-      url = req$url,
+      url = req[["url"]],
       headers = list("x-ms-request-id" = "permission-request-id")
     )
   })
@@ -533,9 +533,9 @@ test_that("submission permission failures retain HTTP diagnostics", {
     error = identity
   )
   expect_s3_class(error, "fabric_kql_ingestion_submission_error")
-  expect_equal(error$status, 403L)
+  expect_equal(error[["status"]], 403L)
   expect_equal(
-    error$response_metadata$body$error$code,
+    error[["response_metadata"]][["body"]][["error"]][["code"]],
     "Forbidden"
   )
 })
@@ -553,7 +553,7 @@ test_that("ingestion submission errors redact storage credentials", {
     kusto_ingestion_test_response(
       list(error = list(code = "BadRequest", message = paste(locations))),
       status = 400L,
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -571,8 +571,8 @@ test_that("ingestion submission errors redact storage credentials", {
 
   exposed <- c(
     conditionMessage(error),
-    conditionMessage(error$parent),
-    jsonlite::toJSON(error$response_metadata, auto_unbox = TRUE),
+    conditionMessage(error[["parent"]]),
+    jsonlite::toJSON(error[["response_metadata"]], auto_unbox = TRUE),
     rawToChar(serialize(error, NULL, ascii = TRUE))
   )
   expect_s3_class(error, "fabric_kql_ingestion_submission_error")
@@ -620,7 +620,7 @@ test_that("ingestion status redacts every storage credential suffix", {
     captured <<- req
     kusto_ingestion_test_response(
       response,
-      url = req$url,
+      url = req[["url"]],
       headers = list("x-ms-request-id" = "status-request-id")
     )
   })
@@ -638,13 +638,13 @@ test_that("ingestion status redacts every storage credential suffix", {
   )
 
   expect_s3_class(status, "fabric_kql_ingestion_status")
-  expect_equal(status$state, "Failed")
-  expect_true(status$complete)
-  expect_equal(status$failed, length(secret_urls))
-  expect_s3_class(status$start_time, "POSIXct")
-  expect_equal(status$details$source_id, source_ids)
-  displayed <- paste(status$details$url, status$details$message, collapse = " ")
-  raw <- jsonlite::toJSON(status$raw, auto_unbox = TRUE)
+  expect_equal(status[["state"]], "Failed")
+  expect_true(status[["complete"]])
+  expect_equal(status[["failed"]], length(secret_urls))
+  expect_s3_class(status[["start_time"]], "POSIXct")
+  expect_equal(status[["details"]][["source_id"]], source_ids)
+  displayed <- paste(status[["details"]][["url"]], status[["details"]][["message"]], collapse = " ")
+  raw <- jsonlite::toJSON(status[["raw"]], auto_unbox = TRUE)
   secrets <- c(
     "bare-account-key",
     "sas-secret",
@@ -655,17 +655,17 @@ test_that("ingestion status redacts every storage credential suffix", {
   )
   expect_false(any(vapply(secrets, grepl, logical(1), displayed, fixed = TRUE)))
   expect_false(any(vapply(secrets, grepl, logical(1), raw, fixed = TRUE)))
-  expect_true(all(grepl("<redacted>", status$details$url, fixed = TRUE)))
-  expect_true(all(grepl("<redacted>", status$details$message, fixed = TRUE)))
-  expect_equal(status$request_id, "status-request-id")
+  expect_true(all(grepl("<redacted>", status[["details"]][["url"]], fixed = TRUE)))
+  expect_true(all(grepl("<redacted>", status[["details"]][["message"]], fixed = TRUE)))
+  expect_equal(status[["request_id"]], "status-request-id")
   expect_equal(audiences, "https://api.kusto.windows.net/.default")
   # libcurl versions differ in whether semicolons in paths stay escaped.
-  parsed_url <- httr2::url_parse(captured$url)
+  parsed_url <- httr2::url_parse(captured[["url"]])
   expect_equal(
-    parsed_url$path,
+    parsed_url[["path"]],
     "/v1/rest/ingestion/queued/Telemetry/Raw/operation;123"
   )
-  expect_equal(parsed_url$query$details, "true")
+  expect_equal(parsed_url[["query"]][["details"]], "true")
 })
 
 test_that("raw operation status can be polled and resumed after serialization", {
@@ -673,14 +673,14 @@ test_that("raw operation status can be polled and resumed after serialization", 
   urls <- character()
   httr2::local_mocked_responses(function(req) {
     calls <<- calls + 1L
-    urls <<- c(urls, req$url)
+    urls <<- c(urls, req[["url"]])
     kusto_ingestion_test_response(
       if (calls <= 3L) {
         kusto_ingestion_test_status(in_progress = 1L)
       } else {
         kusto_ingestion_test_status(succeeded = 1L)
       },
-      url = req$url
+      url = req[["url"]]
     )
   })
   status <- fabric_kql_ingestion_status(
@@ -690,7 +690,7 @@ test_that("raw operation status can be polled and resumed after serialization", 
     table = "Raw",
     token = "original-secret-token"
   )
-  expect_identical(status$expected, NA_integer_)
+  expect_identical(status[["expected"]], NA_integer_)
   status <- fabric_kql_ingestion_status(status)
   saved <- serialize(status, NULL, ascii = TRUE)
   expect_identical(grepl("original-secret-token", rawToChar(saved)), FALSE)
@@ -699,13 +699,13 @@ test_that("raw operation status can be polled and resumed after serialization", 
     token = "replacement-secret-token"
   )
   result <- fabric_kql_ingestion_status(resumed, wait = TRUE)
-  expect_identical(result$state, "Succeeded")
-  expect_identical(result$expected, NA_integer_)
+  expect_identical(result[["state"]], "Succeeded")
+  expect_identical(result[["expected"]], NA_integer_)
   expect_identical(calls, 4L)
   expect_equal(
     vapply(
       urls,
-      \(url) httr2::url_parse(url)$path,
+      \(url) httr2::url_parse(url)[["path"]],
       character(1),
       USE.NAMES = FALSE
     ),
@@ -715,7 +715,7 @@ test_that("raw operation status can be polled and resumed after serialization", 
 
 test_that("ingestion status permits a missing last-updated timestamp", {
   response <- kusto_ingestion_test_status(in_progress = 1L)
-  response$lastUpdated <- NULL
+  response[["lastUpdated"]] <- NULL
   httr2::local_mocked_responses(list(
     kusto_ingestion_test_response(response)
   ))
@@ -729,10 +729,10 @@ test_that("ingestion status permits a missing last-updated timestamp", {
     token = "test-token"
   )
 
-  expect_equal(status$state, "InProgress")
-  expect_false(status$complete)
-  expect_true(is.na(status$last_updated))
-  expect_s3_class(status$last_updated, "POSIXct")
+  expect_equal(status[["state"]], "InProgress")
+  expect_false(status[["complete"]])
+  expect_true(is.na(status[["last_updated"]]))
+  expect_s3_class(status[["last_updated"]], "POSIXct")
 })
 
 test_that("waiting exposes partial batch and mapping failures", {
@@ -760,7 +760,7 @@ test_that("waiting exposes partial batch and mapping failures", {
     succeeded = 1L,
     failed = 1L,
     details = list(
-      active$details[[1L]],
+      active[["details"]][[1L]],
       list(
         sourceId = "22222222-2222-4222-8222-222222222222",
         url = "https://example.test/b.csv",
@@ -778,7 +778,7 @@ test_that("waiting exposes partial batch and mapping failures", {
     calls <<- calls + 1L
     kusto_ingestion_test_response(
       if (calls == 1L) active else partial,
-      url = req$url
+      url = req[["url"]]
     )
   })
   result <- fabric_kql_ingestion_status(
@@ -793,14 +793,14 @@ test_that("waiting exposes partial batch and mapping failures", {
     .sleep = function(seconds) NULL
   )
   expect_equal(calls, 2L)
-  expect_equal(result$state, "PartiallySucceeded")
-  expect_true(result$complete)
-  expect_equal(result$failed, 1)
+  expect_equal(result[["state"]], "PartiallySucceeded")
+  expect_true(result[["complete"]])
+  expect_equal(result[["failed"]], 1)
   expect_equal(
-    result$details$error_code[[2L]],
+    result[["details"]][["error_code"]][[2L]],
     "BadRequest_MissingMappingFailure"
   )
-  expect_equal(result$details$failure_status[[2L]], "Permanent")
+  expect_equal(result[["details"]][["failure_status"]][[2L]], "Permanent")
 
   httr2::local_mocked_responses(list(
     kusto_ingestion_test_response(partial)
@@ -816,7 +816,7 @@ test_that("waiting exposes partial batch and mapping failures", {
     error = identity
   )
   expect_s3_class(error, "fabric_kql_ingestion_partial_failure")
-  expect_equal(error$last_status$state, "PartiallySucceeded")
+  expect_equal(error[["last_status"]][["state"]], "PartiallySucceeded")
   expect_match(conditionMessage(error), "Mapping not found", fixed = TRUE)
 })
 
@@ -845,9 +845,9 @@ test_that("duplicate prevention failures remain actionable", {
     error_on_failure = FALSE,
     token = "token"
   )
-  expect_equal(result$state, "Failed")
-  expect_equal(result$details$error_code, "DataAlreadyExists")
-  expect_match(result$details$message, "ingest-by:batch-1", fixed = TRUE)
+  expect_equal(result[["state"]], "Failed")
+  expect_equal(result[["details"]][["error_code"]], "DataAlreadyExists")
+  expect_match(result[["details"]][["message"]], "ingest-by:batch-1", fixed = TRUE)
 })
 
 test_that("status GET retries throttling and respects retry hints", {
@@ -858,13 +858,13 @@ test_that("status GET retries throttling and respects retry hints", {
       return(kusto_ingestion_test_response(
         list(error = list(code = "TooManyRequests")),
         status = 429L,
-        url = req$url,
+        url = req[["url"]],
         headers = list("retry-after" = "0")
       ))
     }
     kusto_ingestion_test_response(
       kusto_ingestion_test_status(succeeded = 1L),
-      url = req$url
+      url = req[["url"]]
     )
   })
   result <- fabric_kql_ingestion_status(
@@ -875,7 +875,7 @@ test_that("status GET retries throttling and respects retry hints", {
     details = FALSE,
     token = "token"
   )
-  expect_equal(result$state, "Succeeded")
+  expect_equal(result[["state"]], "Succeeded")
   expect_equal(calls, 2L)
 })
 
@@ -883,7 +883,7 @@ test_that("wait timeout is distinct from the running service operation", {
   httr2::local_mocked_responses(function(req) {
     kusto_ingestion_test_response(
       kusto_ingestion_test_status(in_progress = 1L),
-      url = req$url
+      url = req[["url"]]
     )
   })
   started <- Sys.time()
@@ -908,7 +908,7 @@ test_that("wait timeout is distinct from the running service operation", {
     error = identity
   )
   expect_s3_class(error, "fabric_kql_ingestion_timeout")
-  expect_equal(error$last_status$state, "InProgress")
+  expect_equal(error[["last_status"]][["state"]], "InProgress")
   expect_match(conditionMessage(error), "may still be running", fixed = TRUE)
 })
 
@@ -919,8 +919,8 @@ test_that("ingestion counts must cover the reported source statuses", {
     payload <- kusto_ingestion_test_status(succeeded = 2L, details = details)
     kusto_ingestion_status_record(payload, context)
   }
-  expect_true(status("Succeeded")$complete)
-  expect_true(status("Succeeded", "succeeded")$complete)
+  expect_true(status("Succeeded")[["complete"]])
+  expect_true(status("Succeeded", "succeeded")[["complete"]])
   for (conflict in c("Failed", "canceled", "InProgress")) {
     expect_error(status("Succeeded", conflict), class = "fabric_kql_ingestion_protocol_error")
   }
@@ -942,13 +942,13 @@ test_that("KQL file details use each submitted source at most once", {
     )
   }
   file <- function(url, id = NULL) list(status = "Succeeded", url = url, sourceId = id)
-  expect_true(check(file(a))$complete)
-  expect_true(check(file(b), file(NULL, ids[1]))$complete)
-  expect_true(check(file(a), file(a), urls = c(a, a))$complete)
+  expect_true(check(file(a))[["complete"]])
+  expect_true(check(file(b), file(NULL, ids[1]))[["complete"]])
+  expect_true(check(file(a), file(a), urls = c(a, a))[["complete"]])
   expect_true(check(
     file("https://ACCOUNT.blob.core.windows.net/data/a%20b.csv?sv=1"),
     urls = c("abfss://data@account.dfs.core.windows.net/a%20b.csv;<redacted>", b)
-  )$complete)
+  )[["complete"]])
   expect_error(check(file(a), file(a)), class = "fabric_kql_ingestion_protocol_error")
   expect_error(check(file(a), file(NULL, ids[1])), class = "fabric_kql_ingestion_protocol_error")
   expect_error(check(file(b, ids[1])), class = "fabric_kql_ingestion_protocol_error")
@@ -973,8 +973,8 @@ test_that("KQL ingestion checks each reported result before confirming success",
     kusto_ingestion_status_record(payload, context)
   }
   ok <- list(sourceId = toupper(id), status = "succeeded", errorCode = "", failureStatus = NULL)
-  expect_true(check(ok)$complete)
-  expect_true(check(ok, list(sourceId = other, status = "Succeeded"))$complete)
+  expect_true(check(ok)[["complete"]])
+  expect_true(check(ok, list(sourceId = other, status = "Succeeded"))[["complete"]])
   expect_error(check(ok, ok), class = "fabric_kql_ingestion_protocol_error")
   for (bad in list(
     list(sourceId = id),
@@ -1022,20 +1022,20 @@ test_that("malformed preview status responses raise protocol errors", {
     class = "fabric_kql_ingestion_protocol_error"
   )
   unknown <- kusto_ingestion_test_status(succeeded = 1L)
-  unknown$status$Queued <- 1L
+  unknown[["status"]][["Queued"]] <- 1L
   error <- rlang::catch_cnd(kusto_ingestion_status_record(unknown, context))
   expect_s3_class(error, "fabric_kql_ingestion_protocol_error")
   expect_match(conditionMessage(error), "unknown nonzero category")
 
   duplicate <- kusto_ingestion_test_status(succeeded = 1L)
-  duplicate$status$succeeded <- 0L
+  duplicate[["status"]][["succeeded"]] <- 0L
   error <- rlang::catch_cnd(kusto_ingestion_status_record(duplicate, context))
   expect_s3_class(error, "fabric_kql_ingestion_protocol_error")
   expect_match(conditionMessage(error), "unique non-empty names")
 
   too_many <- kusto_ingestion_test_status(succeeded = 2L)
   expected_context <- context
-  expected_context$expected_count <- 1L
+  expected_context[["expected_count"]] <- 1L
   error <- rlang::catch_cnd(kusto_ingestion_status_record(
     too_many,
     expected_context
@@ -1044,19 +1044,19 @@ test_that("malformed preview status responses raise protocol errors", {
   expect_match(conditionMessage(error), "exceed the submitted blob count")
 
   incomplete <- kusto_ingestion_test_status(succeeded = 1L)
-  expected_context$expected_count <- 2L
+  expected_context[["expected_count"]] <- 2L
   status <- kusto_ingestion_status_record(incomplete, expected_context)
-  expect_false(status$complete)
-  expect_identical(status$state, "InProgress")
+  expect_false(status[["complete"]])
+  expect_identical(status[["state"]], "InProgress")
 
   future_zero <- kusto_ingestion_test_status(succeeded = 1L)
-  future_zero$status$FutureState <- 0L
+  future_zero[["status"]][["FutureState"]] <- 0L
   status <- kusto_ingestion_status_record(future_zero, context)
-  expect_true(status$complete)
-  expect_identical(status$counts[["FutureState"]], 0)
+  expect_true(status[["complete"]])
+  expect_identical(status[["counts"]][["FutureState"]], 0)
 
   missing_details <- kusto_ingestion_test_status(succeeded = 1L)
-  missing_details$details <- NULL
+  missing_details[["details"]] <- NULL
   expect_error(
     kusto_ingestion_status_record(
       missing_details,

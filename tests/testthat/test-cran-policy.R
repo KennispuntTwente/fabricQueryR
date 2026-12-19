@@ -1,8 +1,8 @@
 test_that("the check entry point keeps unit coverage and isolates external suites", {
   entry <- parse(test_path("..", "testthat.R"))
   runner <- new.env(parent = baseenv())
-  runner$library <- function(...) invisible(NULL)
-  runner$test_check <- function(package, ...) list(package = package, ...)
+  runner[["library"]] <- function(...) invisible(NULL)
+  runner[["test_check"]] <- function(package, ...) list(package = package, ...)
   cases <- c(
     "fabric_sql_connect",
     "fabric_jobs",
@@ -18,10 +18,10 @@ test_that("the check entry point keeps unit coverage and isolates external suite
   for (value in c(NA_character_, "false")) {
     withr::local_envvar(NOT_CRAN = value)
     args <- eval(entry, runner)
-    expect_identical(args$package, "fabricQueryR")
-    expect_identical(args$invert, TRUE)
+    expect_identical(args[["package"]], "fabricQueryR")
+    expect_identical(args[["invert"]], TRUE)
     expect_identical(
-      cases[!grepl(args$filter, cases)],
+      cases[!grepl(args[["filter"]], cases)],
       cases[seq_len(4L)]
     )
   }

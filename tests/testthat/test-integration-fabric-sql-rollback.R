@@ -7,14 +7,14 @@ test_that("Warehouse overwrite rolls back destructive SQL when loading fails", {
   warehouse_fixture <- fabric_test_manifest_item(manifest, "TestWarehouse")
   lakehouse_fixture <- fabric_test_manifest_item(manifest, "TestLakehouse")
   warehouse <- fabric_item(
-    manifest$workspace_id,
-    warehouse_fixture$id,
+    manifest[["workspace_id"]],
+    warehouse_fixture[["id"]],
     type = "Warehouse",
     token = token
   )
   staging_lakehouse <- fabric_item(
-    manifest$workspace_id,
-    lakehouse_fixture$id,
+    manifest[["workspace_id"]],
+    lakehouse_fixture[["id"]],
     type = "Lakehouse",
     token = token
   )
@@ -93,12 +93,12 @@ test_that("Warehouse overwrite rolls back destructive SQL when loading fails", {
         expect_identical(destructive_completed, TRUE)
         expect_identical(load_attempted, TRUE)
         expect_s3_class(error, "fabric_warehouse_write_error")
-        if (isTRUE(error$staging_retained)) {
+        if (isTRUE(error[["staging_retained"]])) {
           on.exit(
             fabric_onelake_delete(
-              manifest$workspace_id,
+              manifest[["workspace_id"]],
               staging_lakehouse,
-              error$staging_path,
+              error[["staging_path"]],
               recursive = TRUE,
               confirm = TRUE,
               token = token

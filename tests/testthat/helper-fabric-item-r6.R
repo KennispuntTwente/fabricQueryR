@@ -10,7 +10,7 @@ r6_test_record <- function(type = "Lakehouse", credential = NULL) {
     type = type
   )
   if (!workspace) {
-    record$workspaceId <- "22222222-2222-4222-8222-222222222222"
+    record[["workspaceId"]] <- "22222222-2222-4222-8222-222222222222"
   }
   fabric_r6_record(
     record,
@@ -32,8 +32,8 @@ local_r6_method_mocks <- function(function_names, calls, env = parent.frame()) {
     }
   })
   names(mocks) <- function_names
-  mocks$.package <- "fabricQueryR"
-  mocks$.env <- env
+  mocks[[".package"]] <- "fabricQueryR"
+  mocks[[".env"]] <- env
   do.call(testthat::local_mocked_bindings, mocks)
   invisible(NULL)
 }

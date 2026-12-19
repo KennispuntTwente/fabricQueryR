@@ -1,6 +1,22 @@
+test_that("Arrow data columns cannot mask table or schema members", {
+  skip_if_not_installed("arrow")
+  data <- data.frame(schema = 1:3, names = 4:6, fields = 7:9, num_rows = 10:12, Slice = 13:15)
+  table <- arrow::Table[["create"]](data)
+  prepared <- .fabric_parquet_prepare_data(table, "test")
+  expect_identical(prepared[["names"]], names(data))
+  expect_identical(as.data.frame(pbi_dax_arrow_tibble(table)), data)
+  directory <- withr::local_tempdir()
+  files <- .fabric_parquet_write_dataset(
+    prepared, directory, "snappy", target_file_size = 1024^2,
+    max_rows_per_file = 2, caller = "test", error_class = "fabric_arrow_error"
+  )
+  expect_length(files[["paths"]], 2L)
+  expect_identical(arrow::read_parquet(files[["paths"]][[1L]])[["Slice"]], 13:14)
+})
+
 test_that("Parquet staging writes batches and bounded files", {
   skip_if_not_installed("arrow")
-  table <- arrow::Table$create(value = 1:5)
+  table <- arrow::Table[["create"]](value = 1:5)
   path <- withr::local_tempfile(fileext = ".parquet")
   prepared <- .fabric_parquet_prepare_data(table, "test")
   written <- .fabric_parquet_write_stream(
@@ -10,8 +26,8 @@ test_that("Parquet staging writes batches and bounded files", {
     "test",
     "fabric_arrow_error"
   )
-  expect_equal(written$rows, 5)
-  expect_identical(arrow::read_parquet(path)$value, 1:5)
+  expect_equal(written[["rows"]], 5)
+  expect_identical(arrow::read_parquet(path)[["value"]], 1:5)
 
   directory <- withr::local_tempdir()
   prepared <- .fabric_parquet_prepare_data(table, "test")
@@ -24,10 +40,10 @@ test_that("Parquet staging writes batches and bounded files", {
     caller = "test",
     error_class = "fabric_arrow_error"
   )
-  expect_identical(files$rows_per_file, c(2, 2, 1))
+  expect_identical(files[["rows_per_file"]], c(2, 2, 1))
   expect_identical(
-    unlist(lapply(files$paths, function(path) {
-      arrow::read_parquet(path)$value
+    unlist(lapply(files[["paths"]], function(path) {
+      arrow::read_parquet(path)[["value"]]
     })),
     1:5
   )

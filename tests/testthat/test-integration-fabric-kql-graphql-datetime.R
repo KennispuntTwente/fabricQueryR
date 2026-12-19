@@ -4,16 +4,16 @@ test_that("KQL Parquet datetime precision is explicit and full precision can use
   fabric_test_require_package("arrow")
   token <- fabric_test_token_provider()
   database <- fabric_item(
-    manifest$workspace_id,
-    fabric_test_manifest_item(manifest, "TestKQLDatabase")$id,
+    manifest[["workspace_id"]],
+    fabric_test_manifest_item(manifest, "TestKQLDatabase")[["id"]],
     token = token
   )
   lake <- fabric_test_manifest_item(manifest, "TestLakehouse")
   root <- paste0("Files/fabricqueryr-datetime-", kusto_ingestion_source_id())
   withr::defer(try(
     fabric_onelake_delete(
-      manifest$workspace_id,
-      lake$id,
+      manifest[["workspace_id"]],
+      lake[["id"]],
       root,
       recursive = TRUE,
       confirm = TRUE,
@@ -36,9 +36,9 @@ test_that("KQL Parquet datetime precision is explicit and full precision can use
       query,
       destination = paste0(
         "https://onelake.dfs.fabric.microsoft.com/",
-        manifest$workspace_id,
+        manifest[["workspace_id"]],
         "/",
-        lake$id,
+        lake[["id"]],
         "/",
         path
       ),
@@ -46,22 +46,22 @@ test_that("KQL Parquet datetime precision is explicit and full precision can use
       token = token,
       timeout = 300
     )
-    expect_identical(exported$state, "Completed")
+    expect_identical(exported[["state"]], "Completed")
     files <- fabric_onelake_list(
-      manifest$workspace_id,
-      lake$id,
+      manifest[["workspace_id"]],
+      lake[["id"]],
       path,
       recursive = TRUE,
       token = token
     )
-    files <- files$path[!files$is_directory & grepl("[.]parquet$", files$path)]
+    files <- files[["path"]][!files[["is_directory"]] & grepl("[.]parquet$", files[["path"]])]
     expect_gt(length(files), 0L)
     columns <- lapply(files, function(file) {
       local <- tempfile(fileext = ".parquet")
       withr::defer(unlink(local))
       fabric_onelake_download(
-        manifest$workspace_id,
-        lake$id,
+        manifest[["workspace_id"]],
+        lake[["id"]],
         file,
         dest = local,
         token = token
@@ -69,18 +69,18 @@ test_that("KQL Parquet datetime precision is explicit and full precision can use
       table <- arrow::read_parquet(local, as_data_frame = FALSE)
       # Compare integer microseconds; POSIXct doubles cannot represent 100 ns.
       data.frame(
-        id = as.vector(table$id),
-        ticks = as.character(table$moment$cast(arrow::timestamp(
+        id = as.vector(table[["id"]]),
+        ticks = as.character(table[["moment"]][["cast"]](arrow::timestamp(
           "us"
-        ))$cast(arrow::int64())),
-        precise = as.vector(table$precise)
+        ))[["cast"]](arrow::int64())),
+        precise = as.vector(table[["precise"]])
       )
     })
     rows <- do.call(rbind, columns)
-    rows <- rows[order(rows$id), ]
-    expect_identical(rows$id, 1:4)
+    rows <- rows[order(rows[["id"]]), ]
+    expect_identical(rows[["id"]], 1:4)
     expect_identical(
-      rows$ticks,
+      rows[["ticks"]],
       if (identical(precision, "microsecond")) {
         c(
           "1789520523123000",
@@ -93,7 +93,7 @@ test_that("KQL Parquet datetime precision is explicit and full precision can use
       }
     )
     expect_identical(
-      rows$precise,
+      rows[["precise"]],
       c(
         "2026-09-16 01:02:03.1230000",
         "2026-09-16 01:02:03.1234560",

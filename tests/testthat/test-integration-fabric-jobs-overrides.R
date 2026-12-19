@@ -5,12 +5,12 @@ test_that("on-demand Spark overrides execute the requested file and arguments", 
   lakehouse <- fabric_test_manifest_item(manifest, "TestLakehouse")
   spark <- fabric_test_manifest_item(manifest, "TestSparkJob")
   environment <- fabric_item(
-    manifest$workspace_id,
+    manifest[["workspace_id"]],
     "TestEnvironment",
     type = "Environment",
     token = token
   )
-  item <- fabric_item(manifest$workspace_id, spark$id, token = token)
+  item <- fabric_item(manifest[["workspace_id"]], spark[["id"]], token = token)
   folder <- paste0(
     "Files/fabricqueryr_job_override_",
     .fabric_lakehouse_staging_id()
@@ -18,17 +18,17 @@ test_that("on-demand Spark overrides execute the requested file and arguments", 
   marker <- basename(folder)
   uri <- paste0(
     "abfss://",
-    manifest$workspace_id,
+    manifest[["workspace_id"]],
     "@onelake.dfs.fabric.microsoft.com/",
-    lakehouse$id,
+    lakehouse[["id"]],
     "/",
     folder
   )
   on.exit(
     try(
       fabric_onelake_delete(
-        manifest$workspace_id,
-        lakehouse$id,
+        manifest[["workspace_id"]],
+        lakehouse[["id"]],
         folder,
         recursive = TRUE,
         confirm = TRUE,
@@ -49,15 +49,15 @@ test_that("on-demand Spark overrides execute the requested file and arguments", 
     sep = "\n"
   )
   fabric_onelake_upload(
-    manifest$workspace_id,
-    lakehouse$id,
+    manifest[["workspace_id"]],
+    lakehouse[["id"]],
     paste0(folder, "/override.py"),
     source = charToRaw(script),
     token = token
   )
   fabric_onelake_upload(
-    manifest$workspace_id,
-    lakehouse$id,
+    manifest[["workspace_id"]],
+    lakehouse[["id"]],
     paste0(folder, "/fabricqueryr_dependency.py"),
     source = testthat::test_path("..", "fixtures", "job-dependency.py"),
     token = token
@@ -66,7 +66,7 @@ test_that("on-demand Spark overrides execute the requested file and arguments", 
     list(
       referenceType = "ById",
       itemId = id,
-      workspaceId = manifest$workspace_id
+      workspaceId = manifest[["workspace_id"]]
     )
   }
   job <- fabric_job_run(
@@ -75,30 +75,30 @@ test_that("on-demand Spark overrides execute the requested file and arguments", 
       executableFile = paste0(uri, "/override.py"),
       additionalLibraryUris = paste0(uri, "/fabricqueryr_dependency.py"),
       commandLineArguments = paste(marker, paste0(uri, "/result")),
-      defaultLakehouseId = reference(lakehouse$id),
-      environmentId = reference(environment$id)
+      defaultLakehouseId = reference(lakehouse[["id"]]),
+      environmentId = reference(environment[["id"]])
     ),
     token = token
   )
   on.exit(try(fabric_job_cancel(job), silent = TRUE), add = TRUE)
   completed <- fabric_job_wait(job, timeout = 1200, cancel_on_timeout = TRUE)
-  expect_identical(completed$status, "Completed")
+  expect_identical(completed[["status"]], "Completed")
   files <- fabric_onelake_list(
-    manifest$workspace_id,
-    lakehouse$id,
+    manifest[["workspace_id"]],
+    lakehouse[["id"]],
     paste0(folder, "/result"),
     token = token
   )
-  parts <- files$path[grepl("/part-.*[.]json$", files$path)]
+  parts <- files[["path"]][grepl("/part-.*[.]json$", files[["path"]])]
   expect_length(parts, 1L)
   observed <- jsonlite::fromJSON(rawToChar(fabric_onelake_download(
-    manifest$workspace_id,
-    lakehouse$id,
+    manifest[["workspace_id"]],
+    lakehouse[["id"]],
     parts[[1L]],
     token = token
   )))
-  expect_identical(observed$marker, marker)
-  expect_identical(observed$value, 17L)
+  expect_identical(observed[["marker"]], marker)
+  expect_identical(observed[["value"]], 17L)
 })
 
 test_that("Notebook runs apply an attached Environment and Spark properties", {
@@ -106,7 +106,7 @@ test_that("Notebook runs apply an attached Environment and Spark properties", {
   token <- fabric_test_token_provider()
   notebook <- fabric_test_manifest_item(manifest, "JobFixtures")
   environment <- fabric_item(
-    manifest$workspace_id,
+    manifest[["workspace_id"]],
     "TestEnvironment",
     type = "Environment",
     token = token
@@ -116,20 +116,20 @@ test_that("Notebook runs apply an attached Environment and Spark properties", {
     list(
       referenceType = "ById",
       itemId = id,
-      workspaceId = manifest$workspace_id
+      workspaceId = manifest[["workspace_id"]]
     )
   }
   marker <- paste0("environment_", .fabric_lakehouse_staging_id())
   job <- fabric_job_run(
-    notebook$id,
-    workspace = manifest$workspace_id,
+    notebook[["id"]],
+    workspace = manifest[["workspace_id"]],
     item_type = "Notebook",
     parameters = list(mode = "configuration", marker = marker),
     execution_data = list(
       compute = "Spark",
       computeConfiguration = list(
-        defaultLakehouse = reference(lakehouse$id),
-        attachedEnvironment = reference(environment$id),
+        defaultLakehouse = reference(lakehouse[["id"]]),
+        attachedEnvironment = reference(environment[["id"]]),
         sparkProperties = list(list(
           key = "spark.sql.shuffle.partitions",
           value = "2"
@@ -145,13 +145,13 @@ test_that("Notebook runs apply an attached Environment and Spark properties", {
     cancel_on_timeout = TRUE,
     notebook_details = TRUE
   )
-  expect_identical(completed$status, "Completed")
-  observed <- jsonlite::fromJSON(completed$exit_value)
-  expect_identical(observed$marker, marker)
-  expect_identical(observed$shuffle_partitions, "2")
-  expect_identical(observed$environment_broadcast_timeout, "301")
-  expect_identical(observed$lakehouse_id, lakehouse$id)
-  expect_identical(observed$row_count, 3L)
+  expect_identical(completed[["status"]], "Completed")
+  observed <- jsonlite::fromJSON(completed[["exit_value"]])
+  expect_identical(observed[["marker"]], marker)
+  expect_identical(observed[["shuffle_partitions"]], "2")
+  expect_identical(observed[["environment_broadcast_timeout"]], "301")
+  expect_identical(observed[["lakehouse_id"]], lakehouse[["id"]])
+  expect_identical(observed[["row_count"]], 3L)
 })
 
 test_that("Python notebook code runs with Jupyter compute", {
@@ -159,7 +159,7 @@ test_that("Python notebook code runs with Jupyter compute", {
   token <- fabric_test_token_provider()
   credential <- fabric_credential(token = token)
   name <- paste0("fabricqueryr_jupyter_", .fabric_lakehouse_staging_id())
-  base <- paste0(.fabric_api_base, "/workspaces/", manifest$workspace_id)
+  base <- paste0(.fabric_api_base, "/workspaces/", manifest[["workspace_id"]])
   cell <- function(source, parameter = FALSE) {
     list(
       cell_type = "code",
@@ -218,20 +218,20 @@ test_that("Python notebook code runs with Jupyter compute", {
     credential,
     result_expected = TRUE
   )
-  fixture <- fabric_operation_result(operation, timeout = 600)$value
+  fixture <- fabric_operation_result(operation, timeout = 600)[["value"]]
   on.exit(
     .httr2_perform(
-      httr2::request(paste0(base, "/items/", fixture$id)) |>
+      httr2::request(paste0(base, "/items/", fixture[["id"]])) |>
         httr2::req_method("DELETE"),
       credential = credential,
-      audience = .fabric_audience$fabric
+      audience = .fabric_audience[["fabric"]]
     ),
     add = TRUE
   )
   marker <- paste0("jupyter_", .fabric_lakehouse_staging_id())
   job <- fabric_job_run(
-    fixture$id,
-    workspace = manifest$workspace_id,
+    fixture[["id"]],
+    workspace = manifest[["workspace_id"]],
     item_type = "Notebook",
     parameters = list(marker = marker),
     execution_data = list(
@@ -247,9 +247,9 @@ test_that("Python notebook code runs with Jupyter compute", {
     cancel_on_timeout = TRUE,
     notebook_details = TRUE
   )
-  expect_identical(completed$status, "Completed")
+  expect_identical(completed[["status"]], "Completed")
   expect_identical(
-    completed$exit_value,
+    completed[["exit_value"]],
     paste0("fabricqueryr-job-success:", marker)
   )
 })

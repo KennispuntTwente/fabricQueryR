@@ -35,30 +35,30 @@ test_that("partition and PartialBatch refreshes preserve untargeted partition da
     )
   )
   model <- fabric_test_marker_model(
-    manifest$workspace_id,
+    manifest[["workspace_id"]],
     fabric_test_token_provider(),
     definition
   )
   read <- function() {
-    model$dax_query("EVALUATE 'Marker' ORDER BY 'Marker'[partition]")
+    model[["dax_query"]]("EVALUATE 'Marker' ORDER BY 'Marker'[partition]")
   }
-  model$refresh_wait(
-    model$refresh(mode = "enhanced", type = "Full"),
+  model[["refresh_wait"]](
+    model[["refresh"]](mode = "enhanced", type = "Full"),
     timeout = 600
   )
   before <- read()
   expect_equal(nrow(before), 2L)
   for (commit in c("Transactional", "PartialBatch")) {
     Sys.sleep(2)
-    job <- model$refresh(
+    job <- model[["refresh"]](
       mode = "enhanced",
       type = "Full",
       commit_mode = commit,
       objects = list(list(table = "Marker", partition = "Current")),
       apply_refresh_policy = FALSE
     )
-    completed <- model$refresh_wait(job, timeout = 600)
-    expect_true(completed$state %in% c("Completed", "CompletedWithWarnings"))
+    completed <- model[["refresh_wait"]](job, timeout = 600)
+    expect_true(completed[["state"]] %in% c("Completed", "CompletedWithWarnings"))
     after <- read()
     expect_equal(nrow(after), 2L)
     expect_identical(after[[2L]][[2L]], before[[2L]][[2L]])
@@ -91,28 +91,28 @@ test_that("failed enhanced refreshes expose diagnostics and typed wait errors", 
     )
   )
   model <- fabric_test_marker_model(
-    manifest$workspace_id,
+    manifest[["workspace_id"]],
     fabric_test_token_provider(),
     definition
   )
-  job <- model$refresh(mode = "enhanced", type = "Full", retry_count = 0L)
-  failed <- model$refresh_wait(job, timeout = 600, error_on_failure = FALSE)
-  expect_identical(failed$state, "Failed")
-  expect_identical(failed$id, job$id)
-  expect_true(length(failed$attempts) >= 1L)
+  job <- model[["refresh"]](mode = "enhanced", type = "Full", retry_count = 0L)
+  failed <- model[["refresh_wait"]](job, timeout = 600, error_on_failure = FALSE)
+  expect_identical(failed[["state"]], "Failed")
+  expect_identical(failed[["id"]], job[["id"]])
+  expect_true(length(failed[["attempts"]]) >= 1L)
   expect_match(
-    jsonlite::toJSON(failed$raw, auto_unbox = TRUE),
+    jsonlite::toJSON(failed[["raw"]], auto_unbox = TRUE),
     "FABRICQUERYR_INTENTIONAL_REFRESH_FAILURE",
     fixed = TRUE
   )
   error <- expect_error(
-    model$refresh_wait(job, timeout = 60),
+    model[["refresh_wait"]](job, timeout = 60),
     class = "fabric_pbi_refresh_failed"
   )
-  expect_identical(error$refresh_status$state, "Failed")
-  history <- model$refresh_history(top = 10L)
-  entry <- Filter(function(entry) identical(entry$id, job$id), history)[[1L]]
-  expect_identical(entry$state, "Failed")
+  expect_identical(error[["refresh_status"]][["state"]], "Failed")
+  history <- model[["refresh_history"]](top = 10L)
+  entry <- Filter(function(entry) identical(entry[["id"]], job[["id"]]), history)[[1L]]
+  expect_identical(entry[["state"]], "Failed")
 })
 
 test_that("incremental refresh applies the effective date to partition windows", {
@@ -166,20 +166,20 @@ test_that("incremental refresh applies the effective date to partition windows",
     )
   )
   model <- fabric_test_marker_model(
-    manifest$workspace_id,
+    manifest[["workspace_id"]],
     fabric_test_token_provider(),
     definition
   )
   for (date in c("2026-01-03", "2026-01-04")) {
-    job <- model$refresh(
+    job <- model[["refresh"]](
       mode = "enhanced",
       type = "Full",
       apply_refresh_policy = TRUE,
       effective_date = as.Date(date),
       objects = "Window"
     )
-    model$refresh_wait(job, timeout = 600)
-    rows <- model$dax_query("EVALUATE 'Window' ORDER BY 'Window'[id]")
+    model[["refresh_wait"]](job, timeout = 600)
+    rows <- model[["dax_query"]]("EVALUATE 'Window' ORDER BY 'Window'[id]")
     # Fabric includes the current effective day as well as the historical window.
     expect_equal(as.integer(rows[[2L]]), if (date == "2026-01-03") 1:3 else 2:3)
   }

@@ -23,9 +23,9 @@ test_that("discovered models retain automatic identity for default refresh", {
       c("fabric_item", "list"),
       credential
     )
-    refresh <- model$refresh()
+    refresh <- model[["refresh"]]()
     expect_s3_class(refresh, "fabric_pbi_refresh")
-    expect_identical(refresh$mode, "standard")
+    expect_identical(refresh[["mode"]], "standard")
   }
   expect_equal(payloads[[1L]], list(notifyOption = "NoNotification"))
   expect_length(payloads[[2L]], 0L)
@@ -37,8 +37,8 @@ test_that("service-principal standard refresh uses the RequestId header", {
     .httr2_perform = function(req, ...) {
       requests[[length(requests) + 1L]] <<- list(req = req, args = list(...))
       httr2::new_response(
-        method = req$method,
-        url = req$url,
+        method = req[["method"]],
+        url = req[["url"]],
         status_code = 202L,
         headers = list(RequestId = pbi_refresh_id, `Retry-After` = "7"),
         body = charToRaw("")
@@ -54,17 +54,17 @@ test_that("service-principal standard refresh uses the RequestId header", {
   )
 
   expect_s3_class(refresh, "fabric_pbi_refresh")
-  expect_identical(refresh$id, pbi_refresh_id)
-  expect_identical(refresh$mode, "standard")
-  expect_identical(refresh$workspace_id, pbi_refresh_workspace_id)
-  expect_identical(refresh$dataset_id, pbi_refresh_dataset_id)
-  expect_identical(refresh$retry_after, 7)
+  expect_identical(refresh[["id"]], pbi_refresh_id)
+  expect_identical(refresh[["mode"]], "standard")
+  expect_identical(refresh[["workspace_id"]], pbi_refresh_workspace_id)
+  expect_identical(refresh[["dataset_id"]], pbi_refresh_dataset_id)
+  expect_identical(refresh[["retry_after"]], 7)
   expect_length(requests, 1L)
   submission <- requests[[1L]]
-  expect_identical(submission$req$method, "POST")
-  expect_false(submission$args$idempotent)
+  expect_identical(submission[["req"]][["method"]], "POST")
+  expect_false(submission[["args"]][["idempotent"]])
   expect_match(
-    submission$req$url,
+    submission[["req"]][["url"]],
     paste0(
       "/groups/",
       pbi_refresh_workspace_id,
@@ -74,8 +74,8 @@ test_that("service-principal standard refresh uses the RequestId header", {
     ),
     fixed = TRUE
   )
-  expect_identical(submission$req$body$type, "raw")
-  expect_length(submission$req$body$data, 0L)
+  expect_identical(submission[["req"]][["body"]][["type"]], "raw")
+  expect_length(submission[["req"]][["body"]][["data"]], 0L)
 })
 
 test_that("standard refresh defaults follow the known principal type", {
@@ -185,8 +185,8 @@ test_that("delegated standard refresh serializes its required notification", {
     .httr2_perform = function(req, ...) {
       request <<- req
       httr2::new_response(
-        method = req$method,
-        url = req$url,
+        method = req[["method"]],
+        url = req[["url"]],
         status_code = 202L,
         headers = list(RequestId = pbi_refresh_id),
         body = charToRaw("")
@@ -201,8 +201,8 @@ test_that("delegated standard refresh serializes its required notification", {
     api_base = "https://powerbi.test/v1.0/myorg"
   )
 
-  expect_identical(request$body$type, "json")
-  expect_equal(request$body$data, list(notifyOption = "NoNotification"))
+  expect_identical(request[["body"]][["type"]], "json")
+  expect_equal(request[["body"]][["data"]], list(notifyOption = "NoNotification"))
 })
 
 test_that("enhanced refresh builds documented processing controls", {
@@ -211,7 +211,7 @@ test_that("enhanced refresh builds documented processing controls", {
   local_mocked_bindings(
     .pbi_refresh_request = function(method, request_url, credential, ...) {
       args <- list(...)
-      payload <<- args$payload
+      payload <<- args[["payload"]]
       url <<- request_url
       list(
         status_code = 202L,
@@ -242,7 +242,7 @@ test_that("enhanced refresh builds documented processing controls", {
     api_base = "https://powerbi.test/v1.0/myorg"
   )
 
-  expect_identical(refresh$mode, "enhanced")
+  expect_identical(refresh[["mode"]], "enhanced")
   expect_equal(
     payload,
     list(
@@ -275,8 +275,8 @@ test_that("named enhanced refresh objects serialize as arrays", {
     .httr2_perform = function(req, ...) {
       requests[[length(requests) + 1L]] <<- req
       httr2::new_response(
-        method = req$method,
-        url = req$url,
+        method = req[["method"]],
+        url = req[["url"]],
         status_code = 202L,
         headers = list(RequestId = pbi_refresh_id),
         body = charToRaw("")
@@ -306,7 +306,7 @@ test_that("named enhanced refresh objects serialize as arrays", {
   encoded <- vapply(
     requests,
     function(req) {
-      jsonlite::toJSON(req$body$data, auto_unbox = TRUE, null = "null")
+      jsonlite::toJSON(req[["body"]][["data"]], auto_unbox = TRUE, null = "null")
     },
     character(1)
   )
@@ -314,7 +314,7 @@ test_that("named enhanced refresh objects serialize as arrays", {
   lengths <- vapply(
     encoded,
     function(body) {
-      length(jsonlite::fromJSON(body, simplifyVector = FALSE)$objects)
+      length(jsonlite::fromJSON(body, simplifyVector = FALSE)[["objects"]])
     },
     integer(1)
   )
@@ -344,15 +344,15 @@ test_that("automatic mode infers enhanced and My Workspace routes", {
     api_base = "https://powerbi.test/v1.0/myorg"
   )
 
-  expect_identical(refresh$mode, "enhanced")
-  expect_true(refresh$my_workspace)
+  expect_identical(refresh[["mode"]], "enhanced")
+  expect_true(refresh[["my_workspace"]])
   expect_match(
-    call$url,
+    call[["url"]],
     paste0("/myorg/datasets/", pbi_refresh_dataset_id, "/refreshes"),
     fixed = TRUE
   )
   expect_equal(
-    call$payload$objects,
+    call[["payload"]][["objects"]],
     list(list(table = "Facts"), list(table = "Calendar"))
   )
 })
@@ -471,7 +471,7 @@ test_that("refresh payload validation enforces Power BI contracts", {
     NULL,
     NULL
   )
-  expect_equal(defaults$payload, list(type = "Automatic"))
+  expect_equal(defaults[["payload"]], list(type = "Automatic"))
 
   partial_batch <- .pbi_refresh_payload(
     "enhanced",
@@ -485,14 +485,14 @@ test_that("refresh payload validation enforces Power BI contracts", {
     NULL,
     NULL
   )
-  expect_identical(partial_batch$payload$applyRefreshPolicy, FALSE)
+  expect_identical(partial_batch[["payload"]][["applyRefreshPolicy"]], FALSE)
 })
 
 test_that("refresh history requires the requestId field", {
   withr::local_options(list(warnPartialMatchDollar = TRUE))
   row <- list(requestIdentifier = pbi_refresh_id)
   expect_error(.pbi_refresh_history_id(row), class = "fabric_pbi_refresh_protocol_error")
-  row$requestId <- operation_test_id
+  row[["requestId"]] <- operation_test_id
   expect_identical(.pbi_refresh_history_id(row), operation_test_id)
 })
 
@@ -583,8 +583,8 @@ test_that("request encoding preserves arrays and sends empty standard bodies", {
         list(`x-ms-request-id` = pbi_refresh_id)
       }
       httr2::new_response(
-        method = req$method,
-        url = req$url,
+        method = req[["method"]],
+        url = req[["url"]],
         status_code = 202L,
         headers = response_headers,
         body = charToRaw("")
@@ -609,17 +609,17 @@ test_that("request encoding preserves arrays and sends empty standard bodies", {
 
   first <- requests[[1L]]
   encoded <- jsonlite::toJSON(
-    first$req$body$data,
-    auto_unbox = first$req$body$params$auto_unbox,
-    null = first$req$body$params$null
+    first[["req"]][["body"]][["data"]],
+    auto_unbox = first[["req"]][["body"]][["params"]][["auto_unbox"]],
+    null = first[["req"]][["body"]][["params"]][["null"]]
   )
   expect_match(encoded, '"objects":\\[\\{"table":"Facts"\\}\\]')
-  expect_false(first$args$idempotent)
-  expect_identical(first$args$audience, .fabric_audience$power_bi)
-  expect_identical(response$request_id, pbi_refresh_id)
-  expect_identical(empty_response$request_id, pbi_refresh_id)
-  expect_identical(requests[[2L]]$req$body$type, "raw")
-  expect_length(requests[[2L]]$req$body$data, 0L)
+  expect_false(first[["args"]][["idempotent"]])
+  expect_identical(first[["args"]][["audience"]], .fabric_audience[["power_bi"]])
+  expect_identical(response[["request_id"]], pbi_refresh_id)
+  expect_identical(empty_response[["request_id"]], pbi_refresh_id)
+  expect_identical(requests[[2L]][["req"]][["body"]][["type"]], "raw")
+  expect_length(requests[[2L]][["req"]][["body"]][["data"]], 0L)
 })
 
 test_that("attempt completion inference agrees with its parsed end time", {
@@ -627,13 +627,13 @@ test_that("attempt completion inference agrees with its parsed end time", {
   end <- "2026-08-13T08:02:00Z"
   for (value in list(NULL, "")) {
     attempt <- .pbi_refresh_attempt(list(startTime = start, endTime = value))
-    expect_identical(attempt$status, "InProgress")
-    expect_null(attempt$end_time)
+    expect_identical(attempt[["status"]], "InProgress")
+    expect_null(attempt[["end_time"]])
   }
   completed <- .pbi_refresh_attempt(list(startTime = start, endTime = end))
-  expect_identical(completed$status, "Completed")
+  expect_identical(completed[["status"]], "Completed")
   expect_equal(
-    completed$end_time,
+    completed[["end_time"]],
     as.POSIXct(end, format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
   )
   for (value in list(NULL, "", end)) {
@@ -642,15 +642,15 @@ test_that("attempt completion inference agrees with its parsed end time", {
       endTime = value,
       serviceExceptionJson = '{"errorCode":"Transient","errorDescription":"Failure"}'
     ))
-    expect_identical(failed$status, "Failed")
+    expect_identical(failed[["status"]], "Failed")
   }
   explicit <- .pbi_refresh_attempt(list(
     startTime = start,
     endTime = "",
     status = "Cancelled"
   ))
-  expect_identical(explicit$status, "Cancelled")
-  expect_null(explicit$end_time)
+  expect_identical(explicit[["status"]], "Cancelled")
+  expect_null(explicit[["end_time"]])
 })
 
 test_that("history normalizes attempts, errors, times, and detail links", {
@@ -707,17 +707,17 @@ test_that("history normalizes attempts, errors, times, and detail links", {
   expect_length(history, 1L)
   detail <- history[[1L]]
   expect_s3_class(detail, "fabric_pbi_refresh_detail")
-  expect_identical(detail$state, "Failed")
-  expect_s3_class(detail$start_time, "POSIXct")
-  expect_identical(format(detail$start_time, tz = "UTC"), "2026-08-13 08:00:00")
-  expect_length(detail$attempts, 2L)
-  expect_identical(detail$attempts[[1L]]$status, "Failed")
-  expect_identical(detail$attempts[[1L]]$service_error$errorCode, "Transient")
-  expect_identical(detail$attempts[[2L]]$status, "Completed")
-  expect_identical(detail$service_error$errorCode, "ModelRefreshFailed")
-  expect_true(detail$raw$futureField$retained)
+  expect_identical(detail[["state"]], "Failed")
+  expect_s3_class(detail[["start_time"]], "POSIXct")
+  expect_identical(format(detail[["start_time"]], tz = "UTC"), "2026-08-13 08:00:00")
+  expect_length(detail[["attempts"]], 2L)
+  expect_identical(detail[["attempts"]][[1L]][["status"]], "Failed")
+  expect_identical(detail[["attempts"]][[1L]][["service_error"]][["errorCode"]], "Transient")
+  expect_identical(detail[["attempts"]][[2L]][["status"]], "Completed")
+  expect_identical(detail[["service_error"]][["errorCode"]], "ModelRefreshFailed")
+  expect_true(detail[["raw"]][["futureField"]][["retained"]])
   expect_match(
-    detail$details_url,
+    detail[["details_url"]],
     paste0(
       "/groups/",
       pbi_refresh_workspace_id,
@@ -728,9 +728,9 @@ test_that("history normalizes attempts, errors, times, and detail links", {
     ),
     fixed = TRUE
   )
-  expect_identical(detail$refresh$mode, "enhanced")
-  expect_identical(call$method, "GET")
-  expect_match(call$url, "%24top=5")
+  expect_identical(detail[["refresh"]][["mode"]], "enhanced")
+  expect_identical(call[["method"]], "GET")
+  expect_match(call[["url"]], "%24top=5")
 })
 
 test_that("history preserves an ended refresh with unknown status", {
@@ -757,10 +757,10 @@ test_that("history preserves an ended refresh with unknown status", {
     history = TRUE
   )
 
-  expect_identical(ended$state, "Unknown")
-  expect_s3_class(ended$end_time, "POSIXct")
-  expect_identical(active$state, "InProgress")
-  expect_identical(empty_end$state, "InProgress")
+  expect_identical(ended[["state"]], "Unknown")
+  expect_s3_class(ended[["end_time"]], "POSIXct")
+  expect_identical(active[["state"]], "InProgress")
+  expect_identical(empty_end[["state"]], "InProgress")
 })
 
 test_that("detail states preserve queue, warning, cancellation, and timeout", {
@@ -790,13 +790,13 @@ test_that("detail states preserve queue, warning, cancellation, and timeout", {
     200L
   )
 
-  expect_identical(queued$state, "Queued")
-  expect_false(queued$terminal)
-  expect_identical(warning$state, "CompletedWithWarnings")
-  expect_true(warning$has_warnings)
-  expect_identical(cancelled$state, "Cancelled")
-  expect_identical(timed_out$state, "TimedOut")
-  expect_true(timed_out$terminal)
+  expect_identical(queued[["state"]], "Queued")
+  expect_false(queued[["terminal"]])
+  expect_identical(warning[["state"]], "CompletedWithWarnings")
+  expect_true(warning[["has_warnings"]])
+  expect_identical(cancelled[["state"]], "Cancelled")
+  expect_identical(timed_out[["state"]], "TimedOut")
+  expect_true(timed_out[["terminal"]])
 })
 
 test_that("status accepts handles and raw request IDs", {
@@ -832,9 +832,9 @@ test_that("status accepts handles and raw request IDs", {
     .sleep = function(seconds) NULL
   )
 
-  expect_identical(from_handle$state, "InProgress")
-  expect_identical(from_handle$retry_after, 4)
-  expect_identical(from_id$state, "InProgress")
+  expect_identical(from_handle[["state"]], "InProgress")
+  expect_identical(from_handle[["retry_after"]], 4)
+  expect_identical(from_id[["state"]], "InProgress")
   expect_length(calls, 2L)
   expect_true(all(grepl(pbi_refresh_id, calls, fixed = TRUE)))
   expect_error(
@@ -910,11 +910,11 @@ test_that("standard refresh uses request details when they are available", {
     .sleep = function(seconds) NULL
   )
 
-  expect_identical(detail$state, "Completed")
-  expect_identical(detail$refresh_type, "OnDemand")
-  expect_identical(call$method, "GET")
-  expect_true(call$args$idempotent)
-  expect_match(call$url, paste0("/refreshes/", pbi_refresh_id), fixed = TRUE)
+  expect_identical(detail[["state"]], "Completed")
+  expect_identical(detail[["refresh_type"]], "OnDemand")
+  expect_identical(call[["method"]], "GET")
+  expect_true(call[["args"]][["idempotent"]])
+  expect_match(call[["url"]], paste0("/refreshes/", pbi_refresh_id), fixed = TRUE)
 })
 
 test_that("unsupported standard details fall back to collection history", {
@@ -950,8 +950,8 @@ test_that("unsupported standard details fall back to collection history", {
     .sleep = function(seconds) NULL
   )
 
-  expect_identical(detail$state, "InProgress")
-  expect_identical(detail$refresh_type, "ViaApi")
+  expect_identical(detail[["state"]], "InProgress")
+  expect_identical(detail[["refresh_type"]], "ViaApi")
   expect_length(calls, 2L)
   expect_match(calls[[1L]], paste0("/refreshes/", pbi_refresh_id), fixed = TRUE)
   expect_match(calls[[2L]], "/refreshes$", perl = TRUE)
@@ -994,8 +994,8 @@ test_that("raw standard refresh IDs resolve through collection history", {
     .sleep = function(seconds) NULL
   )
 
-  expect_identical(detail$state, "Completed")
-  expect_identical(detail$refresh$mode, "standard")
+  expect_identical(detail[["state"]], "Completed")
+  expect_identical(detail[["refresh"]][["mode"]], "standard")
   expect_length(calls, 2L)
   expect_identical(vapply(calls, `[[`, character(1), "method"), c("GET", "GET"))
 })
@@ -1042,7 +1042,7 @@ test_that("raw refresh fallback preserves non-availability HTTP errors", {
   ))
 
   expect_s3_class(condition, "fabric_http_error")
-  expect_identical(condition$status, 503L)
+  expect_identical(condition[["status"]], 503L)
   expect_identical(calls, 1L)
 })
 
@@ -1090,7 +1090,7 @@ test_that("standard refresh wait retries missing history until completion", {
     .now = function() now
   )
 
-  expect_identical(detail$state, "Completed")
+  expect_identical(detail[["state"]], "Completed")
   expect_identical(item_calls, 3L)
   expect_identical(history_calls, 3L)
 })
@@ -1161,8 +1161,8 @@ test_that("wait observes active attempts and returns completion", {
     .now = function() now
   )
 
-  expect_identical(result$state, "Completed")
-  expect_identical(result$number_of_attempts, 2L)
+  expect_identical(result[["state"]], "Completed")
+  expect_identical(result[["number_of_attempts"]], 2L)
   expect_identical(index, 3L)
 })
 
@@ -1199,14 +1199,14 @@ test_that("wait rejects a completion response received after its deadline", {
 
   expect_identical(seen_deadline, started + 1)
   expect_equal(elapsed, 10 + .fabric_pbi_refresh_poll_floor)
-  expect_identical(error$last_status$state, "Completed")
+  expect_identical(error[["last_status"]][["state"]], "Completed")
 })
 
 test_that("wait rejects service retry delays beyond its deadline", {
   calls <- 0L
   now <- as.POSIXct("2026-08-13 08:00:00", tz = "UTC")
   refresh <- pbi_refresh_test_handle()
-  refresh$api_base <- "https://api.powerbi.com/v1.0/myorg"
+  refresh[["api_base"]] <- "https://api.powerbi.com/v1.0/myorg"
   httr2::local_mocked_responses(function(req) {
     calls <<- calls + 1L
     json_response(429L, headers = list("retry-after" = "30"))
@@ -1226,10 +1226,10 @@ test_that("wait rejects service retry delays beyond its deadline", {
   )
 
   expect_identical(calls, 1L)
-  expect_s3_class(error$parent, "fabric_http_deadline_error")
-  expect_equal(error$parent$retry_after, 30)
+  expect_s3_class(error[["parent"]], "fabric_http_deadline_error")
+  expect_equal(error[["parent"]][["retry_after"]], 30)
   expect_equal(
-    error$parent$remaining,
+    error[["parent"]][["remaining"]],
     1 - .fabric_pbi_refresh_poll_floor,
     tolerance = 1e-6
   )
@@ -1248,7 +1248,7 @@ test_that("status to wait preserves the latest unelapsed Retry-After", {
     )
   })
   handle <- pbi_refresh_test_handle()
-  handle$next_poll_at <- NULL
+  handle[["next_poll_at"]] <- NULL
   status <- fabric_pbi_refresh_status(
     handle,
     .now = function() now
@@ -1265,8 +1265,8 @@ test_that("status to wait preserves the latest unelapsed Retry-After", {
   )
   expect_equal(slept, 10)
   expect_identical(calls, 2L)
-  expect_identical(result$state, "Completed")
-  expect_null(result$refresh$next_poll_at)
+  expect_identical(result[["state"]], "Completed")
+  expect_null(result[["refresh"]][["next_poll_at"]])
 })
 
 test_that("wait sleeps only the unelapsed submission Retry-After", {
@@ -1275,8 +1275,8 @@ test_that("wait sleeps only the unelapsed submission Retry-After", {
   submitted <- as.POSIXct("2026-08-13 08:00:00", tz = "UTC")
   now <- submitted + 50
   handle <- pbi_refresh_test_handle(retry_after = 60)
-  handle$submitted_at <- submitted
-  handle$next_poll_at <- submitted + 60
+  handle[["submitted_at"]] <- submitted
+  handle[["next_poll_at"]] <- submitted + 60
   local_mocked_bindings(
     .pbi_refresh_request = function(...) {
       requested <<- requested + 1L
@@ -1300,7 +1300,7 @@ test_that("wait sleeps only the unelapsed submission Retry-After", {
     .now = function() now
   )
 
-  expect_identical(result$state, "Completed")
+  expect_identical(result[["state"]], "Completed")
   expect_equal(slept, 10)
   expect_identical(requested, 1L)
 })
@@ -1367,7 +1367,7 @@ test_that("client wait timeout is distinct and can cancel", {
     ),
     class = "fabric_pbi_refresh_wait_timeout"
   )
-  expect_identical(error$cancel_accepted, TRUE)
+  expect_identical(error[["cancel_accepted"]], TRUE)
   expect_identical(cancel_calls, 1L)
   expect_identical(cancel_deadline, started + 6)
 })
@@ -1398,7 +1398,7 @@ test_that("wait rejects unknown future states without polling forever", {
     ),
     class = "fabric_pbi_refresh_unknown_status"
   )
-  expect_identical(condition$refresh_status$state, "FutureState")
+  expect_identical(condition[["refresh_status"]][["state"]], "FutureState")
 })
 
 test_that("cancel uses the request-specific DELETE route", {
@@ -1418,18 +1418,18 @@ test_that("cancel uses the request-specific DELETE route", {
 
   result <- withVisible(fabric_pbi_refresh_cancel(pbi_refresh_test_handle()))
 
-  expect_false(result$visible)
-  expect_identical(result$value, TRUE)
-  expect_identical(call$method, "DELETE")
-  expect_false(call$args$idempotent)
-  expect_identical(call$args$accepted_status, 202L)
-  expect_match(call$url, paste0("/refreshes/", pbi_refresh_id), fixed = TRUE)
+  expect_false(result[["visible"]])
+  expect_identical(result[["value"]], TRUE)
+  expect_identical(call[["method"]], "DELETE")
+  expect_false(call[["args"]][["idempotent"]])
+  expect_identical(call[["args"]][["accepted_status"]], 202L)
+  expect_match(call[["url"]], paste0("/refreshes/", pbi_refresh_id), fixed = TRUE)
 })
 
 test_that("a missing model does not confirm refresh cancellation", {
   body <- '{"error":{"code":"RefreshNotFound"}}'
   httr2::local_mocked_responses(function(req) {
-    httr2::response(status_code = 404L, url = req$url, body = charToRaw(body),
+    httr2::response(status_code = 404L, url = req[["url"]], body = charToRaw(body),
                     headers = list("Content-Type" = "application/json"))
   })
   handle <- pbi_refresh_test_handle()
@@ -1437,8 +1437,8 @@ test_that("a missing model does not confirm refresh cancellation", {
   body <- '{"error":{"code":"DatasetNotFound"}}'
   expect_error(fabric_pbi_refresh_cancel(handle), class = "fabric_http_error")
   outcome <- .pbi_refresh_cancel_outcome(.pbi_refresh_context(handle))
-  expect_false(outcome$accepted)
-  expect_identical(outcome$error$error_code, "DatasetNotFound")
+  expect_false(outcome[["accepted"]])
+  expect_identical(outcome[["error"]][["error_code"]], "DatasetNotFound")
 })
 
 test_that("standard refresh cancellation fails before an HTTP request", {
@@ -1489,8 +1489,8 @@ test_that("raw standard refresh cancellation is rejected from history", {
 
   expect_s3_class(condition, "fabric_pbi_refresh_unsupported_operation")
   expect_length(calls, 1L)
-  expect_identical(calls[[1L]]$method, "GET")
-  expect_match(calls[[1L]]$url, "/refreshes$", perl = TRUE)
+  expect_identical(calls[[1L]][["method"]], "GET")
+  expect_match(calls[[1L]][["url"]], "/refreshes$", perl = TRUE)
 })
 
 test_that("raw enhanced refresh cancellation is classified before DELETE", {
@@ -1527,14 +1527,14 @@ test_that("raw enhanced refresh cancellation is classified before DELETE", {
     api_base = "https://powerbi.test/v1.0/myorg"
   ))
 
-  expect_false(result$visible)
-  expect_identical(result$value, TRUE)
+  expect_false(result[["visible"]])
+  expect_identical(result[["value"]], TRUE)
   expect_identical(
     vapply(calls, `[[`, character(1), "method"),
     c("GET", "DELETE")
   )
   expect_match(
-    calls[[2L]]$url,
+    calls[[2L]][["url"]],
     paste0("/refreshes/", pbi_refresh_id),
     fixed = TRUE
   )
@@ -1603,8 +1603,8 @@ test_that("refresh handles do not serialize bearer credentials", {
   reference <- .pbi_refresh_credential_reference(
     fabric_credential(token = secret)
   )
-  handle$credential <- reference$reference
-  handle$.credential_key <- reference$key
+  handle[["credential"]] <- reference[["reference"]]
+  handle[[".credential_key"]] <- reference[["key"]]
 
   expect_identical(
     fabric_get_token(.pbi_refresh_credential(handle), "audience"),

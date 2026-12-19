@@ -11,7 +11,7 @@ test_that("fabric_function_invoke sends scalar and structured parameters", {
           metadata = list(active = TRUE)
         )
       ),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -31,33 +31,33 @@ test_that("fabric_function_invoke sends scalar and structured parameters", {
   )
 
   expect_s3_class(result, "fabric_function_result")
-  expect_identical(result$function_name, "echoInput")
+  expect_identical(result[["function_name"]], "echoInput")
   expect_identical(
-    result$invocation_id,
+    result[["invocation_id"]],
     "c63f7f60-1ce4-4b30-9694-dcdcec871bba"
   )
-  expect_identical(result$status, "Succeeded")
-  expect_equal(result$output$metadata$active, TRUE)
-  expect_length(result$errors, 0L)
-  expect_identical(result$http_status, 200L)
-  expect_identical(result$response$functionName, "echoInput")
+  expect_identical(result[["status"]], "Succeeded")
+  expect_equal(result[["output"]][["metadata"]][["active"]], TRUE)
+  expect_length(result[["errors"]], 0L)
+  expect_identical(result[["http_status"]], 200L)
+  expect_identical(result[["response"]][["functionName"]], "echoInput")
   expect_identical(
     audiences,
-    .fabric_audience$user_data_function
+    .fabric_audience[["user_data_function"]]
   )
-  expect_equal(captured$options$timeout_ms, 17000)
-  expect_identical(captured$headers$accept, "application/json")
-  expect_identical(captured$body$content_type, "application/json")
+  expect_equal(captured[["options"]][["timeout_ms"]], 17000)
+  expect_identical(captured[["headers"]][["accept"]], "application/json")
+  expect_identical(captured[["body"]][["content_type"]], "application/json")
 
   request_body <- jsonlite::fromJSON(
-    rawToChar(captured$body$data),
+    rawToChar(captured[["body"]][["data"]]),
     simplifyVector = FALSE
   )
-  expect_identical(request_body$text, "Ada")
-  expect_identical(request_body$count, 2L)
-  expect_equal(unlist(request_body$values), c(2L, 3L))
-  expect_true(request_body$metadata$active)
-  expect_null(request_body$metadata$note)
+  expect_identical(request_body[["text"]], "Ada")
+  expect_identical(request_body[["count"]], 2L)
+  expect_equal(unlist(request_body[["values"]]), c(2L, 3L))
+  expect_true(request_body[["metadata"]][["active"]])
+  expect_null(request_body[["metadata"]][["note"]])
 })
 
 test_that("function parameters support empty, named-vector, and data-frame objects", {
@@ -99,8 +99,8 @@ test_that("function invocation preserves explicit datetime strings", {
   stamp <- "2026-09-14T12:34:56.123456+02:00"
   captured <- NULL
   httr2::local_mocked_responses(function(req) {
-    captured <<- jsonlite::fromJSON(rawToChar(req$body$data))
-    function_test_response(function_success_body(), url = req$url)
+    captured <<- jsonlite::fromJSON(rawToChar(req[["body"]][["data"]]))
+    function_test_response(function_success_body(), url = req[["url"]])
   })
   fabric_function_invoke(
     function_test_url,
@@ -110,8 +110,8 @@ test_that("function invocation preserves explicit datetime strings", {
     ),
     token = "token"
   )
-  expect_identical(captured$eventTime, stamp)
-  expect_identical(captured$events$eventTime, stamp)
+  expect_identical(captured[["eventTime"]], stamp)
+  expect_identical(captured[["events"]][["eventTime"]], stamp)
 })
 
 test_that("function parameters preserve finite doubles across their full range", {
@@ -120,14 +120,14 @@ test_that("function parameters preserve finite doubles across their full range",
     1 / 3,
     0.1,
     1.2345678901234567,
-    1 - .Machine$double.eps / 2,
-    1 + .Machine$double.eps,
+    1 - .Machine[["double.eps"]] / 2,
+    1 + .Machine[["double.eps"]],
     2^53 - 1,
     2^53,
     2^53 + 2,
-    .Machine$double.xmin,
-    .Machine$double.xmax,
-    .Machine$double.xmin * .Machine$double.eps,
+    .Machine[["double.xmin"]],
+    .Machine[["double.xmax"]],
+    .Machine[["double.xmin"]] * .Machine[["double.eps"]],
     1e-100,
     1e100,
     0
@@ -136,12 +136,12 @@ test_that("function parameters preserve finite doubles across their full range",
   encoded <- function_serialize_parameters(list(values = values))
   decoded <- jsonlite::fromJSON(encoded)
 
-  expect_identical(as.double(decoded$values), values)
+  expect_identical(as.double(decoded[["values"]]), values)
   for (value in values) {
     scalar <- jsonlite::fromJSON(function_serialize_parameters(list(
       value = value
     )))
-    expect_identical(as.double(scalar$value), value)
+    expect_identical(as.double(scalar[["value"]]), value)
   }
 })
 
@@ -152,15 +152,15 @@ test_that("function parameters preserve sampled doubles without display rounding
 
   encoded <- function_serialize_parameters(list(values = values))
 
-  expect_identical(jsonlite::fromJSON(encoded)$values, values)
+  expect_identical(jsonlite::fromJSON(encoded)[["values"]], values)
 })
 
 test_that("function request JSON preserves recursive negative zero", {
   negative_zero <- -0
   captured <- NULL
   httr2::local_mocked_responses(function(req) {
-    captured <<- rawToChar(req$body$data)
-    function_test_response(function_success_body(), url = req$url)
+    captured <<- rawToChar(req[["body"]][["data"]])
+    function_test_response(function_success_body(), url = req[["url"]])
   })
 
   fabric_function_invoke(
@@ -179,7 +179,7 @@ test_that("function request JSON preserves recursive negative zero", {
 })
 
 test_that("function numeric parameters retain precision in nested and tabular objects", {
-  values <- c(pi, 1 / 3, 1 + .Machine$double.eps)
+  values <- c(pi, 1 / 3, 1 + .Machine[["double.eps"]])
   parameters <- list(
     scalar = pi,
     array = I(pi),
@@ -192,11 +192,11 @@ test_that("function numeric parameters retain precision in nested and tabular ob
     simplifyVector = FALSE
   )
 
-  expect_identical(decoded$scalar, pi)
-  expect_identical(decoded$array, list(pi))
-  expect_identical(decoded$nested$rows, parameters$nested$rows)
-  expect_identical(decoded$frame$value, as.list(values))
-  expect_identical(decoded$matrix, list(as.list(values)))
+  expect_identical(decoded[["scalar"]], pi)
+  expect_identical(decoded[["array"]], list(pi))
+  expect_identical(decoded[["nested"]][["rows"]], parameters[["nested"]][["rows"]])
+  expect_identical(decoded[["frame"]][["value"]], as.list(values))
+  expect_identical(decoded[["matrix"]], list(as.list(values)))
   expect_identical(
     jsonlite::fromJSON(function_serialize_parameters(c(
       first = pi,
@@ -221,10 +221,10 @@ test_that("function precision handling retains exact integer and decimal inputs"
   ))
   decoded <- jsonlite::fromJSON(encoded, bigint_as_char = TRUE)
 
-  expect_identical(decoded$identifiers, as.character(identifiers))
-  expect_identical(decoded$decimal, decimal)
-  expect_identical(decoded$missing, rep(NA, 4))
-  expect_identical(decoded$nullable, c(pi, NA_real_))
+  expect_identical(decoded[["identifiers"]], as.character(identifiers))
+  expect_identical(decoded[["decimal"]], decimal)
+  expect_identical(decoded[["missing"]], rep(NA, 4))
+  expect_identical(decoded[["nullable"]], c(pi, NA_real_))
 })
 
 test_that("function invocation rejects non-finite parameters before authentication", {
@@ -247,10 +247,10 @@ test_that("function invocation rejects non-finite parameters before authenticati
 test_that("function invocation sends precise numeric JSON through the public API", {
   captured <- NULL
   httr2::local_mocked_responses(function(req) {
-    captured <<- jsonlite::fromJSON(rawToChar(req$body$data))
-    function_test_response(function_success_body(), url = req$url)
+    captured <<- jsonlite::fromJSON(rawToChar(req[["body"]][["data"]]))
+    function_test_response(function_success_body(), url = req[["url"]])
   })
-  values <- c(pi, 1 / 3, .Machine$double.xmin, .Machine$double.xmax)
+  values <- c(pi, 1 / 3, .Machine[["double.xmin"]], .Machine[["double.xmax"]])
 
   fabric_function_invoke(
     function_test_url,
@@ -258,8 +258,8 @@ test_that("function invocation sends precise numeric JSON through the public API
     token = "function-token"
   )
 
-  expect_identical(captured$scalar, pi)
-  expect_identical(captured$values, values)
+  expect_identical(captured[["scalar"]], pi)
+  expect_identical(captured[["values"]], values)
 })
 
 test_that("function parameters enforce Fabric camelCase naming", {
@@ -283,7 +283,7 @@ test_that("function parameters enforce Fabric camelCase naming", {
       stats::setNames(list(1L), parameter_name)
     ))
     expect_s3_class(error, "fabric_function_parameters_error")
-    expect_identical(error$invalid_parameter_names, parameter_name)
+    expect_identical(error[["invalid_parameter_names"]], parameter_name)
   }
 })
 
@@ -373,8 +373,8 @@ test_that("custom function hosts require an explicit credential", {
   error <- rlang::catch_cnd(fabric_function_invoke(custom_url))
 
   expect_s3_class(error, "fabric_custom_endpoint_requires_token")
-  expect_identical(error$endpoint_host, "functions.example")
-  expect_identical(error$argument, "function_url")
+  expect_identical(error[["endpoint_host"]], "functions.example")
+  expect_identical(error[["argument"]], "function_url")
 })
 
 test_that("function envelopes retain explicit null output", {
@@ -386,11 +386,11 @@ test_that("function envelopes retain explicit null output", {
     errors = list(list(name = "UserThrown", message = "Invalid value"))
   )
   result <- function_parse_response(function_test_response(body, status = 422L))
-  expect_named(result$response, names(body))
-  expect_identical(function_is_result_envelope(result$response), TRUE)
-  expect_null(result$output)
+  expect_named(result[["response"]], names(body))
+  expect_identical(function_is_result_envelope(result[["response"]]), TRUE)
+  expect_null(result[["output"]])
   expect_identical(
-    jsonlite::fromJSON(jsonlite::toJSON(result$response, null = "null"))$output,
+    jsonlite::fromJSON(jsonlite::toJSON(result[["response"]], null = "null"))[["output"]],
     NULL
   )
 })
@@ -463,18 +463,18 @@ test_that("function execution failures remain inspectable results", {
   timed_out <- fabric_function_invoke(function_test_url, token = "token")
   too_large <- fabric_function_invoke(function_test_url, token = "token")
 
-  expect_identical(disabled$status, "BadRequest")
-  expect_identical(disabled$http_status, 400L)
-  expect_identical(disabled$errors[[1L]]$name, "PublicAccessDisabled")
-  expect_identical(user_error$status, "Failed")
-  expect_identical(user_error$http_status, 422L)
-  expect_identical(user_error$errors[[1L]]$name, "UserThrown")
-  expect_identical(user_error$errors[[1L]]$errorCode, "UserThrown")
-  expect_equal(user_error$errors[[1L]]$properties$value, -1L)
-  expect_identical(timed_out$status, "Timeout")
-  expect_identical(timed_out$http_status, 408L)
-  expect_identical(too_large$status, "ResponseTooLarge")
-  expect_identical(too_large$http_status, 403L)
+  expect_identical(disabled[["status"]], "BadRequest")
+  expect_identical(disabled[["http_status"]], 400L)
+  expect_identical(disabled[["errors"]][[1L]][["name"]], "PublicAccessDisabled")
+  expect_identical(user_error[["status"]], "Failed")
+  expect_identical(user_error[["http_status"]], 422L)
+  expect_identical(user_error[["errors"]][[1L]][["name"]], "UserThrown")
+  expect_identical(user_error[["errors"]][[1L]][["errorCode"]], "UserThrown")
+  expect_equal(user_error[["errors"]][[1L]][["properties"]][["value"]], -1L)
+  expect_identical(timed_out[["status"]], "Timeout")
+  expect_identical(timed_out[["http_status"]], 408L)
+  expect_identical(too_large[["status"]], "ResponseTooLarge")
+  expect_identical(too_large[["http_status"]], 403L)
 })
 
 test_that("function responses preserve future fields and exact large integers", {
@@ -493,15 +493,15 @@ test_that("function responses preserve future fields and exact large integers", 
 
   result <- fabric_function_invoke(function_test_url, token = "token")
 
-  expect_identical(result$status, "FutureStatus")
-  expect_identical(result$output$identifier, "9007199254740993")
+  expect_identical(result[["status"]], "FutureStatus")
+  expect_identical(result[["output"]][["identifier"]], "9007199254740993")
   expect_identical(
-    unlist(result$output$uint64, use.names = FALSE),
+    unlist(result[["output"]][["uint64"]], use.names = FALSE),
     c("18446744073709551615", "18446744073709551614")
   )
-  expect_identical(result$response$output, result$output)
-  expect_identical(result$errors[[1L]]$name, "FutureError")
-  expect_identical(result$response$future$mode, "new")
+  expect_identical(result[["response"]][["output"]], result[["output"]])
+  expect_identical(result[["errors"]][[1L]][["name"]], "FutureError")
+  expect_identical(result[["response"]][["future"]][["mode"]], "new")
 })
 
 test_that("function retries require an explicit idempotency decision", {
@@ -530,7 +530,7 @@ test_that("function retries require an explicit idempotency decision", {
         headers = list("retry-after" = "0")
       ))
     }
-    function_test_response(function_success_body(), url = req$url)
+    function_test_response(function_success_body(), url = req[["url"]])
   })
 
   result <- fabric_function_invoke(
@@ -539,7 +539,7 @@ test_that("function retries require an explicit idempotency decision", {
     idempotent = TRUE
   )
   expect_identical(calls, 2L)
-  expect_identical(result$status, "Succeeded")
+  expect_identical(result[["status"]], "Succeeded")
 })
 
 test_that("function response limits check headers and actual body bytes", {
@@ -557,8 +557,8 @@ test_that("function response limits check headers and actual body bytes", {
     ),
     class = "fabric_function_response_too_large"
   )
-  expect_identical(header_error$response_bytes, 1000)
-  expect_identical(header_error$max_response_bytes, 100)
+  expect_identical(header_error[["response_bytes"]], 1000)
+  expect_identical(header_error[["max_response_bytes"]], 100)
 
   httr2::local_mocked_responses(function(req) {
     function_test_response(function_success_body(output = strrep("x", 200)))
@@ -571,7 +571,7 @@ test_that("function response limits check headers and actual body bytes", {
     ),
     class = "fabric_function_response_too_large"
   )
-  expect_gt(body_error$response_bytes, 100)
+  expect_gt(body_error[["response_bytes"]], 100)
 })
 
 test_that("function response size is bounded during transport", {
@@ -610,11 +610,11 @@ test_that("function response size is bounded during transport", {
     ),
     class = "fabric_function_response_too_large"
   )
-  expect_identical(request$options$maxfilesize_large, 1024)
-  expect_true(is.na(error$response_bytes))
-  expect_identical(error$max_response_bytes, 1024)
-  expect_identical(error$parent$curl_code, 63L)
-  expect_null(error$parent$parent)
+  expect_identical(request[["options"]][["maxfilesize_large"]], 1024)
+  expect_true(is.na(error[["response_bytes"]]))
+  expect_identical(error[["max_response_bytes"]], 1024)
+  expect_identical(error[["parent"]][["curl_code"]], 63L)
+  expect_null(error[["parent"]][["parent"]])
   expect_identical(
     grepl(
       "synthetic-private-request-token",
@@ -652,11 +652,11 @@ test_that("function output is preserved while conditions redact secrets", {
   })
 
   result <- fabric_function_invoke(function_test_url, token = "request-token")
-  expect_identical(result$output$token, domain_value)
-  expect_identical(result$output$password, "legitimate-output-field")
-  expect_identical(result$output$nested$safe, "visible")
-  expect_identical(result$output$nested$message, paste("Bearer", domain_value))
-  expect_identical(result$response$output, result$output)
+  expect_identical(result[["output"]][["token"]], domain_value)
+  expect_identical(result[["output"]][["password"]], "legitimate-output-field")
+  expect_identical(result[["output"]][["nested"]][["safe"]], "visible")
+  expect_identical(result[["output"]][["nested"]][["message"]], paste("Bearer", domain_value))
+  expect_identical(result[["response"]][["output"]], result[["output"]])
 
   secret <- "function-super-secret"
   httr2::local_mocked_responses(function(req) {
@@ -673,7 +673,7 @@ test_that("function output is preserved while conditions redact secrets", {
     class = "fabric_http_error"
   )
   expect_false(grepl(secret, conditionMessage(error), fixed = TRUE))
-  expect_identical(error$response_metadata$body$token, "<redacted>")
+  expect_identical(error[["response_metadata"]][["body"]][["token"]], "<redacted>")
 })
 
 test_that("function authentication chooses flow-appropriate audiences", {
@@ -686,7 +686,7 @@ test_that("function authentication chooses flow-appropriate audiences", {
     .package = "AzureAuth"
   )
   httr2::local_mocked_responses(function(req) {
-    function_test_response(function_success_body(), url = req$url)
+    function_test_response(function_success_body(), url = req[["url"]])
   })
 
   fabric_function_invoke(
@@ -702,13 +702,13 @@ test_that("function authentication chooses flow-appropriate audiences", {
     auth_args = list(auth_type = "device_code", use_cache = FALSE)
   )
 
-  expect_identical(calls[[1L]]$resource, .fabric_audience$power_bi)
+  expect_identical(calls[[1L]][["resource"]], .fabric_audience[["power_bi"]])
   expect_equal(
-    calls[[2L]]$resource,
-    c(.fabric_audience$user_data_function, "offline_access")
+    calls[[2L]][["resource"]],
+    c(.fabric_audience[["user_data_function"]], "offline_access")
   )
   expect_identical(
-    .fabric_audience$user_data_function,
+    .fabric_audience[["user_data_function"]],
     paste0(
       "https://analysis.windows.net/powerbi/api/",
       "UserDataFunction.Execute.All"
@@ -729,7 +729,7 @@ test_that("function authentication chooses flow-appropriate audiences", {
     auth_args = list(password = "secret", auth_type = "client_credentials")
   )
   fabric_function_invoke(function_test_url, token = credential)
-  expect_identical(calls[[3L]]$resource, .fabric_audience$power_bi)
+  expect_identical(calls[[3L]][["resource"]], .fabric_audience[["power_bi"]])
   expect_identical(
     function_resolve_audience(broader, token = credential, auth_args = list()),
     broader
@@ -737,9 +737,9 @@ test_that("function authentication chooses flow-appropriate audiences", {
 })
 
 test_that("function invocation validates arguments before authentication", {
-  expect_identical(formals(fabric_function_invoke)$timeout, 110)
+  expect_identical(formals(fabric_function_invoke)[["timeout"]], 110)
   expect_identical(
-    formals(fabric_function_invoke)$max_response_bytes,
+    formals(fabric_function_invoke)[["max_response_bytes"]],
     quote(.fabric_function_response_limit)
   )
 
@@ -755,10 +755,10 @@ test_that("function invocation validates arguments before authentication", {
     expect_error(
       fabric_function_invoke(
         function_test_url,
-        parameters = case$parameters,
+        parameters = case[["parameters"]],
         token = "token"
       ),
-      case$pattern,
+      case[["pattern"]],
       fixed = TRUE
     )
   }
@@ -799,7 +799,7 @@ test_that("function invocation validates arguments before authentication", {
     ),
     class = "fabric_function_request_too_large"
   )
-  expect_gt(request_error$request_bytes, .fabric_function_request_limit)
+  expect_gt(request_error[["request_bytes"]], .fabric_function_request_limit)
 })
 
 test_that("empty function responses preserve HTTP and protocol errors", {
@@ -808,10 +808,10 @@ test_that("empty function responses preserve HTTP and protocol errors", {
     error <- rlang::catch_cnd(function_parse_response(response))
     if (status >= 400L) {
       expect_s3_class(error, "fabric_http_error")
-      expect_identical(error$status, status)
+      expect_identical(error[["status"]], status)
     } else {
       expect_s3_class(error, "fabric_function_response_error")
-      expect_identical(error$response_metadata$status, status)
+      expect_identical(error[["response_metadata"]][["status"]], status)
     }
   }
 })
@@ -840,5 +840,5 @@ test_that("malformed function responses keep standard safe HTTP behavior", {
     fabric_function_invoke(function_test_url, token = "token"),
     class = "fabric_function_response_error"
   )
-  expect_identical(error$response_metadata$status, 200L)
+  expect_identical(error[["response_metadata"]][["status"]], 200L)
 })

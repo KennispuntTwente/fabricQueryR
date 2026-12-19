@@ -12,7 +12,7 @@ test_that("vignette examples are excluded from check-time execution", {
       function(chunk) {
         executable <- !grepl(
           "eval[[:space:]]*=[[:space:]]*FALSE",
-          chunk$header
+          chunk[["header"]]
         )
         executable && !vignette_safe_setup(chunk)
       },
@@ -39,16 +39,16 @@ test_that("documented vignette calls match exported function signatures", {
   for (path in paths) {
     chunks <- vignette_r_chunks(path)
     expressions <- lapply(chunks, function(chunk) {
-      parse(text = paste(chunk$body, collapse = "\n"))
+      parse(text = paste(chunk[["body"]], collapse = "\n"))
     })
     calls <- documentation_calls(
       expressions,
       "^(fabric|kusto|onelake)_"
     )
     for (record in calls) {
-      call <- record$call
-      name <- record$name
-      if (identical(record$kind, "method")) {
+      call <- record[["call"]]
+      name <- record[["name"]]
+      if (identical(record[["kind"]], "method")) {
         signatures <- registry[[name]]
         if (is.null(signatures)) {
           expect_true(
@@ -87,7 +87,7 @@ test_that("R6 documentation signature checks reject unknown named arguments", {
     text = 'model$dax_query(dax = "EVALUATE ROW()", datset_id = "typo")'
   )[[1L]]
 
-  expect_false(documentation_r6_call_matches(call, registry$dax_query))
+  expect_false(documentation_r6_call_matches(call, registry[["dax_query"]]))
 })
 
 test_that("every vignette knits and all example code parses", {
@@ -146,8 +146,8 @@ test_that("the getting-started workflow executes against its documented API", {
   expect_length(selected, 5L)
 
   tutorial <- new.env(parent = baseenv())
-  tutorial$calls <- character()
-  tutorial$head <- utils::head
+  tutorial[["calls"]] <- character()
+  tutorial[["head"]] <- utils::head
   item <- vignette_mock_r6(
     fields = list(displayName = "Patients", type = "Lakehouse")
   )
@@ -159,7 +159,7 @@ test_that("the getting-started workflow executes against its documented API", {
     fields = list(displayName = "Clinical", id = "lakehouse-1"),
     methods = list(
       tables = function() {
-        tutorial$calls <- c(tutorial$calls, "tables")
+        tutorial[["calls"]] <- c(tutorial[["calls"]], "tables")
         data.frame(
           schema = "dbo",
           name = "Patients",
@@ -168,8 +168,8 @@ test_that("the getting-started workflow executes against its documented API", {
         )
       },
       read_table = function(table, limit) {
-        tutorial$calls <- c(tutorial$calls, "read")
-        tutorial$read <- list(
+        tutorial[["calls"]] <- c(tutorial[["calls"]], "read")
+        tutorial[["read"]] <- list(
           lakehouse = lakehouse,
           table = table,
           limit = limit
@@ -186,14 +186,14 @@ test_that("the getting-started workflow executes against its documented API", {
     ),
     methods = list(
       items = function(type = NULL) {
-        tutorial$calls <- c(tutorial$calls, "items")
+        tutorial[["calls"]] <- c(tutorial[["calls"]], "items")
         if (identical(type, "Report")) {
           return(list(report))
         }
         list(item)
       },
       lakehouses = function() {
-        tutorial$calls <- c(tutorial$calls, "lakehouses")
+        tutorial[["calls"]] <- c(tutorial[["calls"]], "lakehouses")
         list(lakehouse)
       }
     ),
@@ -203,21 +203,21 @@ test_that("the getting-started workflow executes against its documented API", {
     fields = list(displayName = "Archive", id = "workspace-2"),
     class = "FabricWorkspace"
   )
-  tutorial$fabric_workspaces <- function() {
-    tutorial$calls <- c(tutorial$calls, "workspaces")
+  tutorial[["fabric_workspaces"]] <- function() {
+    tutorial[["calls"]] <- c(tutorial[["calls"]], "workspaces")
     list(workspace, archive)
   }
 
   values <- lapply(selected, function(chunk) {
     eval(
-      parse(text = paste(chunk$body, collapse = "\n")),
+      parse(text = paste(chunk[["body"]], collapse = "\n")),
       envir = tutorial
     )
   })
 
   expect_length(values, 5L)
   expect_identical(
-    tutorial$calls,
+    tutorial[["calls"]],
     c(
       "workspaces",
       "workspaces",
@@ -228,12 +228,12 @@ test_that("the getting-started workflow executes against its documented API", {
       "read"
     )
   )
-  expect_identical(tutorial$workspace$id, "workspace-1")
-  expect_identical(tutorial$reports[[1L]]$type, "Report")
-  expect_identical(tutorial$lakehouse$id, "lakehouse-1")
-  expect_identical(tutorial$read$table$name, "Patients")
-  expect_identical(tutorial$read$limit, 100L)
-  expect_identical(tutorial$rows$name, c("Ada", "Grace"))
+  expect_identical(tutorial[["workspace"]][["id"]], "workspace-1")
+  expect_identical(tutorial[["reports"]][[1L]][["type"]], "Report")
+  expect_identical(tutorial[["lakehouse"]][["id"]], "lakehouse-1")
+  expect_identical(tutorial[["read"]][["table"]][["name"]], "Patients")
+  expect_identical(tutorial[["read"]][["limit"]], 100L)
+  expect_identical(tutorial[["rows"]][["name"]], c("Ada", "Grace"))
 })
 
 test_that("documented large-table reads consume batches and release streams", {
@@ -280,9 +280,9 @@ test_that("documented large-table reads consume batches and release streams", {
     })
     withr::defer(nanoarrow::nanoarrow_pointer_release(stream))
     tutorial <- new.env(parent = baseenv())
-    tutorial$lakehouse <- list(read_table = function(...) stream)
-    tutorial$table <- "orders"
-    tutorial$fabric_lakehouse_read_table <- function(...) stream
+    tutorial[["lakehouse"]] <- list(read_table = function(...) stream)
+    tutorial[["table"]] <- "orders"
+    tutorial[["fabric_lakehouse_read_table"]] <- function(...) stream
 
     expect_equal(
       eval(expressions[selected], tutorial),
@@ -330,7 +330,7 @@ test_that("authentication vignette executes discovery with one identity", {
   )
 
   expect_identical(calls, c("workspaces", "items"))
-  expect_identical(example$items[[1L]]$id, item$id)
+  expect_identical(example[["items"]][[1L]][["id"]], item[["id"]])
 })
 
 test_that("ingestion vignette carries rows through Lakehouse writes", {
@@ -354,7 +354,7 @@ test_that("ingestion vignette carries rows through Lakehouse writes", {
       read_table = function(table, limit, ...) {
         expect_identical(table, "orders_from_r")
         expect_identical(limit, 10L)
-        written$data
+        written[["data"]]
       }
     ),
     class = "FabricLakehouse"
@@ -376,9 +376,9 @@ test_that("ingestion vignette carries rows through Lakehouse writes", {
     )
   )
 
-  expect_identical(written$table, "orders_from_r")
-  expect_identical(written$mode, "Overwrite")
-  expect_identical(example$check$order_id, 1:3)
+  expect_identical(written[["table"]], "orders_from_r")
+  expect_identical(written[["mode"]], "Overwrite")
+  expect_identical(example[["check"]][["order_id"]], 1:3)
 })
 
 test_that("OneLake vignette executes listing and table-read data flow", {
@@ -406,7 +406,7 @@ test_that("OneLake vignette executes listing and table-read data flow", {
       },
       tables = function(...) tables,
       read_table = function(table, columns, limit, ...) {
-        expect_identical(table$name, "orders")
+        expect_identical(table[["name"]], "orders")
         expect_identical(columns, c("order_id", "amount"))
         expect_identical(limit, 100L)
         data.frame(order_id = 1L, amount = 10.5)
@@ -431,8 +431,8 @@ test_that("OneLake vignette executes listing and table-read data flow", {
     )
   )
 
-  expect_identical(example$files$path, files$path)
-  expect_identical(example$rows$order_id, 1L)
+  expect_identical(example[["files"]][["path"]], files[["path"]])
+  expect_identical(example[["rows"]][["order_id"]], 1L)
 })
 
 test_that("reading vignette executes every non-connection backend", {
@@ -545,7 +545,7 @@ test_that("reading vignette executes every non-connection backend", {
       "livy"
     )
   )
-  expect_identical(example$counts$order_id, 1L)
+  expect_identical(example[["counts"]][["order_id"]], 1L)
 })
 
 test_that("Warehouse vignette executes discovery, query, and staged writes", {
@@ -566,7 +566,7 @@ test_that("Warehouse vignette executes discovery, query, and staged writes", {
         arguments <- list(...)
         writes[[length(writes) + 1L]] <<- arguments
         list(
-          rows = nrow(arguments$data),
+          rows = nrow(arguments[["data"]]),
           file_count = 1L,
           staging_retained = FALSE
         )
@@ -592,9 +592,9 @@ test_that("Warehouse vignette executes discovery, query, and staged writes", {
   )
 
   expect_length(writes, 2L)
-  expect_identical(writes[[1L]]$schema, "dbo")
-  expect_true(writes[[2L]]$create_if_missing)
-  expect_identical(example$created$rows, 2L)
+  expect_identical(writes[[1L]][["schema"]], "dbo")
+  expect_true(writes[[2L]][["create_if_missing"]])
+  expect_identical(example[["created"]][["rows"]], 2L)
 })
 
 test_that("Eventhouse vignette executes write, ingestion, and export flow", {
@@ -685,8 +685,8 @@ test_that("Eventhouse vignette executes write, ingestion, and export flow", {
   expect_match(source_text, "map source columns by position", fixed = TRUE)
   expect_match(source_text, "case-sensitive table-column names", fixed = TRUE)
   expect_length(ingestion_calls, 1L)
-  expect_null(ingestion_calls[[1L]]$mapping)
-  expect_identical(example$exported$artifacts, "events.parquet")
+  expect_null(ingestion_calls[[1L]][["mapping"]])
+  expect_identical(example[["exported"]][["artifacts"]], "events.parquet")
 })
 
 test_that("GraphQL vignette executes query, schema, and pagination flow", {
@@ -696,8 +696,8 @@ test_that("GraphQL vignette executes query, schema, and pagination flow", {
   }
   pages <- structure(list(page = 1L), class = "mock_pages")
   products <- data.frame(id = 1L, name = "Widget")
-  products$category <- I(list(list(id = 10L, name = "Tools")))
-  products$tags <- I(list(c("new", "sale")))
+  products[["category"]] <- I(list(list(id = 10L, name = "Tools")))
+  products[["tags"]] <- I(list(c("new", "sale")))
   attr(products, "complete") <- TRUE
   attr(products, "page_count") <- 1L
   attr(products, "errors") <- list()
@@ -734,9 +734,9 @@ test_that("GraphQL vignette executes query, schema, and pagination flow", {
     )
   )
 
-  expect_identical(example$schema$queryType$name, "Query")
-  expect_true(attr(example$products, "complete"))
-  expect_identical(example$products$category[[1L]]$name, "Tools")
+  expect_identical(example[["schema"]][["queryType"]][["name"]], "Query")
+  expect_true(attr(example[["products"]], "complete"))
+  expect_identical(example[["products"]][["category"]][[1L]][["name"]], "Tools")
 })
 
 test_that("job vignette executes run, history, and schedule lifecycle", {
@@ -752,7 +752,7 @@ test_that("job vignette executes run, history, and schedule lifecycle", {
     fields = list(id = "notebook-id"),
     methods = list(
       run = function(parameters, ...) {
-        expect_false(parameters$full_load)
+        expect_false(parameters[["full_load"]])
         job
       },
       wait = function(...) list(status = "Completed"),
@@ -769,8 +769,8 @@ test_that("job vignette executes run, history, and schedule lifecycle", {
       },
       schedule_create = function(configuration, enabled) {
         expect_false(enabled)
-        expect_gt(as.numeric(configuration$start_time), as.numeric(Sys.time()))
-        expect_gt(as.numeric(configuration$end_time), as.numeric(configuration$start_time))
+        expect_gt(as.numeric(configuration[["start_time"]]), as.numeric(Sys.time()))
+        expect_gt(as.numeric(configuration[["end_time"]]), as.numeric(configuration[["start_time"]]))
         schedule
       },
       schedules = function(...) list(schedule),
@@ -800,9 +800,9 @@ test_that("job vignette executes run, history, and schedule lifecycle", {
     )
   )
 
-  expect_identical(example$result$status, "Completed")
-  expect_identical(example$daily$frequency, "Daily")
-  expect_identical(example$weekly$frequency, "Weekly")
+  expect_identical(example[["result"]][["status"]], "Completed")
+  expect_identical(example[["daily"]][["frequency"]], "Daily")
+  expect_identical(example[["weekly"]][["frequency"]], "Weekly")
   expect_identical(updates, c(TRUE, FALSE))
   expect_true(deleted)
 })
@@ -857,9 +857,9 @@ test_that("semantic-model vignette executes query and refresh lifecycle", {
     )
   )
 
-  expect_identical(example$completed$state, "Completed")
-  expect_identical(example$status$state, "Completed")
-  expect_identical(example$latest$state, "Completed")
+  expect_identical(example[["completed"]][["state"]], "Completed")
+  expect_identical(example[["status"]][["state"]], "Completed")
+  expect_identical(example[["latest"]][["state"]], "Completed")
   expect_identical(waits, 3L)
 })
 
@@ -949,7 +949,7 @@ test_that("Livy vignette executes query and shared-session examples", {
   chunks <- vignette_r_chunks(path)
   bodies <- vapply(
     chunks,
-    function(chunk) paste(chunk$body, collapse = "\n"),
+    function(chunk) paste(chunk[["body"]], collapse = "\n"),
     character(1)
   )
   index_for <- function(text) {
@@ -982,15 +982,15 @@ test_that("Livy vignette executes query and shared-session examples", {
     )
   )
 
-  expect_identical(example$answer$output$parsed, 42L)
+  expect_identical(example[["answer"]][["output"]][["parsed"]], 42L)
   expect_identical(discovery_calls, 1L)
   expect_identical(lakehouse_workspace, workspace)
   expect_length(query_calls, 4L)
-  expect_identical(query_calls[[1L]]$lakehouse, lakehouse)
-  expect_identical(query_calls[[1L]]$kind, "sql")
-  expect_identical(query_calls[[1L]]$code, "SELECT * FROM external_sql_table")
+  expect_identical(query_calls[[1L]][["lakehouse"]], lakehouse)
+  expect_identical(query_calls[[1L]][["kind"]], "sql")
+  expect_identical(query_calls[[1L]][["code"]], "SELECT * FROM external_sql_table")
   expect_identical(
-    query_calls[[1L]]$options$audience,
+    query_calls[[1L]][["options"]][["audience"]],
     paste0(
       "https://api.fabric.microsoft.com/",
       c(
@@ -1002,17 +1002,17 @@ test_that("Livy vignette executes query and shared-session examples", {
       )
     )
   )
-  expect_identical(query_calls[[2L]]$kind, "sql")
+  expect_identical(query_calls[[2L]][["kind"]], "sql")
   expect_identical(
-    query_calls[[2L]]$code,
+    query_calls[[2L]][["code"]],
     "SELECT 1 AS id, 'hello from Spark' AS message"
   )
-  expect_identical(query_calls[[3L]]$kind, "sql")
-  expect_identical(query_calls[[3L]]$code, "SELECT 1 AS id")
-  expect_true(query_calls[[3L]]$options$high_concurrency)
-  expect_identical(query_calls[[3L]]$options$session_tag, "report-workers")
-  expect_identical(query_calls[[4L]]$kind, "sparkr")
-  expect_match(query_calls[[4L]]$code, "SELECT [*] FROM orders LIMIT 100")
+  expect_identical(query_calls[[3L]][["kind"]], "sql")
+  expect_identical(query_calls[[3L]][["code"]], "SELECT 1 AS id")
+  expect_true(query_calls[[3L]][["options"]][["high_concurrency"]])
+  expect_identical(query_calls[[3L]][["options"]][["session_tag"]], "report-workers")
+  expect_identical(query_calls[[4L]][["kind"]], "sparkr")
+  expect_match(query_calls[[4L]][["code"]], "SELECT [*] FROM orders LIMIT 100")
   expect_identical(session_lakehouse, lakehouse)
   expect_identical(session_events, c("wait", "run", "run", "close"))
   expect_identical(
@@ -1025,7 +1025,7 @@ test_that("Livy vignette executes query and shared-session examples", {
   expect_true(closed)
   expect_length(batch_calls, 1L)
   expect_identical(
-    batch_calls[[1L]]$file,
+    batch_calls[[1L]][["file"]],
     paste0(
       "abfss://11111111-1111-4111-8111-111111111111",
       "@onelake.dfs.fabric.microsoft.com/",
@@ -1033,10 +1033,10 @@ test_that("Livy vignette executes query and shared-session examples", {
       "/Files/jobs/daily_transform.py"
     )
   )
-  expect_false(grepl(".Lakehouse/", batch_calls[[1L]]$file, fixed = TRUE))
-  expect_identical(batch_calls[[1L]]$options$name, "daily-transform")
-  expect_true(batch_calls[[1L]]$options$wait)
-  expect_identical(batch_calls[[1L]]$options$timeout, 1800)
+  expect_false(grepl(".Lakehouse/", batch_calls[[1L]][["file"]], fixed = TRUE))
+  expect_identical(batch_calls[[1L]][["options"]][["name"]], "daily-transform")
+  expect_true(batch_calls[[1L]][["options"]][["wait"]])
+  expect_identical(batch_calls[[1L]][["options"]][["timeout"]], 1800)
 })
 
 test_that("user-data-function vignette executes scalar and structured calls", {
@@ -1074,9 +1074,9 @@ test_that("user-data-function vignette executes scalar and structured calls", {
   )
 
   expect_length(calls, 4L)
-  expect_identical(calls[[1L]]$url, "https://function.test/invoke")
-  expect_identical(example$structured_result$status, "Succeeded")
-  expect_true(calls[[4L]]$options$idempotent)
+  expect_identical(calls[[1L]][["url"]], "https://function.test/invoke")
+  expect_identical(example[["structured_result"]][["status"]], "Succeeded")
+  expect_true(calls[[4L]][["options"]][["idempotent"]])
 })
 
 test_that("every feature vignette has a semantic execution test", {

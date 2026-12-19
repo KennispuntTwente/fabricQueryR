@@ -10,7 +10,7 @@ pbi_test_dense_union <- function(
   validate = TRUE
 ) {
   schema <- nanoarrow::na_dense_union(child_types)
-  schema$format <- paste0("+ud:", paste(type_codes, collapse = ","))
+  schema[["format"]] <- paste0("+ud:", paste(type_codes, collapse = ","))
   type_buffer <- nanoarrow::nanoarrow_buffer_init()
   nanoarrow::nanoarrow_buffer_append(type_buffer, as.raw(type_ids))
   offset_buffer <- nanoarrow::nanoarrow_buffer_init()
@@ -82,7 +82,7 @@ fabric_test_python_path <- function(python) {
 }
 
 fabric_test_delta_runtime_python <- function(root) {
-  relative <- if (.Platform$OS.type == "windows") {
+  relative <- if (.Platform[["OS.type"]] == "windows") {
     file.path(".venv", "Scripts", "python.exe")
   } else {
     file.path(".venv", "bin", "python")
@@ -99,7 +99,7 @@ fabric_test_delta_runtime_python <- function(root) {
 fabric_test_local_python <- function(python, .local_envir = parent.frame()) {
   python <- fabric_test_python_path(python)
   if (reticulate::py_available(initialize = FALSE)) {
-    selected <- fabric_test_python_path(reticulate::py_config()$python)
+    selected <- fabric_test_python_path(reticulate::py_config()[["python"]])
     fabric_test_skip_or_fail(
       !identical(tolower(selected), tolower(python)),
       "reticulate was initialized with a different Python interpreter"
@@ -115,8 +115,8 @@ fabric_test_local_python <- function(python, .local_envir = parent.frame()) {
 
 fabric_test_select_delta_runtime <- function(.local_envir = parent.frame()) {
   oracle <- fabric_test_require_delta_oracle()
-  python <- fabric_test_delta_runtime_python(oracle$root)
-  expect_true(startsWith(python, paste0(oracle$root, "/.venv/")))
+  python <- fabric_test_delta_runtime_python(oracle[["root"]])
+  expect_true(startsWith(python, paste0(oracle[["root"]], "/.venv/")))
   fabric_test_local_python(python, .local_envir = .local_envir)
   oracle
 }
@@ -283,13 +283,13 @@ function_fake_azure_token <- function() {
     inherit = AzureAuth::AzureToken,
     public = list(
       initialize = function() {
-        self$credentials <- list(access_token = "azure-token")
+        self[["credentials"]] <- list(access_token = "azure-token")
       },
       validate = function() TRUE,
       refresh = function() invisible(self)
     )
   )
-  class$new()
+  class[["new"]]()
 }
 
 
@@ -320,13 +320,13 @@ graphql_fake_azure_token <- function() {
     inherit = AzureAuth::AzureToken,
     public = list(
       initialize = function() {
-        self$credentials <- list(access_token = "azure-token")
+        self[["credentials"]] <- list(access_token = "azure-token")
       },
       validate = function() TRUE,
       refresh = function() invisible(self)
     )
   )
-  class$new()
+  class[["new"]]()
 }
 
 
@@ -348,16 +348,16 @@ scheduler_test_configuration <- function(type = "Daily") {
     time_zone = "W. Europe Standard Time"
   )
   if (identical(type, "Cron")) {
-    arguments$interval <- 15L
+    arguments[["interval"]] <- 15L
   } else {
-    arguments$times <- "09:30"
+    arguments[["times"]] <- "09:30"
   }
   if (identical(type, "Weekly")) {
-    arguments$weekdays <- c("Monday", "thursday")
+    arguments[["weekdays"]] <- c("Monday", "thursday")
   }
   if (identical(type, "Monthly")) {
-    arguments$recurrence <- 2L
-    arguments$day_of_month <- 15L
+    arguments[["recurrence"]] <- 2L
+    arguments[["day_of_month"]] <- 15L
   }
   do.call(fabric_job_schedule_config, arguments)
 }
@@ -379,7 +379,7 @@ scheduler_test_response <- function(
     )
   )
   if (!is.null(execution_data)) {
-    body$executionData <- execution_data
+    body[["executionData"]] <- execution_data
   }
   body
 }
@@ -566,7 +566,7 @@ kusto_test_completion <- function(has_errors = FALSE, errors = NULL) {
     Cancelled = FALSE
   )
   if (!is.null(errors)) {
-    out$OneApiErrors <- errors
+    out[["OneApiErrors"]] <- errors
   }
   out
 }
@@ -778,8 +778,8 @@ shortcut_test_onelake_record <- function(
     )
   )
   if (transform) {
-    record$isShortcutTransform <- TRUE
-    record$transform <- list(type = "csvToDelta")
+    record[["isShortcutTransform"]] <- TRUE
+    record[["transform"]] <- list(type = "csvToDelta")
   }
   record
 }
@@ -819,7 +819,7 @@ exists_test_response <- function(
   }
   httr2::response(
     status_code = status,
-    url = req$url,
+    url = req[["url"]],
     headers = headers,
     body = raw_body
   )
@@ -862,15 +862,15 @@ operation_test_request <- function() {
 
 operation_test_clock <- function() {
   clock <- new.env(parent = emptyenv())
-  clock$time <- as.POSIXct("2026-08-13 12:00:00", tz = "UTC")
-  clock$delays <- numeric()
+  clock[["time"]] <- as.POSIXct("2026-08-13 12:00:00", tz = "UTC")
+  clock[["delays"]] <- numeric()
   list(
-    now = function() clock$time,
+    now = function() clock[["time"]],
     sleep = function(seconds) {
-      clock$delays <- c(clock$delays, seconds)
-      clock$time <- clock$time + seconds
+      clock[["delays"]] <- c(clock[["delays"]], seconds)
+      clock[["time"]] <- clock[["time"]] + seconds
     },
-    delays = function() clock$delays
+    delays = function() clock[["delays"]]
   )
 }
 
@@ -980,14 +980,14 @@ fake_azure_token <- function(access_token = "azure-token", valid = TRUE) {
       refreshes = 0L,
       valid = NULL,
       initialize = function() {
-        self$credentials <- list(access_token = access_token)
-        self$valid <- valid
+        self[["credentials"]] <- list(access_token = access_token)
+        self[["valid"]] <- valid
       },
-      validate = function() self$valid,
+      validate = function() self[["valid"]],
       refresh = function() {
-        self$refreshes <- self$refreshes + 1L
-        self$valid <- TRUE
-        self$credentials$access_token <- paste0(
+        self[["refreshes"]] <- self[["refreshes"]] + 1L
+        self[["valid"]] <- TRUE
+        self[["credentials"]][["access_token"]] <- paste0(
           access_token,
           "-refreshed"
         )
@@ -995,7 +995,7 @@ fake_azure_token <- function(access_token = "azure-token", valid = TRUE) {
       }
     )
   )
-  class$new()
+  class[["new"]]()
 }
 
 
@@ -1007,7 +1007,7 @@ fabric_test_use_table_delta_runtime <- function(
   .local_envir = parent.frame()
 ) {
   root <- fabric_test_delta_oracle_root()
-  relative <- if (.Platform$OS.type == "windows") {
+  relative <- if (.Platform[["OS.type"]] == "windows") {
     file.path(".venv", "Scripts", "python.exe")
   } else {
     file.path(".venv", "bin", "python")
@@ -1029,8 +1029,8 @@ fabric_test_lakehouse_table_target <- function(manifest, lakehouse) {
     utils::modifyList(
       lakehouse,
       list(
-        workspaceId = manifest$workspace_id,
-        properties = list(defaultSchema = lakehouse$schema)
+        workspaceId = manifest[["workspace_id"]],
+        properties = list(defaultSchema = lakehouse[["schema"]])
       )
     ),
     class = "fabric_item"
@@ -1043,7 +1043,7 @@ fabric_test_lakehouse_table_target <- function(manifest, lakehouse) {
 
 fabric_test_use_delta_runtime <- function(.local_envir = parent.frame()) {
   root <- fabric_test_delta_oracle_root()
-  relative <- if (.Platform$OS.type == "windows") {
+  relative <- if (.Platform[["OS.type"]] == "windows") {
     file.path(".venv", "Scripts", "python.exe")
   } else {
     file.path(".venv", "bin", "python")
@@ -1064,14 +1064,14 @@ fabric_test_read_delta <- function(
   manifest,
   item,
   table,
-  schema = item$schema %||% "dbo",
+  schema = item[["schema"]] %||% "dbo",
   ...
 ) {
   testthat::expect_no_warning(
     fabric_onelake_read_delta_table(
       table_path = table,
-      workspace_name = manifest$workspace_id,
-      lakehouse_name = item$id,
+      workspace_name = manifest[["workspace_id"]],
+      lakehouse_name = item[["id"]],
       schema = schema,
       token = fabric_test_token_provider(),
       verbose = FALSE,
@@ -1103,7 +1103,7 @@ fabric_test_canonicalize_delta_maps <- function(value) {
       labels <- vapply(
         seq_len(nrow(value)),
         function(index) {
-          key <- value$key
+          key <- value[["key"]]
           key <- if (is.data.frame(key)) {
             key[index, , drop = FALSE]
           } else {
@@ -1144,9 +1144,9 @@ fabric_test_expect_arrow_scalar_values <- function(
 ) {
   key <- intersect(c("id", "row_id"), names(expected))
   if (length(key) == 1L && nrow(expected)) {
-    key_values <- actual$GetColumnByName(key[[1L]])$as_vector()
+    key_values <- actual[[key[[1L]]]][["as_vector"]]()
     indices <- order(key_values, na.last = TRUE) - 1L
-    actual <- actual$Take(arrow::Array$create(as.integer(indices)))
+    actual <- .fabric_arrow_member(actual, "Take")(arrow::Array[["create"]](as.integer(indices)))
     expected <- expected[
       order(expected[[key]], na.last = TRUE),
       ,
@@ -1161,11 +1161,11 @@ fabric_test_expect_arrow_scalar_values <- function(
   )]
   expect_gt(length(scalar), 0L, label = paste(feature, "scalar columns"))
   for (name in scalar) {
-    actual_column <- actual$GetColumnByName(name)
+    actual_column <- actual[[name]]
     timestamp_text <- is.character(expected[[name]]) &&
-      grepl("^timestamp\\[", actual_column$type$ToString())
+      grepl("^timestamp\\[", actual_column[["type"]][["ToString"]]())
     actual_value <- if (timestamp_text) {
-      actual_column$cast(arrow::utf8())$as_vector()
+      actual_column[["cast"]](arrow::utf8())[["as_vector"]]()
     } else {
       actual_frame[[name]]
     }
@@ -1197,40 +1197,40 @@ fabric_test_read_arrow_table <- function(
     ...
   )
   expect_s3_class(stream, "nanoarrow_array_stream")
-  arrow::as_record_batch_reader(stream)$read_table()
+  arrow::as_record_batch_reader(stream)[["read_table"]]()
 }
 
 fabric_test_order_arrow_rows <- function(value, feature) {
-  key <- intersect(c("id", "row_id"), value$ColumnNames())
-  if (!value$num_rows) {
+  key <- intersect(c("id", "row_id"), names(value))
+  if (!nrow(value)) {
     return(value)
   }
   expect_true(
     length(key) == 1L,
     label = paste(feature, "Arrow table has one stable key")
   )
-  key_values <- value$GetColumnByName(key[[1L]])$as_vector()
+  key_values <- value[[key[[1L]]]][["as_vector"]]()
   indices <- order(key_values, na.last = TRUE) - 1L
-  value$Take(arrow::Array$create(as.integer(indices)))
+  .fabric_arrow_member(value, "Take")(arrow::Array[["create"]](as.integer(indices)))
 }
 
 fabric_test_arrow_column_equals <- function(actual, expected) {
-  if (!identical(actual$type$ToString(), expected$type$ToString())) {
+  if (!identical(actual[["type"]][["ToString"]](), expected[["type"]][["ToString"]]())) {
     return(FALSE)
   }
-  if (isTRUE(actual$Equals(expected))) {
+  if (isTRUE(actual[["Equals"]](expected))) {
     return(TRUE)
   }
   identical(
-    fabric_test_canonicalize_delta_maps(actual$as_vector()),
-    fabric_test_canonicalize_delta_maps(expected$as_vector())
+    fabric_test_canonicalize_delta_maps(actual[["as_vector"]]()),
+    fabric_test_canonicalize_delta_maps(expected[["as_vector"]]())
   )
 }
 
 fabric_test_spark_logical_oracle <- function(manifest, lakehouse) {
   payload <- fabric_onelake_download(
-    manifest$workspace_id,
-    lakehouse$id,
+    manifest[["workspace_id"]],
+    lakehouse[["id"]],
     "Files/fixtures/delta-reader-spark-oracle.json",
     token = fabric_test_token_provider()
   )
@@ -1241,7 +1241,7 @@ fabric_test_spark_type_name <- function(data_type) {
   if (is.character(data_type)) {
     return(data_type)
   }
-  data_type$type
+  data_type[["type"]]
 }
 
 fabric_test_spark_canonical_primitive <- function(value, data_type) {
@@ -1293,11 +1293,11 @@ fabric_test_spark_canonical_cell <- function(column, data_type, index) {
     if (is.null(column) || isTRUE(is.na(column)[[index]])) {
       return(NULL)
     }
-    fields <- data_type$fields
+    fields <- data_type[["fields"]]
     values <- lapply(fields, function(field) {
       fabric_test_spark_canonical_cell(
-        column[[field$name]],
-        field$type,
+        column[[field[["name"]]]],
+        field[["type"]],
         index
       )
     })
@@ -1328,7 +1328,7 @@ fabric_test_spark_canonical_value <- function(value, data_type) {
     return(lapply(seq_len(size), function(index) {
       fabric_test_spark_canonical_cell(
         value,
-        data_type$elementType,
+        data_type[["elementType"]],
         index
       )
     }))
@@ -1340,13 +1340,13 @@ fabric_test_spark_canonical_value <- function(value, data_type) {
     entries <- lapply(seq_len(vctrs::vec_size(value)), function(index) {
       list(
         key = fabric_test_spark_canonical_cell(
-          value$key,
-          data_type$keyType,
+          value[["key"]],
+          data_type[["keyType"]],
           index
         ),
         value = fabric_test_spark_canonical_cell(
-          value$value,
-          data_type$valueType,
+          value[["value"]],
+          data_type[["valueType"]],
           index
         )
       )
@@ -1356,7 +1356,7 @@ fabric_test_spark_canonical_value <- function(value, data_type) {
         entries,
         function(entry) {
           jsonlite::toJSON(
-            list(value = entry$key),
+            list(value = entry[["key"]]),
             auto_unbox = TRUE,
             null = "null",
             digits = NA
@@ -1375,12 +1375,12 @@ fabric_test_spark_canonical_value <- function(value, data_type) {
 }
 
 fabric_test_spark_canonical_rows <- function(value, schema) {
-  fields <- schema$fields
+  fields <- schema[["fields"]]
   lapply(seq_len(nrow(value)), function(index) {
     values <- lapply(fields, function(field) {
       fabric_test_spark_canonical_cell(
-        value[[field$name]],
-        field$type,
+        value[[field[["name"]]]],
+        field[["type"]],
         index
       )
     })
@@ -1412,13 +1412,13 @@ fabric_test_expect_arrow_matches_reference <- function(
     columns = columns
   )
   expect_identical(
-    actual$ColumnNames(),
-    expected$ColumnNames(),
+    names(actual),
+    names(expected),
     label = paste(feature, "Arrow columns")
   )
   expect_identical(
-    actual$num_rows,
-    expected$num_rows,
+    nrow(actual),
+    nrow(expected),
     label = paste(feature, "Arrow rows")
   )
   actual <- fabric_test_order_arrow_rows(actual, feature)
@@ -1426,11 +1426,11 @@ fabric_test_expect_arrow_matches_reference <- function(
     expected,
     paste(feature, "feature-neutral reference")
   )
-  for (name in actual$ColumnNames()) {
+  for (name in names(actual)) {
     expect_true(
       fabric_test_arrow_column_equals(
-        actual$GetColumnByName(name),
-        expected$GetColumnByName(name)
+        actual[[name]],
+        expected[[name]]
       ),
       label = paste(feature, name, "logical Arrow equality")
     )
@@ -1479,15 +1479,15 @@ lakehouse_table_test_response <- function(
 
 lakehouse_table_test_clock <- function() {
   clock <- new.env(parent = emptyenv())
-  clock$time <- as.POSIXct("2026-08-13 12:00:00", tz = "UTC")
-  clock$delays <- numeric()
+  clock[["time"]] <- as.POSIXct("2026-08-13 12:00:00", tz = "UTC")
+  clock[["delays"]] <- numeric()
   list(
-    now = function() clock$time,
+    now = function() clock[["time"]],
     sleep = function(seconds) {
-      clock$delays <- c(clock$delays, seconds)
-      clock$time <- clock$time + seconds
+      clock[["delays"]] <- c(clock[["delays"]], seconds)
+      clock[["time"]] <- clock[["time"]] + seconds
     },
-    delays = function() clock$delays
+    delays = function() clock[["delays"]]
   )
 }
 
@@ -1557,7 +1557,7 @@ fabric_test_sql_item <- function(name, backend) {
   sql_token <- fabric_test_token("FABRIC_TEST_SQL_TOKEN")
 
   provisioned <- fabric_test_manifest_item(manifest, name)
-  table_name <- provisioned$tables$types
+  table_name <- provisioned[["tables"]][["types"]]
   if (is.null(table_name)) {
     rlang::abort(sprintf(
       "Fabric integration manifest has no typed SQL table for '%s'",
@@ -1566,16 +1566,16 @@ fabric_test_sql_item <- function(name, backend) {
   }
   context <- paste(name, backend)
   target <- fabric_item(
-    manifest$workspace_id,
-    provisioned$id,
-    type = provisioned$type,
+    manifest[["workspace_id"]],
+    provisioned[["id"]],
+    type = provisioned[["type"]],
     token = api_token
   )
   info <- fabric_sql_connection_info(target)
-  expect_equal(info$database, provisioned$database_name, info = context)
-  expect_equal(info$source, "discovery", info = context)
+  expect_equal(info[["database"]], provisioned[["database_name"]], info = context)
+  expect_equal(info[["source"]], "discovery", info = context)
   expect_equal(
-    info$target_type,
+    info[["target_type"]],
     if (identical(name, "TestWarehouse")) "warehouse" else "sql_database",
     info = context
   )
@@ -1600,13 +1600,13 @@ fabric_test_sql_item <- function(name, backend) {
   )
   expect_true(DBI::dbIsValid(con), info = context)
   expect_true(
-    fabric_test_sql_table_exists(con, provisioned$database_name, table_name, backend),
+    fabric_test_sql_table_exists(con, provisioned[["database_name"]], table_name, backend),
     info = context
   )
   catalog <- DBI::dbGetQuery(con, "SELECT DB_NAME() AS database_name")
   expect_equal(
-    catalog$database_name,
-    provisioned$database_name,
+    catalog[["database_name"]],
+    provisioned[["database_name"]],
     info = context
   )
   rows <- DBI::dbGetQuery(
@@ -1622,28 +1622,28 @@ fabric_test_sql_item <- function(name, backend) {
       table_name
     )
   )
-  expect_equal(rows$id, c(1L, 2L, 3L), info = context)
+  expect_equal(rows[["id"]], c(1L, 2L, 3L), info = context)
   expect_equal(
-    rows$name,
+    rows[["name"]],
     c("alpha", "beta", "gamma"),
     info = context
   )
-  expect_equal(as.numeric(rows$amount), c(10.5, 20, NA), info = context)
-  expect_equal(as.logical(rows$active), c(TRUE, FALSE, NA), info = context)
-  expect_s3_class(rows$event_date, "Date")
+  expect_equal(as.numeric(rows[["amount"]]), c(10.5, 20, NA), info = context)
+  expect_equal(as.logical(rows[["active"]]), c(TRUE, FALSE, NA), info = context)
+  expect_s3_class(rows[["event_date"]], "Date")
   expect_equal(
-    rows$event_date,
+    rows[["event_date"]],
     as.Date(c("2026-01-01", "2026-01-02", NA)),
     info = context
   )
-  expect_s3_class(rows$loaded_at, "POSIXct")
+  expect_s3_class(rows[["loaded_at"]], "POSIXct")
   expect_equal(
-    as.numeric(rows$loaded_at),
+    as.numeric(rows[["loaded_at"]]),
     rep(as.numeric(as.POSIXct("2026-01-01", tz = "UTC")), 3),
     info = context
   )
   expect_equal(
-    rows$nullable_value,
+    rows[["nullable_value"]],
     c(NA, "present", NA),
     info = context
   )
@@ -1676,17 +1676,17 @@ fabric_test_sql_item <- function(name, backend) {
     verbose = FALSE
   )
   expect_s3_class(bound_rows, "tbl_df")
-  expect_equal(bound_rows$id, c(2L, 3L), info = context)
-  expect_equal(bound_rows$name, c("beta", "gamma"), info = context)
+  expect_equal(bound_rows[["id"]], c(2L, 3L), info = context)
+  expect_equal(bound_rows[["name"]], c("beta", "gamma"), info = context)
 
   from_manifest <- fabric_sql_query(
     numeric_policy = "exact",
-    provisioned$connection_string,
+    provisioned[["connection_string"]],
     "SELECT CAST(? AS nvarchar(100)) AS bound_value",
     params = list("safe ' value; --"),
     backend = backend,
     database = if (identical(name, "TestWarehouse")) {
-      provisioned$database_name
+      provisioned[["database_name"]]
     } else {
       NULL
     },
@@ -1694,27 +1694,27 @@ fabric_test_sql_item <- function(name, backend) {
     verbose = FALSE
   )
   expect_equal(
-    from_manifest$bound_value,
+    from_manifest[["bound_value"]],
     "safe ' value; --",
     info = context
   )
   bare_server <- if (identical(name, "TestSQLDatabase")) {
-    provisioned$server_fqdn
+    provisioned[["server_fqdn"]]
   } else {
-    fabric_sql_connection_info(provisioned$connection_string)$server
+    fabric_sql_connection_info(provisioned[["connection_string"]])[["server"]]
   }
   from_server_and_database <- fabric_sql_query(
     numeric_policy = "exact",
     bare_server,
     "SELECT DB_NAME() AS database_name",
-    database = provisioned$database_name,
+    database = provisioned[["database_name"]],
     backend = backend,
     token = sql_token,
     verbose = FALSE
   )
   expect_equal(
-    from_server_and_database$database_name,
-    provisioned$database_name,
+    from_server_and_database[["database_name"]],
+    provisioned[["database_name"]],
     info = context
   )
 
@@ -1740,20 +1740,20 @@ fabric_test_sql_item <- function(name, backend) {
     "nanoarrow_array_stream"
   )
   streamed <- as.data.frame(nanoarrow::collect_array_stream(stream))
-  expect_equal(streamed$id, c(1L, 2L, 3L), info = context)
+  expect_equal(streamed[["id"]], c(1L, 2L, 3L), info = context)
   expect_equal(
-    streamed$name,
+    streamed[["name"]],
     c("alpha", "beta", "gamma"),
     info = context
   )
-  expect_equal(as.numeric(streamed$amount), c(10.5, 20, NA), info = context)
+  expect_equal(as.numeric(streamed[["amount"]]), c(10.5, 20, NA), info = context)
 
   list(
-    id = as.integer(rows$id),
-    name = as.character(rows$name),
-    amount = as.numeric(rows$amount),
-    active = as.logical(rows$active),
-    event_date = as.character(rows$event_date),
-    nullable_value = as.character(rows$nullable_value)
+    id = as.integer(rows[["id"]]),
+    name = as.character(rows[["name"]]),
+    amount = as.numeric(rows[["amount"]]),
+    active = as.logical(rows[["active"]]),
+    event_date = as.character(rows[["event_date"]]),
+    nullable_value = as.character(rows[["nullable_value"]])
   )
 }

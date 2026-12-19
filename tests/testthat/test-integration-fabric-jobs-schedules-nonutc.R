@@ -9,9 +9,9 @@ test_that("a non-UTC Daily schedule fires at the intended instant", {
   token <- fabric_test_token_provider()
   fixture <- fabric_test_manifest_item(manifest, "JobFixtures")
   item <- list(
-    id = fixture$id,
-    workspaceId = manifest$workspace_id,
-    type = fixture$type
+    id = fixture[["id"]],
+    workspaceId = manifest[["workspace_id"]],
+    type = fixture[["type"]]
   )
   marker <- paste0("scheduled-", kusto_ingestion_source_id())
   seen <- vapply(
@@ -49,8 +49,8 @@ test_that("a non-UTC Daily schedule fires at the intended instant", {
     fabric_job_schedule_delete(item, schedule, confirm = TRUE, token = token),
     add = TRUE
   )
-  expect_equal(as.numeric(schedule$start_time), as.numeric(start - 120))
-  expect_equal(as.numeric(schedule$end_time), as.numeric(start + 600))
+  expect_equal(as.numeric(schedule[["start_time"]]), as.numeric(start - 120))
+  expect_equal(as.numeric(schedule[["end_time"]]), as.numeric(start + 600))
 
   deadline <- Sys.time() + 1200
   matched <- NULL
@@ -58,10 +58,10 @@ test_that("a non-UTC Daily schedule fires at the intended instant", {
     history <- fabric_job_instances(item, token = token)
     for (instance in history) {
       if (
-        instance$id %in%
+        instance[["id"]] %in%
           seen ||
-          !identical(instance$invoke_type, "Scheduled") ||
-          !identical(instance$status, "Completed")
+          !identical(instance[["invoke_type"]], "Scheduled") ||
+          !identical(instance[["status"]], "Completed")
       ) {
         next
       }
@@ -72,15 +72,15 @@ test_that("a non-UTC Daily schedule fires at the intended instant", {
       )
       if (
         identical(
-          completed$exit_value,
+          completed[["exit_value"]],
           paste0("fabricqueryr-job-success:", marker)
         )
       ) {
         matched <- completed
         break
       }
-      if (!is.null(completed$exit_value) && nzchar(completed$exit_value)) {
-        seen <- c(seen, instance$id)
+      if (!is.null(completed[["exit_value"]]) && nzchar(completed[["exit_value"]])) {
+        seen <- c(seen, instance[["id"]])
       }
     }
     if (!is.null(matched)) {
@@ -93,14 +93,14 @@ test_that("a non-UTC Daily schedule fires at the intended instant", {
     }
     Sys.sleep(5)
   }
-  expect_identical(matched$status, "Completed")
-  expect_identical(matched$invoke_type, "Scheduled")
+  expect_identical(matched[["status"]], "Completed")
+  expect_identical(matched[["invoke_type"]], "Scheduled")
   expect_identical(
-    matched$exit_value,
+    matched[["exit_value"]],
     paste0("fabricqueryr-job-success:", marker)
   )
-  expect_gte(as.numeric(matched$start_time), as.numeric(start))
-  expect_lt(as.numeric(matched$start_time), as.numeric(start + 600))
+  expect_gte(as.numeric(matched[["start_time"]]), as.numeric(start))
+  expect_lt(as.numeric(matched[["start_time"]]), as.numeric(start + 600))
 })
 
 test_that("Spark job schedules use their workload route through CRUD", {
@@ -108,9 +108,9 @@ test_that("Spark job schedules use their workload route through CRUD", {
   token <- fabric_test_token_provider()
   fixture <- fabric_test_manifest_item(manifest, "TestSparkJob")
   item <- list(
-    id = fixture$id,
-    workspaceId = manifest$workspace_id,
-    type = fixture$type
+    id = fixture[["id"]],
+    workspaceId = manifest[["workspace_id"]],
+    type = fixture[["type"]]
   )
   start <- trunc(Sys.time(), "secs") + 86400
   schedule <- fabric_job_schedule_create(
@@ -129,9 +129,9 @@ test_that("Spark job schedules use their workload route through CRUD", {
     fabric_job_schedule_delete(item, schedule, confirm = TRUE, token = token),
     silent = TRUE
   ))
-  expect_false(schedule$enabled)
+  expect_false(schedule[["enabled"]])
   schedules <- fabric_job_schedules(item, token = token)
-  expect_true(schedule$id %in% vapply(schedules, `[[`, character(1), "id"))
+  expect_true(schedule[["id"]] %in% vapply(schedules, `[[`, character(1), "id"))
   changed <- fabric_job_schedule_update(
     item,
     schedule,
@@ -145,7 +145,7 @@ test_that("Spark job schedules use their workload route through CRUD", {
     ),
     token = token
   )
-  expect_identical(changed$type, "Weekly")
+  expect_identical(changed[["type"]], "Weekly")
   expect_true(fabric_job_schedule_delete(
     item,
     schedule,

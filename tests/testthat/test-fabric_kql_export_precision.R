@@ -18,20 +18,20 @@ test_that("Parquet export refuses decimal schemas before any write", {
   }
   error <- rlang::catch_cnd(export())
   expect_s3_class(error, "fabric_kql_export_decimal_error")
-  expect_identical(error$columns, "value1")
+  expect_identical(error[["columns"]], "value1")
   expect_identical(length(calls), 1L)
-  expect_identical(calls[[1L]]$body$data$csl, query)
-  properties <- jsonlite::fromJSON(calls[[1L]]$body$data$properties)
-  expect_identical(properties$Options$query_results_apply_getschema, TRUE)
+  expect_identical(calls[[1L]][["body"]][["data"]][["csl"]], query)
+  properties <- jsonlite::fromJSON(calls[[1L]][["body"]][["data"]][["properties"]])
+  expect_identical(properties[["Options"]][["query_results_apply_getschema"]], TRUE)
   expect_snapshot(export(), error = TRUE)
 
   response <- kql_export_schema_response("decimal", second = "string")
   expect_s3_class(rlang::catch_cnd(export()), "fabric_kql_export_decimal_error")
   response <- kql_export_schema_response("decimal", alter = function(frames) {
-    frames[[1L]]$IsProgressive <- TRUE
-    rows <- frames[[2L]]$Rows
-    frames[[2L]]$Rows <- NULL
-    frames[[2L]]$FrameType <- "TableHeader"
+    frames[[1L]][["IsProgressive"]] <- TRUE
+    rows <- frames[[2L]][["Rows"]]
+    frames[[2L]][["Rows"]] <- NULL
+    frames[[2L]][["FrameType"]] <- "TableHeader"
     append(
       frames,
       list(
@@ -56,41 +56,41 @@ test_that("Parquet export fails closed on missing or unrecognized output schemas
     kql_export_schema_response("new_decimal_type"),
     kusto_export_test_response(kusto_export_test_operation()),
     kql_export_schema_response("string", alter = function(frames) {
-      frames[[2L]]$Rows[[1L]][[2L]] <- 1L
+      frames[[2L]][["Rows"]][[1L]][[2L]] <- 1L
       frames
     }),
     kql_export_schema_response("string", alter = function(frames) {
-      frames[[2L]]$Rows[[1L]][[3L]] <- "System.Int64"
+      frames[[2L]][["Rows"]][[1L]][[3L]] <- "System.Int64"
       frames
     }),
     kql_export_schema_response("string", alter = function(frames) {
-      frames[[2L]]$Columns <- c(
-        frames[[2L]]$Columns,
+      frames[[2L]][["Columns"]] <- c(
+        frames[[2L]][["Columns"]],
         list(list(
           ColumnName = "ColumnType",
           ColumnType = "string"
         ))
       )
-      frames[[2L]]$Rows[[1L]] <- c(frames[[2L]]$Rows[[1L]], list("decimal"))
+      frames[[2L]][["Rows"]][[1L]] <- c(frames[[2L]][["Rows"]][[1L]], list("decimal"))
       frames
     }),
     kql_export_schema_response("string", alter = function(frames) {
-      frames[[length(frames)]]$HasErrors <- TRUE
+      frames[[length(frames)]][["HasErrors"]] <- TRUE
       frames
     }),
     kql_export_schema_response("string", alter = function(frames) {
-      frames[[length(frames)]]$Cancelled <- TRUE
+      frames[[length(frames)]][["Cancelled"]] <- TRUE
       frames
     }),
     kql_export_schema_response("string", alter = function(frames) {
-      frames[[2L]]$Columns <- c(
-        frames[[2L]]$Columns,
+      frames[[2L]][["Columns"]] <- c(
+        frames[[2L]][["Columns"]],
         list(list(
           ColumnName = "Unexpected",
           ColumnType = "string"
         ))
       )
-      frames[[2L]]$Rows[[1L]] <- c(frames[[2L]]$Rows[[1L]], list("decimal"))
+      frames[[2L]][["Rows"]][[1L]] <- c(frames[[2L]][["Rows"]][[1L]], list("decimal"))
       frames
     }),
     errorCondition("Schema transport failed")
@@ -125,7 +125,7 @@ test_that("Parquet schema preflight shares the complete export deadline", {
   calls <- list()
   local_mocked_bindings(.httr2_perform = function(req, deadline, ...) {
     calls[[length(calls) + 1L]] <<- list(req = req, deadline = deadline)
-    if (endsWith(req$url, "/v2/rest/query")) {
+    if (endsWith(req[["url"]], "/v2/rest/query")) {
       now <<- now + 2
       return(kql_export_schema_response(
         c(
@@ -142,10 +142,10 @@ test_that("Parquet schema preflight shares the complete export deadline", {
         second = "decimal"
       ))
     }
-    if (startsWith(req$body$data$csl, ".export")) {
+    if (startsWith(req[["body"]][["data"]][["csl"]], ".export")) {
       return(kusto_export_test_response(kusto_export_test_operation()))
     }
-    if (grepl(" details$", req$body$data$csl)) {
+    if (grepl(" details$", req[["body"]][["data"]][["csl"]])) {
       return(kusto_export_test_response(kusto_export_test_table(
         c(Path = "String", NumRecords = "Long"),
         list(list(
@@ -166,15 +166,15 @@ test_that("Parquet schema preflight shares the complete export deadline", {
     token = "token",
     .now = function() now
   )
-  expect_identical(result$numeric_policy, "exact")
+  expect_identical(result[["numeric_policy"]], "exact")
   expect_identical(length(calls), 4L)
   expect_identical(
-    vapply(calls, function(call) as.numeric(call$deadline), numeric(1)),
+    vapply(calls, function(call) as.numeric(call[["deadline"]]), numeric(1)),
     rep(as.numeric(started + 10), 4L)
   )
-  expect_identical(calls[[1L]]$req$options$timeout_ms, 10000)
+  expect_identical(calls[[1L]][["req"]][["options"]][["timeout_ms"]], 10000)
   expect_match(
-    calls[[2L]]$req$body$data$csl,
+    calls[[2L]][["req"]][["body"]][["data"]][["csl"]],
     "print value='text'",
     fixed = TRUE
   )
@@ -197,14 +197,14 @@ test_that("Parquet schema preflight shares the complete export deadline", {
 test_that("item export forwards explicit policy and text formats retain service behavior", {
   commands <- character()
   local_mocked_bindings(.httr2_perform = function(req, ...) {
-    commands <<- c(commands, req$body$data$csl)
-    if (endsWith(req$url, "/v2/rest/query")) {
+    commands <<- c(commands, req[["body"]][["data"]][["csl"]])
+    if (endsWith(req[["url"]], "/v2/rest/query")) {
       return(kql_export_schema_response("decimal"))
     }
-    if (startsWith(req$body$data$csl, ".export")) {
+    if (startsWith(req[["body"]][["data"]][["csl"]], ".export")) {
       return(kusto_export_test_response(kusto_export_test_operation()))
     }
-    if (grepl(" details$", req$body$data$csl)) {
+    if (grepl(" details$", req[["body"]][["data"]][["csl"]])) {
       return(kusto_export_test_response(kusto_export_test_table(
         c(Path = "String", NumRecords = "Long"),
         list(list(
@@ -227,7 +227,7 @@ test_that("item export forwards explicit policy and text formats retain service 
       legacy_class = c("fabric_item", "list"),
       credential = fabric_credential(token = "token")
     )
-    error <- rlang::catch_cnd(item$export(
+    error <- rlang::catch_cnd(item[["export"]](
       "print value=decimal(1.25)",
       kusto_export_test_target(),
       database = "Telemetry",
@@ -237,7 +237,7 @@ test_that("item export forwards explicit policy and text formats retain service 
     for (format in c("parquet", "csv", "tsv", "json")) {
       commands <- character()
       policy <- if (format == "parquet") "service" else "exact"
-      result <- item$export(
+      result <- item[["export"]](
         "print value=decimal(1.25)",
         kusto_export_test_target(),
         database = "Telemetry",
@@ -245,8 +245,8 @@ test_that("item export forwards explicit policy and text formats retain service 
         format = format,
         numeric_policy = policy
       )
-      expect_identical(result$numeric_policy, policy)
-      expect_identical(result$state, "Completed")
+      expect_identical(result[["numeric_policy"]], policy)
+      expect_identical(result[["state"]], "Completed")
       expect_identical(length(commands), 3L)
       expect_identical(sum(startsWith(commands, ".export async")), 1L)
     }

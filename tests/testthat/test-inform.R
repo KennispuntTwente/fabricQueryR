@@ -92,9 +92,9 @@ test_that("polling progress has one consistent lifecycle", {
     vapply(calls, `[[`, character(1), "action"),
     c("start", "update", "done")
   )
-  expect_identical(calls[[2L]]$args$id, "progress-id")
-  expect_identical(calls[[2L]]$args$status, "Status: \"Running\"")
-  expect_identical(calls[[3L]]$args$id, "progress-id")
+  expect_identical(calls[[2L]][["args"]][["id"]], "progress-id")
+  expect_identical(calls[[2L]][["args"]][["status"]], "Status: \"Running\"")
+  expect_identical(calls[[3L]][["args"]][["id"]], "progress-id")
 })
 
 test_that("package objects use one cli summary layout", {
@@ -118,18 +118,18 @@ test_that("condition rethrows preserve class and custom fields", {
 
   expect_s3_class(error, "fabric_test_error")
   expect_identical(conditionMessage(error), "original failure")
-  expect_identical(error$marker, 42L)
-  expect_s3_class(error$trace, "rlang_trace")
-  expect_identical(nrow(error$trace), 0L)
+  expect_identical(error[["marker"]], 42L)
+  expect_s3_class(error[["trace"]], "rlang_trace")
+  expect_identical(nrow(error[["trace"]]), 0L)
   # Like source(), evaluate in the global environment with calls above it.
   rethrow <- as.call(list(.fabric_rethrow, original))
   sourced <- tryCatch(eval(rethrow, globalenv()), error = identity)
   expect_s3_class(sourced, "fabric_test_error")
-  expect_s3_class(sourced$trace, "rlang_trace")
-  expect_identical(nrow(sourced$trace), 0L)
+  expect_s3_class(sourced[["trace"]], "rlang_trace")
+  expect_identical(nrow(sourced[["trace"]]), 0L)
   wrapped <- tryCatch(.fabric_abort("wrapped", parent = error), error = identity)
-  expect_s3_class(wrapped$parent, "fabric_test_error")
-  expect_identical(wrapped$parent$marker, 42L)
+  expect_s3_class(wrapped[["parent"]], "fabric_test_error")
+  expect_identical(wrapped[["parent"]][["marker"]], 42L)
 })
 
 test_that("package code does not bypass the presentation layer", {

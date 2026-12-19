@@ -21,10 +21,10 @@ test_that("Warehouse reads use the raw catalog schema without falling back to db
 test_that("Warehouse schema discovery retains an empty stable shape", {
   calls <- character()
   httr2::local_mocked_responses(function(req) {
-    calls <<- c(calls, req$url)
+    calls <<- c(calls, req[["url"]])
     lakehouse_table_test_response(
       list(schemas = list(), next_page_token = NULL),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -56,7 +56,7 @@ test_that("Warehouse schema discovery retains an empty stable shape", {
 test_that("Warehouse singular discovery requests one detailed table", {
   calls <- character()
   httr2::local_mocked_responses(function(req) {
-    calls <<- c(calls, req$url)
+    calls <<- c(calls, req[["url"]])
     lakehouse_table_test_response(
       list(
         name = "orders",
@@ -67,7 +67,7 @@ test_that("Warehouse singular discovery requests one detailed table", {
         columns = list(list(name = "id", type_name = "long")),
         future_detail = "kept"
       ),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -78,14 +78,14 @@ test_that("Warehouse singular discovery requests one detailed table", {
     token = "storage-token"
   )
 
-  expect_equal(table$name, "orders")
-  expect_equal(table$schema, "sales")
-  expect_equal(table$full_name, "sales.orders")
-  expect_equal(table$type, "MANAGED")
-  expect_equal(table$format, "DELTA")
-  expect_equal(table$columns[[1L]][[1L]]$type_name, "long")
-  expect_equal(table$raw[[1L]]$future_detail, "kept")
-  expect_length(table$fabric_raw[[1L]], 0L)
+  expect_equal(table[["name"]], "orders")
+  expect_equal(table[["schema"]], "sales")
+  expect_equal(table[["full_name"]], "sales.orders")
+  expect_equal(table[["type"]], "MANAGED")
+  expect_equal(table[["format"]], "DELTA")
+  expect_equal(table[["columns"]][[1L]][[1L]][["type_name"]], "long")
+  expect_equal(table[["raw"]][[1L]][["future_detail"]], "kept")
+  expect_length(table[["fabric_raw"]][[1L]], 0L)
   expect_length(calls, 1L)
   expect_match(utils::URLdecode(calls), "sales.orders", fixed = TRUE)
   expect_match(calls, "schema_name=sales", fixed = TRUE)
@@ -99,8 +99,8 @@ test_that("Warehouse table discovery follows schema and table pages", {
     "test-token"
   }
   httr2::local_mocked_responses(function(req) {
-    calls <<- c(calls, req$url)
-    url <- utils::URLdecode(req$url)
+    calls <<- c(calls, req[["url"]])
+    url <- utils::URLdecode(req[["url"]])
     body <- if (grepl("/schemas[?]", url)) {
       if (grepl("page_token=schema-2", url, fixed = TRUE)) {
         list(
@@ -145,7 +145,7 @@ test_that("Warehouse table discovery follows schema and table pages", {
       name <- if (
         grepl(
           "%C3%A9xport_%E6%95%B0%E6%8D%AE",
-          req$url,
+          req[["url"]],
           ignore.case = TRUE
         )
       ) {
@@ -173,7 +173,7 @@ test_that("Warehouse table discovery follows schema and table pages", {
         future_detail = "kept"
       )
     }
-    lakehouse_table_test_response(body, url = req$url)
+    lakehouse_table_test_response(body, url = req[["url"]])
   })
 
   tables <- fabric_warehouse_tables(
@@ -183,20 +183,20 @@ test_that("Warehouse table discovery follows schema and table pages", {
   )
 
   expect_s3_class(tables, "tbl_df")
-  expect_equal(tables$name, c("orders", "\u00e9xport_\u6570\u636e"))
-  expect_equal(tables$schema, c("dbo", "sales"))
+  expect_equal(tables[["name"]], c("orders", "\u00e9xport_\u6570\u636e"))
+  expect_equal(tables[["schema"]], c("dbo", "sales"))
   expect_equal(
-    tables$full_name,
+    tables[["full_name"]],
     c("dbo.orders", "sales.\u00e9xport_\u6570\u636e")
   )
-  expect_equal(tables$type, rep("MANAGED", 2L))
-  expect_equal(tables$format, rep("DELTA", 2L))
-  expect_s3_class(tables$created_at, "POSIXct")
-  expect_equal(tables$columns[[1L]][[1L]]$type_name, "long")
-  expect_equal(tables$schema_metadata[[1L]]$future_schema, "kept")
-  expect_equal(tables$raw[[1L]]$future_table$value, "kept")
-  expect_equal(tables$raw[[1L]]$future_detail, "kept")
-  expect_length(tables$fabric_raw[[1L]], 0L)
+  expect_equal(tables[["type"]], rep("MANAGED", 2L))
+  expect_equal(tables[["format"]], rep("DELTA", 2L))
+  expect_s3_class(tables[["created_at"]], "POSIXct")
+  expect_equal(tables[["columns"]][[1L]][[1L]][["type_name"]], "long")
+  expect_equal(tables[["schema_metadata"]][[1L]][["future_schema"]], "kept")
+  expect_equal(tables[["raw"]][[1L]][["future_table"]][["value"]], "kept")
+  expect_equal(tables[["raw"]][[1L]][["future_detail"]], "kept")
+  expect_length(tables[["fabric_raw"]][[1L]], 0L)
   expect_length(calls, 6L)
   expect_equal(sum(grepl("max_results=1", calls, fixed = TRUE)), 4L)
   expect_equal(
@@ -207,13 +207,13 @@ test_that("Warehouse table discovery follows schema and table pages", {
     sum(grepl(warehouse_write_test_warehouse_id, calls, fixed = TRUE)),
     6L
   )
-  expect_equal(audiences, rep(.fabric_audience$storage, 6L))
+  expect_equal(audiences, rep(.fabric_audience[["storage"]], 6L))
 })
 
 test_that("Warehouse discovery can target one schema without detail", {
   calls <- character()
   httr2::local_mocked_responses(function(req) {
-    calls <<- c(calls, req$url)
+    calls <<- c(calls, req[["url"]])
     lakehouse_table_test_response(
       list(
         tables = list(list(
@@ -228,7 +228,7 @@ test_that("Warehouse discovery can target one schema without detail", {
         )),
         next_page_token = NULL
       ),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -239,10 +239,10 @@ test_that("Warehouse discovery can target one schema without detail", {
     token = "storage-token"
   )
 
-  expect_equal(tables$name, "orders")
-  expect_equal(tables$schema, "sales")
-  expect_equal(tables$format, "DELTA")
-  expect_length(tables$columns[[1L]], 0L)
+  expect_equal(tables[["name"]], "orders")
+  expect_equal(tables[["schema"]], "sales")
+  expect_equal(tables[["format"]], "DELTA")
+  expect_length(tables[["columns"]][[1L]], 0L)
   expect_length(calls, 1L)
   expect_match(calls, "schema_name=sales", fixed = TRUE)
 })
@@ -259,7 +259,7 @@ test_that("Warehouse table reader resolves and safely quotes its query", {
     },
     fabric_sql_query = function(...) {
       queried <<- list(...)
-      if (identical(queried$result, "arrow_stream")) {
+      if (identical(queried[["result"]], "arrow_stream")) {
         stream
       } else {
         tibble::tibble(id = 1L)
@@ -288,34 +288,34 @@ test_that("Warehouse table reader resolves and safely quotes its query", {
   )
 
   expect_identical(result, stream)
-  expect_identical(resolved$expected_type, "Warehouse")
-  expect_true(resolved$require_sql)
-  expect_identical(resolved$argument, "warehouse")
+  expect_identical(resolved[["expected_type"]], "Warehouse")
+  expect_true(resolved[["require_sql"]])
+  expect_identical(resolved[["argument"]], "warehouse")
   expect_identical(
-    queried$sql,
+    queried[["sql"]],
     paste0(
       "SELECT TOP (25) [id], [display]]name] ",
       "FROM [sales].[orders]]archive]"
     )
   )
-  expect_identical(queried$result, "arrow_stream")
-  expect_identical(queried$target_type, "warehouse")
-  expect_identical(queried$backend, "adbc")
-  expect_identical(queried$numeric_policy, "driver")
-  expect_s3_class(queried$token, "fabric_credential")
+  expect_identical(queried[["result"]], "arrow_stream")
+  expect_identical(queried[["target_type"]], "warehouse")
+  expect_identical(queried[["backend"]], "adbc")
+  expect_identical(queried[["numeric_policy"]], "driver")
+  expect_s3_class(queried[["token"]], "fabric_credential")
   expect_identical(
-    fabric_get_token(resolved$credential, .fabric_audience$fabric),
+    fabric_get_token(resolved[["credential"]], .fabric_audience[["fabric"]]),
     "fabric-token"
   )
   expect_identical(
-    fabric_get_token(queried$token, .fabric_audience$sql),
+    fabric_get_token(queried[["token"]], .fabric_audience[["sql"]]),
     "sql-token"
   )
-  expect_true(queried$read_only)
-  expect_true(queried$idempotent)
-  expect_false(queried$verbose)
-  expect_identical(queried$timeout, 12)
-  expect_identical(queried$max_tries, 2)
+  expect_true(queried[["read_only"]])
+  expect_true(queried[["idempotent"]])
+  expect_false(queried[["verbose"]])
+  expect_identical(queried[["timeout"]], 12)
+  expect_identical(queried[["max_tries"]], 2)
 
   plain <- fabric_warehouse_read_table(
     warehouse_write_test_warehouse(),
@@ -323,24 +323,24 @@ test_that("Warehouse table reader resolves and safely quotes its query", {
     token = "sql-token",
     verbose = FALSE
   )
-  expect_identical(plain$id, 1L)
-  expect_identical(queried$sql, "SELECT * FROM [dbo].[orders]")
-  expect_identical(queried$result, "tibble")
-  expect_identical(queried$numeric_policy, c("auto", "exact", "driver"))
+  expect_identical(plain[["id"]], 1L)
+  expect_identical(queried[["sql"]], "SELECT * FROM [dbo].[orders]")
+  expect_identical(queried[["result"]], "tibble")
+  expect_identical(queried[["numeric_policy"]], c("auto", "exact", "driver"))
 
   warehouse <- r6_test_record(
     "Warehouse",
     credential = fabric_credential(token = "r6-token")
   )
-  r6_result <- warehouse$read_table(
+  r6_result <- warehouse[["read_table"]](
     "orders",
     numeric_policy = "driver",
     verbose = FALSE
   )
-  expect_identical(r6_result$id, 1L)
-  expect_identical(queried$numeric_policy, "driver")
+  expect_identical(r6_result[["id"]], 1L)
+  expect_identical(queried[["numeric_policy"]], "driver")
   expect_identical(
-    fabric_get_token(queried$token, .fabric_audience$sql),
+    fabric_get_token(queried[["token"]], .fabric_audience[["sql"]]),
     "r6-token"
   )
 })
@@ -429,7 +429,7 @@ test_that("Warehouse writer does not reuse fixed tokens across services", {
     ),
     class = "fabric_multi_audience_auth_error"
   )
-  expect_identical(storage_error$argument, "storage_token")
+  expect_identical(storage_error[["argument"]], "storage_token")
 
   sql_error <- expect_error(
     fabric_warehouse_write_table(
@@ -443,7 +443,7 @@ test_that("Warehouse writer does not reuse fixed tokens across services", {
     ),
     class = "fabric_multi_audience_auth_error"
   )
-  expect_identical(sql_error$argument, "sql_token")
+  expect_identical(sql_error[["argument"]], "sql_token")
 })
 
 test_that("Warehouse writer never uploads or cleans up an unreserved directory", {
@@ -460,10 +460,10 @@ test_that("Warehouse writer never uploads or cleans up an unreserved directory",
     }
   )
   httr2::local_mocked_responses(function(req) {
-    expect_identical(req$method, "PUT")
-    expect_identical(req$headers[["If-None-Match"]], "*")
-    expect_match(req$url, "resource=directory", fixed = TRUE)
-    onelake_test_response(status = 412L, url = req$url)
+    expect_identical(req[["method"]], "PUT")
+    expect_identical(req[["headers"]][["If-None-Match"]], "*")
+    expect_match(req[["url"]], "resource=directory", fixed = TRUE)
+    onelake_test_response(status = 412L, url = req[["url"]])
   })
   error <- tryCatch(
     fabric_warehouse_write_table(
@@ -479,7 +479,7 @@ test_that("Warehouse writer never uploads or cleans up an unreserved directory",
     error = identity
   )
   expect_s3_class(error, "fabric_http_error")
-  expect_identical(error$status, 412L)
+  expect_identical(error[["status"]], 412L)
   expect_identical(uploads, 0L)
   expect_identical(removals, 0L)
 })
@@ -501,7 +501,7 @@ test_that("Warehouse writer stages Parquet and issues a mapped COPY", {
         data = as.data.frame(arrow::read_parquet(source)),
         credential = credential
       )
-      tibble::tibble(path = target$path)
+      tibble::tibble(path = target[["path"]])
     },
     .fabric_warehouse_connect = function(...) {
       connect_args <<- list(...)
@@ -546,11 +546,11 @@ test_that("Warehouse writer stages Parquet and issues a mapped COPY", {
   )
 
   expect_s3_class(result, "fabric_warehouse_write_result")
-  expect_equal(result$rows, 3)
-  expect_equal(result$file_count, 1L)
-  expect_equal(result$rows_affected, 3)
-  expect_false(result$staging_retained)
-  expect_equal(result$staging_lakehouse_id, warehouse_write_test_lakehouse_id)
+  expect_equal(result[["rows"]], 3)
+  expect_equal(result[["file_count"]], 1L)
+  expect_equal(result[["rows_affected"]], 3)
+  expect_false(result[["staging_retained"]])
+  expect_equal(result[["staging_lakehouse_id"]], warehouse_write_test_lakehouse_id)
   expect_equal(cleanup_calls, 1L)
   expect_equal(disconnects, 1L)
   expect_equal(length(statements), 1L)
@@ -571,26 +571,26 @@ test_that("Warehouse writer stages Parquet and issues a mapped COPY", {
     ),
     fixed = TRUE
   )
-  expect_equal(uploads[[1L]]$data, value)
+  expect_equal(uploads[[1L]][["data"]], value)
   expect_equal(
-    uploads[[1L]]$target$dfs_base,
+    uploads[[1L]][["target"]][["dfs_base"]],
     paste0(
       "https://",
       warehouse_write_test_workspace_id,
       ".z12.dfs.fabric.microsoft.com"
     )
   )
-  expect_s3_class(uploads[[1L]]$credential, "fabric_credential")
-  expect_s3_class(connect_args$token, "fabric_credential")
+  expect_s3_class(uploads[[1L]][["credential"]], "fabric_credential")
+  expect_s3_class(connect_args[["token"]], "fabric_credential")
   expect_identical(
-    fabric_get_token(uploads[[1L]]$credential, .fabric_audience$storage),
+    fabric_get_token(uploads[[1L]][["credential"]], .fabric_audience[["storage"]]),
     "storage-token"
   )
   expect_identical(
-    fabric_get_token(connect_args$token, .fabric_audience$sql),
+    fabric_get_token(connect_args[["token"]], .fabric_audience[["sql"]]),
     "sql-token"
   )
-  expect_false(connect_args$read_only)
+  expect_false(connect_args[["read_only"]])
 })
 
 test_that("Warehouse writer uploads bounded Parquet parts", {
@@ -602,10 +602,10 @@ test_that("Warehouse writer uploads bounded Parquet parts", {
     onelake_reserve_staging = function(...) invisible(TRUE),
     onelake_upload_target = function(target, source, ...) {
       uploads[[length(uploads) + 1L]] <<- list(
-        path = target$path,
+        path = target[["path"]],
         data = as.data.frame(arrow::read_parquet(source))
       )
-      tibble::tibble(path = target$path)
+      tibble::tibble(path = target[["path"]])
     },
     .fabric_warehouse_connect = function(...) list(),
     .fabric_warehouse_query = function(...) {
@@ -636,14 +636,14 @@ test_that("Warehouse writer uploads bounded Parquet parts", {
     verbose = FALSE
   )
 
-  expect_equal(result$file_count, 3L)
+  expect_equal(result[["file_count"]], 3L)
   expect_equal(length(uploads), 3L)
   expect_equal(
-    vapply(uploads, function(value) nrow(value$data), integer(1)),
+    vapply(uploads, function(value) nrow(value[["data"]]), integer(1)),
     c(2L, 2L, 1L)
   )
-  expect_equal(unlist(lapply(uploads, function(value) value$data$id)), 1:5)
-  expect_equal(result$files, vapply(uploads, `[[`, character(1), "path"))
+  expect_equal(unlist(lapply(uploads, function(value) value[["data"]][["id"]])), 1:5)
+  expect_equal(result[["files"]], vapply(uploads, `[[`, character(1), "path"))
   expect_match(statement, "bounded-load/*.parquet", fixed = TRUE)
 })
 
@@ -700,10 +700,10 @@ test_that("Warehouse overwrite is one explicit transaction", {
   expect_match(events[[3L]], "^COPY INTO", perl = TRUE)
   expect_equal(events[[4L]], "commit")
   expect_false("rollback" %in% events)
-  expect_equal(result$mode, "Overwrite")
-  expect_equal(result$overwrite_method, "Truncate")
-  expect_false(result$table_created)
-  expect_false(result$table_recreated)
+  expect_equal(result[["mode"]], "Overwrite")
+  expect_equal(result[["overwrite_method"]], "Truncate")
+  expect_false(result[["table_created"]])
+  expect_false(result[["table_recreated"]])
 })
 
 test_that("Warehouse writer creates a missing table with transactional CTAS", {
@@ -754,9 +754,9 @@ test_that("Warehouse writer creates a missing table with transactional CTAS", {
   )
   expect_match(events[[2L]], "create-load/*.parquet", fixed = TRUE)
   expect_equal(events[[3L]], "commit")
-  expect_true(result$table_created)
-  expect_false(result$table_recreated)
-  expect_equal(result$rows_affected, 2)
+  expect_true(result[["table_created"]])
+  expect_false(result[["table_recreated"]])
+  expect_equal(result[["rows_affected"]], 2)
 })
 
 test_that("drop overwrite recreates the table with CTAS", {
@@ -804,9 +804,9 @@ test_that("drop overwrite recreates the table with CTAS", {
     perl = TRUE
   )
   expect_equal(events[[4L]], "commit")
-  expect_equal(result$overwrite_method, "Drop")
-  expect_false(result$table_created)
-  expect_true(result$table_recreated)
+  expect_equal(result[["overwrite_method"]], "Drop")
+  expect_false(result[["table_created"]])
+  expect_true(result[["table_recreated"]])
 })
 
 test_that("Warehouse table discovery uses escaped catalog literals", {
@@ -900,9 +900,9 @@ test_that("Warehouse writer stops before COPY when destination names differ", {
   )
 
   expect_s3_class(error, "fabric_warehouse_write_error")
-  expect_s3_class(error$parent, "fabric_warehouse_column_error")
-  expect_false(error$ambiguous)
-  expect_false(error$staging_retained)
+  expect_s3_class(error[["parent"]], "fabric_warehouse_column_error")
+  expect_false(error[["ambiguous"]])
+  expect_false(error[["staging_retained"]])
   expect_identical(sql_calls, 0L)
   expect_identical(cleanup_calls, 1L)
 })
@@ -965,8 +965,8 @@ test_that("Warehouse writer rolls back and retains ambiguous SQL staging", {
     class = "fabric_warehouse_write_error"
   )
 
-  expect_true(error$ambiguous)
-  expect_true(error$staging_retained)
+  expect_true(error[["ambiguous"]])
+  expect_true(error[["staging_retained"]])
   expect_equal(cleanup_calls, 0L)
   expect_equal(events, c("begin", "truncate", "rollback", "disconnect"))
 })
@@ -1002,8 +1002,8 @@ test_that("Warehouse writer can remove staging after a pre-SQL failure", {
     class = "fabric_warehouse_write_error"
   )
 
-  expect_false(error$ambiguous)
-  expect_false(error$staging_retained)
+  expect_false(error[["ambiguous"]])
+  expect_false(error[["staging_retained"]])
   expect_equal(cleanup_calls, 1L)
 })
 
@@ -1055,8 +1055,8 @@ test_that("Warehouse writer streams a lazy Arrow Dataset", {
     verbose = FALSE
   )
 
-  expect_equal(result$rows, 4)
-  expect_equal(result$file_count, 2L)
+  expect_equal(result[["rows"]], 4)
+  expect_equal(result[["file_count"]], 2L)
   expect_equal(unlist(lapply(uploaded, `[[`, "id")), 1:4)
 })
 
@@ -1103,7 +1103,7 @@ test_that("Warehouse writer validates destinations before network I/O", {
     "unique"
   )
   bad_stage <- warehouse_write_test_lakehouse()
-  bad_stage$type <- "Warehouse"
+  bad_stage[["type"]] <- "Warehouse"
   expect_error(
     invoke(staging_lakehouse = bad_stage),
     class = "fabric_warehouse_target_error"
@@ -1122,7 +1122,7 @@ test_that("Warehouse targets validate destination and staging workspace names", 
       list(
         raw = list(
           id = if (workspace == "Production") {
-            warehouse_write_test_warehouse()$workspaceId
+            warehouse_write_test_warehouse()[["workspaceId"]]
           } else {
             "44444444-4444-4444-8444-444444444444"
           },
@@ -1142,7 +1142,7 @@ test_that("Warehouse targets validate destination and staging workspace names", 
       .fabric_warehouse_resolve_item(
         record,
         workspace,
-        record$type,
+        record[["type"]],
         fabric_credential(token = "token"),
         .fabric_api_base,
         FALSE,
@@ -1154,7 +1154,7 @@ test_that("Warehouse targets validate destination and staging workspace names", 
       rlang::catch_cnd(resolve("Development")),
       "fabric_warehouse_target_error"
     )
-    expect_identical(resolve("Production")$workspace_id, record$workspaceId)
+    expect_identical(resolve("Production")[["workspace_id"]], record[["workspaceId"]])
   }
   expect_identical(looked_up, rep(c("Development", "Production"), 2L))
 
@@ -1190,14 +1190,14 @@ test_that("Warehouse staging preserves unsigned integer ranges in supported type
     arrow::time64("ns"),
     arrow::decimal256(40, 0)
   )) {
-    data <- arrow::Table$create(value = arrow::chunked_array(type = type))
+    data <- arrow::Table[["create"]](value = arrow::chunked_array(type = type))
     error <- rlang::catch_cnd(.fabric_warehouse_prepare_data(data))
     expect_s3_class(error, "fabric_warehouse_arrow_error")
   }
   for (i in seq_along(types)) {
     values <- c("0", maxima[[i]], NA)
-    data <- arrow::Table$create(
-      value = arrow::Array$create(values)$cast(types[[i]])
+    data <- arrow::Table[["create"]](
+      value = arrow::Array[["create"]](values)[["cast"]](types[[i]])
     )
     prepared <- .fabric_warehouse_prepare_data(data)
     path <- withr::local_tempfile(fileext = ".parquet")
@@ -1210,25 +1210,25 @@ test_that("Warehouse staging preserves unsigned integer ranges in supported type
     )
     decoded <- arrow::read_parquet(path, as_data_frame = FALSE)
     expect_identical(
-      decoded$schema$fields[[1L]]$type$ToString(),
+      .fabric_arrow_member(decoded, "schema")[[1L]][["type"]][["ToString"]](),
       c("int16", "uint16", "uint32", "uint64")[[i]]
     )
-    expect_identical(decoded$value$cast(arrow::utf8())$as_vector(), values)
+    expect_identical(decoded[["value"]][["cast"]](arrow::utf8())[["as_vector"]](), values)
   }
 })
 
 test_that("Warehouse staging normalizes timestamp annotations without rounding", {
   skip_if_not_installed("arrow")
   columns <- lapply(c("s", "ms", "us"), function(unit) {
-    arrow::Array$create(c(0, 1, NA), type = arrow::int64())$cast(
+    arrow::Array[["create"]](c(0, 1, NA), type = arrow::int64())[["cast"]](
       arrow::timestamp(unit)
     )
   })
   names(columns) <- c("seconds", "millis", "micros")
-  columns$zoned <- arrow::Array$create(c(0, 1, NA), type = arrow::int64())$cast(
+  columns[["zoned"]] <- arrow::Array[["create"]](c(0, 1, NA), type = arrow::int64())[["cast"]](
     arrow::timestamp("us", timezone = "Europe/Amsterdam")
   )
-  table <- do.call(arrow::Table$create, columns)
+  table <- do.call(arrow::Table[["create"]], columns)
   prepared <- .fabric_warehouse_prepare_data(table)
   path <- withr::local_tempfile(fileext = ".parquet")
   .fabric_parquet_write_stream(
@@ -1241,17 +1241,17 @@ test_that("Warehouse staging normalizes timestamp annotations without rounding",
   decoded <- arrow::read_parquet(path, as_data_frame = FALSE)
   for (index in seq_along(columns)) {
     expect_identical(
-      decoded$schema$fields[[index]]$type$ToString(),
+      .fabric_arrow_member(decoded, "schema")[[index]][["type"]][["ToString"]](),
       "timestamp[us, tz=UTC]"
     )
     expected <- c(0, c(1000000, 1000, 1, 1)[[index]], NA)
     expect_equal(
-      as.numeric(decoded$column(index - 1L)$cast(arrow::int64())$as_vector()),
+      as.numeric(decoded[[index]][["cast"]](arrow::int64())[["as_vector"]]()),
       expected
     )
   }
-  nanos <- arrow::Table$create(
-    value = arrow::Array$create(1, type = arrow::int64())$cast(arrow::timestamp(
+  nanos <- arrow::Table[["create"]](
+    value = arrow::Array[["create"]](1, type = arrow::int64())[["cast"]](arrow::timestamp(
       "ns"
     ))
   )
@@ -1265,23 +1265,23 @@ test_that("Warehouse staging normalizes timestamp annotations without rounding",
 test_that("Warehouse dictionary values retain their logical types through staging", {
   skip_if_not_installed("arrow")
   values <- list(
-    amount = arrow::Array$create(c(123.45, 0.01))$cast(arrow::decimal128(
+    amount = arrow::Array[["create"]](c(123.45, 0.01))[["cast"]](arrow::decimal128(
       5,
       2
     )),
-    when = arrow::Array$create(
+    when = arrow::Array[["create"]](
       c(0, 1),
       type = arrow::int64()
-    )$cast(arrow::timestamp("us")),
-    byte = arrow::Array$create(c(0L, 255L))$cast(arrow::uint8()),
-    label = arrow::Array$create(c("first", "second"))
+    )[["cast"]](arrow::timestamp("us")),
+    byte = arrow::Array[["create"]](c(0L, 255L))[["cast"]](arrow::uint8()),
+    label = arrow::Array[["create"]](c("first", "second"))
   )
-  indices <- arrow::Array$create(c(1L, NA_integer_, 0L, 1L))
+  indices <- arrow::Array[["create"]](c(1L, NA_integer_, 0L, 1L))
   columns <- lapply(values, \(value) {
-    arrow::DictionaryArray$create(indices, value)
+    arrow::DictionaryArray[["create"]](indices, value)
   })
   prepared <- .fabric_warehouse_prepare_data(do.call(
-    arrow::Table$create,
+    arrow::Table[["create"]],
     columns
   ))
   path <- withr::local_tempfile(fileext = ".parquet")
@@ -1293,18 +1293,19 @@ test_that("Warehouse dictionary values retain their logical types through stagin
     "fabric_arrow_error"
   )
   actual <- arrow::read_parquet(path, as_data_frame = FALSE)
+  schema <- .fabric_arrow_member(actual, "schema")
   expect_identical(
-    vapply(actual$schema$fields, \(field) field$type$ToString(), character(1)),
+    vapply(.fabric_arrow_member(schema, "fields"), \(field) field[["type"]][["ToString"]](), character(1)),
     c("decimal128(5, 2)", "timestamp[us, tz=UTC]", "int16", "string")
   )
   for (name in c("amount", "byte", "label")) {
     expect_identical(
-      actual[[name]]$as_vector(),
-      values[[name]]$as_vector()[c(2L, NA_integer_, 1L, 2L)]
+      actual[[name]][["as_vector"]](),
+      values[[name]][["as_vector"]]()[c(2L, NA_integer_, 1L, 2L)]
     )
   }
   expect_equal(
-    as.numeric(actual$when$cast(arrow::int64())$as_vector()),
+    as.numeric(actual[["when"]][["cast"]](arrow::int64())[["as_vector"]]()),
     c(1, NA, 0, 1)
   )
   for (type in list(
@@ -1313,12 +1314,12 @@ test_that("Warehouse dictionary values retain their logical types through stagin
     arrow::duration("us"),
     arrow::decimal256(40, 0)
   )) {
-    value <- arrow::Array$create(numeric(), type = arrow::int64())$cast(type)
-    column <- arrow::DictionaryArray$create(
-      arrow::Array$create(integer()),
+    value <- arrow::Array[["create"]](numeric(), type = arrow::int64())[["cast"]](type)
+    column <- arrow::DictionaryArray[["create"]](
+      arrow::Array[["create"]](integer()),
       value
     )
-    error <- rlang::catch_cnd(.fabric_warehouse_prepare_data(arrow::Table$create(
+    error <- rlang::catch_cnd(.fabric_warehouse_prepare_data(arrow::Table[["create"]](
       value = column
     )))
     expect_s3_class(error, "fabric_warehouse_arrow_error")

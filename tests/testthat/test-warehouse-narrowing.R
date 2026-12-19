@@ -117,10 +117,10 @@ test_that("Warehouse append and overwrite reject narrowing before SQL mutation",
     .fabric_warehouse_begin = function(...) stop("Unexpected BEGIN"),
     .fabric_warehouse_execute = function(...) stop("Unexpected SQL mutation")
   )
-  value <- arrow::Array$create("1.2399")$cast(arrow::decimal128(24, 4))
-  dictionary <- arrow::DictionaryArray$create(arrow::Array$create(0L), value)
-  for (column in list(value, dictionary, arrow::Array$create(1.2399))) {
-    data <- arrow::Table$create(value = column)
+  value <- arrow::Array[["create"]]("1.2399")[["cast"]](arrow::decimal128(24, 4))
+  dictionary <- arrow::DictionaryArray[["create"]](arrow::Array[["create"]](0L), value)
+  for (column in list(value, dictionary, arrow::Array[["create"]](1.2399))) {
+    data <- arrow::Table[["create"]](value = column)
     for (mode in c("Append", "Overwrite")) {
       error <- expect_error(
         fabric_warehouse_write_table(
@@ -137,17 +137,17 @@ test_that("Warehouse append and overwrite reject narrowing before SQL mutation",
         ),
         class = "fabric_warehouse_write_error"
       )
-      expect_s3_class(error$parent, "fabric_warehouse_column_error")
+      expect_s3_class(error[["parent"]], "fabric_warehouse_column_error")
     }
   }
 })
 
 test_that("Warehouse timestamp normalization retains input precision for validation", {
   skip_if_not_installed("arrow")
-  data <- arrow::Table$create(
-    value = arrow::Array$create(
+  data <- arrow::Table[["create"]](
+    value = arrow::Array[["create"]](
       as.POSIXct("2026-01-02 03:04:05", tz = "UTC")
-    )$cast(arrow::timestamp("ms"))
+    )[["cast"]](arrow::timestamp("ms"))
   )
   prepared <- .fabric_warehouse_prepare_data(data)
   local_mocked_bindings(.fabric_warehouse_query = function(...) {
@@ -163,7 +163,7 @@ test_that("Warehouse timestamp normalization retains input precision for validat
     "dbo",
     "target",
     "value",
-    prepared$input_schema
+    prepared[["input_schema"]]
   ))
   expect_error(
     .fabric_warehouse_validate_destination_columns(
@@ -171,7 +171,7 @@ test_that("Warehouse timestamp normalization retains input precision for validat
       "dbo",
       "target",
       "value",
-      prepared$schema
+      prepared[["schema"]]
     ),
     class = "fabric_warehouse_column_error"
   )

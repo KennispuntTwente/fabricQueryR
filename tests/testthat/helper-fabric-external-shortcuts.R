@@ -10,7 +10,7 @@ fabric_test_external_shortcut <- function(provider) {
     } else {
       NULL
     }
-    if (!identical(names(fixture$target), provider)) fixture <- NULL
+    if (!identical(names(fixture[["target"]]), provider)) fixture <- NULL
   }
   if (is.null(fixture)) {
     fabric_test_feature_unavailable(
@@ -18,7 +18,7 @@ fabric_test_external_shortcut <- function(provider) {
       paste("External shortcut fixture missing for provider", provider)
     )
   }
-  if (!identical(names(fixture$target), provider)) {
+  if (!identical(names(fixture[["target"]]), provider)) {
     stop("External shortcut fixture target does not match its provider")
   }
   fixture

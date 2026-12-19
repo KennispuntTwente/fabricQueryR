@@ -141,18 +141,18 @@ fabric_test_livy_run_idempotent <- function(
 ) {
   for (attempt in seq_len(attempts)) {
     statement <- tryCatch(
-      session$submit(code, kind = kind),
+      session[["submit"]](code, kind = kind),
       fabric_http_error = function(error) {
         if (
           attempt == attempts ||
-            isFALSE(error$is_retriable) ||
-            !error$status %in% c(408L, 429L, 500L, 502L, 503L, 504L)
+            isFALSE(error[["is_retriable"]]) ||
+            !error[["status"]] %in% c(408L, 429L, 500L, 502L, 503L, 504L)
         ) {
           stop(error)
         }
         message(
           "Retrying repeatable Livy fixture submission after HTTP ",
-          error$status,
+          error[["status"]],
           " (attempt ",
           attempt + 1L,
           "/",
@@ -165,8 +165,8 @@ fabric_test_livy_run_idempotent <- function(
     )
     if (!is.null(statement)) break
   }
-  statement$wait(timeout = timeout, poll_interval = poll_interval)
-  statement$result(refresh = FALSE)
+  statement[["wait"]](timeout = timeout, poll_interval = poll_interval)
+  statement[["result"]](refresh = FALSE)
 }
 
 # Use only where a capacity rejection means the Spark workload never started.
@@ -180,12 +180,12 @@ fabric_test_retry_capacity_rejection <- function(callback, delays = c(30, 60)) {
     )
     if (!inherits(value, "error")) return(value)
     operation_error <- if (inherits(value, "fabric_lakehouse_write_error")) {
-      value$parent
+      value[["parent"]]
     } else {
       value
     }
     detail <- if (inherits(operation_error, "fabric_operation_failed")) {
-      .fabric_job_failure_text(operation_error$operation_error)
+      .fabric_job_failure_text(operation_error[["operation_error"]])
     } else if (inherits(value, "fabric_livy_session_error")) {
       conditionMessage(value)
     } else {
@@ -261,10 +261,10 @@ fabric_test_manifest <- function() {
   )
   manifest <- jsonlite::fromJSON(path, simplifyVector = FALSE)
   fabric_test_skip_or_fail(
-    is.null(manifest$fixture_revision) ||
-      !is.character(manifest$fixture_revision) ||
-      length(manifest$fixture_revision) != 1L ||
-      !nzchar(manifest$fixture_revision),
+    is.null(manifest[["fixture_revision"]]) ||
+      !is.character(manifest[["fixture_revision"]]) ||
+      length(manifest[["fixture_revision"]]) != 1L ||
+      !nzchar(manifest[["fixture_revision"]]),
     paste(
       "Fabric integration manifest has no verified fixture revision;",
       "rebuild or reseed the sandbox"
@@ -276,7 +276,7 @@ fabric_test_manifest <- function() {
     "spark_version",
     "delta_version"
   )
-  runtime <- manifest$runtime
+  runtime <- manifest[["runtime"]]
   fabric_test_skip_or_fail(
     !is.list(runtime) ||
       !setequal(names(runtime), runtime_fields) ||
@@ -368,9 +368,9 @@ fabric_test_azure_auth_config <- function() {
     if (
       !is.list(local) ||
         !all(required %in% names(local)) ||
-        !nzchar(local$tenant_id) ||
-        !nzchar(local$client_id) ||
-        !is.list(local$auth_args)
+        !nzchar(local[["tenant_id"]]) ||
+        !nzchar(local[["client_id"]]) ||
+        !is.list(local[["auth_args"]])
     ) {
       rlang::abort(
         "fabricQueryR.integration_auth_config is invalid"
@@ -413,10 +413,10 @@ fabric_test_azure_auth_config <- function() {
 
 fabric_test_is_delegated_auth <- function(config) {
   is.list(config) &&
-    is.list(config$auth_args) &&
-    !identical(config$auth_args$auth_type, "client_credentials") &&
-    is.null(config$auth_args$password) &&
-    is.null(config$auth_args$certificate)
+    is.list(config[["auth_args"]]) &&
+    !identical(config[["auth_args"]][["auth_type"]], "client_credentials") &&
+    is.null(config[["auth_args"]][["password"]]) &&
+    is.null(config[["auth_args"]][["certificate"]])
 }
 
 fabric_test_delegated_auth_config <- function() {
@@ -523,10 +523,10 @@ fabric_test_spark_table <- function(manifest, lakehouse) {
     sprintf(
       "`%s`",
       c(
-        manifest$workspace_name,
-        lakehouse$display_name,
-        lakehouse$schema,
-        lakehouse$tables$basic
+        manifest[["workspace_name"]],
+        lakehouse[["display_name"]],
+        lakehouse[["schema"]],
+        lakehouse[["tables"]][["basic"]]
       )
     ),
     collapse = "."
@@ -534,7 +534,7 @@ fabric_test_spark_table <- function(manifest, lakehouse) {
 }
 
 fabric_test_manifest_item <- function(manifest, name) {
-  item <- manifest$items[[name]]
+  item <- manifest[["items"]][[name]]
   if (is.null(item)) {
     rlang::abort(
       sprintf(

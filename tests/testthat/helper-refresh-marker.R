@@ -16,13 +16,13 @@ fabric_test_marker_model <- function(
   withr::defer(
     {
       items <- fabric_items(workspace_id, type = "SemanticModel", token = token)
-      matches <- Filter(function(item) identical(item$displayName, name), items)
+      matches <- Filter(function(item) identical(item[["displayName"]], name), items)
       for (item in matches) {
         .httr2_perform(
-          httr2::request(paste0(base, "/items/", item$id)) |>
+          httr2::request(paste0(base, "/items/", item[["id"]])) |>
             httr2::req_method("DELETE"),
           credential = credential,
-          audience = .fabric_audience$fabric
+          audience = .fabric_audience[["fabric"]]
         )
       }
     },
@@ -78,7 +78,7 @@ fabric_test_marker_model <- function(
     httr2::request(paste0(base, "/semanticModels")) |>
       httr2::req_body_json(payload, auto_unbox = TRUE),
     credential = credential,
-    audience = .fabric_audience$fabric,
+    audience = .fabric_audience[["fabric"]],
     idempotent = FALSE
   )
   if (httr2::resp_status(response) == 202L) {
@@ -89,5 +89,5 @@ fabric_test_marker_model <- function(
     )
   }
   items <- fabric_items(workspace_id, type = "SemanticModel", token = token)
-  Filter(function(item) identical(item$displayName, name), items)[[1L]]
+  Filter(function(item) identical(item[["displayName"]], name), items)[[1L]]
 }

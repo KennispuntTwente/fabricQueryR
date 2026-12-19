@@ -1,8 +1,8 @@
 test_that("a job handle must belong to the requested workspace and item", {
   job <- job_test_handle()
   other <- job_test_item()
-  other$id <- "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
-  notebook <- FabricJobItem$new(other, credential = fabric_credential(token = "mock"))
+  other[["id"]] <- "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+  notebook <- FabricJobItem[["new"]](other, credential = fabric_credential(token = "mock"))
   instance <- structure(list(job = job), class = "fabric_job_instance")
   calls <- 0L
   local_mocked_bindings(
@@ -14,17 +14,17 @@ test_that("a job handle must belong to the requested workspace and item", {
   )
 
   for (handle in list(job, instance)) {
-    expect_error(notebook$cancel(handle), class = "fabric_job_context_error")
-    expect_error(notebook$status(handle), "different item")
-    expect_error(notebook$wait(handle, cancel_on_timeout = TRUE), "different item")
+    expect_error(notebook[["cancel"]](handle), class = "fabric_job_context_error")
+    expect_error(notebook[["status"]](handle), "different item")
+    expect_error(notebook[["wait"]](handle, cancel_on_timeout = TRUE), "different item")
   }
-  expect_error(fabric_job_cancel(job, item = other$id), "different item")
-  expect_error(fabric_job_cancel(job, item = other$displayName), "different item")
-  expect_error(fabric_job_cancel(job, workspace = other$id), "different workspace")
+  expect_error(fabric_job_cancel(job, item = other[["id"]]), "different item")
+  expect_error(fabric_job_cancel(job, item = other[["displayName"]]), "different item")
+  expect_error(fabric_job_cancel(job, workspace = other[["id"]]), "different workspace")
   expect_identical(calls, 0L)
 
-  job$item_id <- toupper(other$id)
-  expect_true(notebook$cancel(job))
+  job[["item_id"]] <- toupper(other[["id"]])
+  expect_true(notebook[["cancel"]](job))
   expect_identical(calls, 1L)
 })
 
@@ -35,18 +35,18 @@ test_that("status and cancellation reject conflicting job types and instance IDs
     list(status_code = 202L)
   })
   job <- job_test_handle(item_type = "DataPipeline")
-  job$job_type <- "Execute"
-  instance <- structure(list(job = job, id = job$id), class = "fabric_job_instance")
+  job[["job_type"]] <- "Execute"
+  instance <- structure(list(job = job, id = job[["id"]]), class = "fabric_job_instance")
   for (handle in list(job, instance)) {
     expect_error(fabric_job_status(handle, job_type = "SparkJob"), "different job type")
     expect_error(fabric_job_cancel(handle, item_type = "Notebook"), "different item type")
     expect_error(
-      fabric_job_cancel(handle, item = job$item_id, workspace = job$workspace_id,
+      fabric_job_cancel(handle, item = job[["item_id"]], workspace = job[["workspace_id"]],
                         job_type = "SparkJob"),
       class = "fabric_job_context_error"
     )
   }
-  instance$id <- job$item_id
+  instance[["id"]] <- job[["item_id"]]
   expect_error(fabric_job_cancel(instance), class = "fabric_job_context_error")
   expect_identical(calls, 0L)
   expect_true(fabric_job_cancel(job, item_type = "Data Pipeline", job_type = "execute"))
@@ -56,44 +56,44 @@ test_that("status and cancellation reject conflicting job types and instance IDs
 
 test_that("job status and history reject responses for a different run or item", {
   job <- job_test_handle()
-  body <- list(id = job$id, itemId = job$item_id, jobType = "RunNotebook", status = "Completed")
+  body <- list(id = job[["id"]], itemId = job[["item_id"]], jobType = "RunNotebook", status = "Completed")
   local_mocked_bindings(
     .fabric_job_request = function(...) list(status_code = 200L, body = body),
     .httr2_collection = function(...) list(body)
   )
-  body$id <- job$item_id
+  body[["id"]] <- job[["item_id"]]
   expect_error(fabric_job_status(job), class = "fabric_job_protocol_error")
-  body$id <- job$id
-  body$itemId <- job$id
+  body[["id"]] <- job[["id"]]
+  body[["itemId"]] <- job[["id"]]
   expect_error(fabric_job_wait(job), class = "fabric_job_protocol_error")
   expect_error(fabric_job_instances(job_test_item(), token = "test"), "different item")
-  body$itemId <- job$item_id
-  body$jobType <- "SparkJob"
+  body[["itemId"]] <- job[["item_id"]]
+  body[["jobType"]] <- "SparkJob"
   expect_error(fabric_job_status(job), "different job type")
-  body$jobType <- "Execute"
-  expect_identical(fabric_job_status(job)$id, job$id)
+  body[["jobType"]] <- "Execute"
+  expect_identical(fabric_job_status(job)[["id"]], job[["id"]])
 })
 
 test_that("a pipeline ID accepts either run type and retains it on the handle", {
   item <- job_test_item("DataPipeline")
-  body <- list(id = job_test_id, itemId = item$id, jobType = "Pipeline", status = "Completed")
+  body <- list(id = job_test_id, itemId = item[["id"]], jobType = "Pipeline", status = "Completed")
   local_mocked_bindings(
     .fabric_job_request = function(...) list(status_code = 200L, body = body)
   )
   lookup <- function(...) fabric_job_status(job_test_id, item = item, token = "test", ...)
   core <- lookup()
-  expect_identical(core$job$job_type, "Pipeline")
-  expect_identical(core$job$route, "core")
-  expect_identical(fabric_job_status(core)$status, "Completed")
+  expect_identical(core[["job"]][["job_type"]], "Pipeline")
+  expect_identical(core[["job"]][["route"]], "core")
+  expect_identical(fabric_job_status(core)[["status"]], "Completed")
   expect_error(lookup(job_type = "Execute"), class = "fabric_job_protocol_error")
-  body$jobType <- "Execute"
-  expect_identical(lookup()$job$job_type, "Execute")
+  body[["jobType"]] <- "Execute"
+  expect_identical(lookup()[["job"]][["job_type"]], "Execute")
   expect_error(fabric_job_status(core), "different job type")
   expect_error(lookup(job_type = "Pipeline"), "different job type")
-  body$jobType <- "SparkJob"
+  body[["jobType"]] <- "SparkJob"
   expect_error(lookup(), "different job type")
-  body$jobType <- "Pipeline"
-  body$id <- item$id
+  body[["jobType"]] <- "Pipeline"
+  body[["id"]] <- item[["id"]]
   expect_error(lookup(), "different job instance")
 })
 
@@ -108,25 +108,25 @@ test_that("job submission checks the workspace and type of a named item", {
     }
   )
   submit <- function(value) fabric_job_run(
-    value, workspace = item$workspaceId, item_type = "Notebook", token = "test"
+    value, workspace = item[["workspaceId"]], item_type = "Notebook", token = "test"
   )
   found <- item
-  found$workspaceId <- job_test_id
-  expect_error(submit(item$displayName), "different workspace", class = "fabric_job_protocol_error")
+  found[["workspaceId"]] <- job_test_id
+  expect_error(submit(item[["displayName"]]), "different workspace", class = "fabric_job_protocol_error")
   found <- job_test_item("DataPipeline")
-  expect_error(submit(item$displayName), "different item type", class = "fabric_job_protocol_error")
+  expect_error(submit(item[["displayName"]]), "different item type", class = "fabric_job_protocol_error")
   expect_error(submit(found), "different item type", class = "fabric_job_context_error")
   found <- item
   names(found)[names(found) == "id"] <- "idAlias"
-  expect_error(submit(item$displayName), "item ID", class = "fabric_job_protocol_error")
+  expect_error(submit(item[["displayName"]]), "item ID", class = "fabric_job_protocol_error")
   found <- c(item, list(id = job_test_id))
-  expect_error(submit(item$displayName), class = "fabric_job_protocol_error")
+  expect_error(submit(item[["displayName"]]), class = "fabric_job_protocol_error")
   found <- c(item, list(type = "DataPipeline"))
-  expect_error(submit(item$displayName), class = "fabric_job_protocol_error")
+  expect_error(submit(item[["displayName"]]), class = "fabric_job_protocol_error")
   found <- item
   names(found)[names(found) == "type"] <- "typeAlias"
   expect_error(
-    fabric_job_run(item$displayName, workspace = item$workspaceId, token = "test"),
+    fabric_job_run(item[["displayName"]], workspace = item[["workspaceId"]], token = "test"),
     "job_type"
   )
   expect_identical(requests, 0L)
@@ -176,12 +176,12 @@ test_that("job submission uses workspace-specific API endpoints", {
   )
 
   expect_match(
-    call$url,
+    call[["url"]],
     "https://workspace.z13.api.fabric.microsoft.com/v1/workspaces/",
     fixed = TRUE
   )
   expect_equal(
-    job$api_base,
+    job[["api_base"]],
     "https://workspace.z13.api.fabric.microsoft.com/v1"
   )
 
@@ -191,7 +191,7 @@ test_that("job submission uses workspace-specific API endpoints", {
     token = "test-token",
     api_base = "https://explicit.test/v1"
   )
-  expect_match(call$url, "https://explicit.test/v1/workspaces/", fixed = TRUE)
+  expect_match(call[["url"]], "https://explicit.test/v1/workspaces/", fixed = TRUE)
 })
 
 test_that("job item-name lookup uses the workspace-specific endpoint", {
@@ -300,23 +300,23 @@ test_that("notebook run uses the released workload-specific route", {
   )
 
   expect_s3_class(job, "fabric_job")
-  expect_equal(job$id, "33333333-3333-3333-3333-333333333333")
-  expect_equal(job$retry_after, 7)
-  expect_equal(job$route, "notebook")
-  expect_equal(call$method, "POST")
-  expect_false(call$idempotent)
+  expect_equal(job[["id"]], "33333333-3333-3333-3333-333333333333")
+  expect_equal(job[["retry_after"]], 7)
+  expect_equal(job[["route"]], "notebook")
+  expect_equal(call[["method"]], "POST")
+  expect_false(call[["idempotent"]])
   expect_match(
-    call$url,
+    call[["url"]],
     paste0(
       "/notebooks/11111111-1111-1111-1111-111111111111/",
       "jobs/execute/instances?beta=false"
     ),
     fixed = TRUE
   )
-  expect_false(grepl("/items/", call$url, fixed = TRUE))
-  expect_equal(call$payload$executionData$compute, "Spark")
+  expect_false(grepl("/items/", call[["url"]], fixed = TRUE))
+  expect_equal(call[["payload"]][["executionData"]][["compute"]], "Spark")
   expect_equal(
-    call$payload$executionData$computeConfiguration$defaultLakehouse,
+    call[["payload"]][["executionData"]][["computeConfiguration"]][["defaultLakehouse"]],
     list(
       referenceType = "ById",
       itemId = "55555555-5555-5555-5555-555555555555",
@@ -324,20 +324,20 @@ test_that("notebook run uses the released workload-specific route", {
     )
   )
   expect_equal(
-    call$payload$executionData$computeConfiguration$highConcurrencyModeOptions,
+    call[["payload"]][["executionData"]][["computeConfiguration"]][["highConcurrencyModeOptions"]],
     list(enabled = TRUE, sessionTag = "fabricqueryr_tests")
   )
   expect_equal(
     unname(vapply(
-      call$payload$parameters,
+      call[["payload"]][["parameters"]],
       `[[`,
       character(1),
       "type"
     )),
     c("Integer", "Number", "Boolean", "Text", "DateTime", "Guid")
   )
-  expect_null(names(call$payload$parameters))
-  expect_equal(call$payload$parameters[[5L]]$value, "2026-07-24T00:00:00Z")
+  expect_null(names(call[["payload"]][["parameters"]]))
+  expect_equal(call[["payload"]][["parameters"]][[5L]][["value"]], "2026-07-24T00:00:00Z")
 })
 
 test_that("job parameters serialize exactly representable integer64 values", {
@@ -354,7 +354,7 @@ test_that("job parameters serialize exactly representable integer64 values", {
   local_mocked_bindings(
     .httr2_collection = function(...) list(),
     .httr2_perform = function(req, ...) {
-      outgoing <<- rawToChar(req$body$data)
+      outgoing <<- rawToChar(req[["body"]][["data"]])
       httr2::response(
         202L,
         headers = list(
@@ -376,7 +376,7 @@ test_that("job parameters serialize exactly representable integer64 values", {
         types <- if (is.null(type)) NULL else c(value = type)
         fabric_job_run(
           item,
-          job_type = if (identical(item$type, "Other")) "DefaultJob" else NULL,
+          job_type = if (identical(item[["type"]], "Other")) "DefaultJob" else NULL,
           parameters = parameters,
           parameter_types = types,
           token = "test-token",
@@ -386,21 +386,21 @@ test_that("job parameters serialize exactly representable integer64 values", {
           outgoing,
           simplifyVector = FALSE,
           bigint_as_char = TRUE
-        )$parameters[[1L]]
+        )[["parameters"]][[1L]]
         expect_identical(
-          if (is.character(decoded$value)) {
-            decoded$value
+          if (is.character(decoded[["value"]])) {
+            decoded[["value"]]
           } else {
-            sprintf("%.0f", decoded$value)
+            sprintf("%.0f", decoded[["value"]])
           },
           value
         )
-        expect_identical(decoded$type, type %||% "Number")
+        expect_identical(decoded[["type"]], type %||% "Number")
         if (identical(type, "Text")) {
           expect_match(outgoing, paste0('"value":"', value, '"'), fixed = TRUE)
         } else {
           expect_identical(
-            as.numeric(decoded$value),
+            as.numeric(decoded[["value"]]),
             suppressWarnings(as.double(bit64::as.integer64(value)))
           )
         }
@@ -410,7 +410,7 @@ test_that("job parameters serialize exactly representable integer64 values", {
         value = bit64::as.integer64(value),
         type = "Number"
       )))[[1L]]
-      expect_identical(sprintf("%.0f", record$value), value)
+      expect_identical(sprintf("%.0f", record[["value"]]), value)
     }
   }
 })
@@ -441,21 +441,21 @@ test_that("discovered Lakehouse workspaces cannot be overridden", {
   matching_guid <- execution_data(lakehouse, toupper(lakehouse_workspace))
   matching_object <- execution_data(lakehouse, workspace)
   expect_identical(
-    inferred$computeConfiguration$defaultLakehouse$workspaceId,
+    inferred[["computeConfiguration"]][["defaultLakehouse"]][["workspaceId"]],
     lakehouse_workspace
   )
   expect_identical(
-    matching_guid$computeConfiguration$defaultLakehouse$workspaceId,
+    matching_guid[["computeConfiguration"]][["defaultLakehouse"]][["workspaceId"]],
     lakehouse_workspace
   )
   expect_identical(
-    matching_object$computeConfiguration$defaultLakehouse$workspaceId,
+    matching_object[["computeConfiguration"]][["defaultLakehouse"]][["workspaceId"]],
     lakehouse_workspace
   )
 
-  raw_id <- execution_data(lakehouse$id, workspace)
+  raw_id <- execution_data(lakehouse[["id"]], workspace)
   expect_identical(
-    raw_id$computeConfiguration$defaultLakehouse$workspaceId,
+    raw_id[["computeConfiguration"]][["defaultLakehouse"]][["workspaceId"]],
     lakehouse_workspace
   )
   for (conflict in list(
@@ -475,7 +475,7 @@ test_that("numeric job parameters reject negative zero before submission", {
   local_mocked_bindings(
     .httr2_collection = function(...) list(),
     .httr2_perform = function(req, ...) {
-      outgoing <<- rawToChar(req$body$data)
+      outgoing <<- rawToChar(req[["body"]][["data"]])
       httr2::response(
         202L,
         headers = list(
@@ -494,7 +494,7 @@ test_that("numeric job parameters reject negative zero before submission", {
       api_base = "https://api.fabric.test/v1"
     ))
     expect_s3_class(error, "fabric_job_parameter_precision_error")
-    expect_match(error$message, "cannot retain the sign", fixed = TRUE)
+    expect_match(error[["message"]], "cannot retain the sign", fixed = TRUE)
     expect_null(outgoing)
   }
 
@@ -526,7 +526,7 @@ test_that("Automatic job parameters reject non-finite numbers locally", {
         api_base = "https://api.fabric.test/v1"
       ))
       expect_s3_class(error, "fabric_job_parameter_precision_error")
-      expect_match(error$message, "must be finite", fixed = TRUE)
+      expect_match(error[["message"]], "must be finite", fixed = TRUE)
     }
   }
 })
@@ -555,8 +555,8 @@ test_that("unsafe integer64 job parameters fail before any request", {
     text <- .fabric_job_parameters(list(
       value = as.character(bit64::as.integer64(value))
     ))[[1L]]
-    expect_identical(text$value, value)
-    expect_identical(text$type, "Text")
+    expect_identical(text[["value"]], value)
+    expect_identical(text[["type"]], "Text")
   }
   expect_snapshot(error = TRUE, {
     .fabric_job_parameters(list(
@@ -580,11 +580,11 @@ test_that("finite job numbers reject decimal binder loss before transport", {
   })
   adjacent <- as.numeric("0x1.79ca10c924224p-67")
   unsafe <- c(
-    .Machine$double.xmin * .Machine$double.eps,
+    .Machine[["double.xmin"]] * .Machine[["double.eps"]],
     1e-29,
     as.numeric("0x1.fb0f6be50601ap-94"),
     adjacent,
-    .Machine$double.xmax,
+    .Machine[["double.xmax"]],
     2^96
   )
   for (value in c(unsafe, -unsafe)) {
@@ -597,8 +597,8 @@ test_that("finite job numbers reject decimal binder loss before transport", {
         api_base = "https://api.fabric.test/v1"
       ))
       expect_s3_class(error, "fabric_job_parameter_precision_error")
-      expect_match(error$message, "decimal parameter binder", fixed = TRUE)
-      expect_match(error$message, "with type Text", fixed = TRUE)
+      expect_match(error[["message"]], "decimal parameter binder", fixed = TRUE)
+      expect_match(error[["message"]], "with type Text", fixed = TRUE)
     }
   }
   expect_identical(requests, 0L)
@@ -607,14 +607,14 @@ test_that("finite job numbers reject decimal binder loss before transport", {
 test_that("safe Number tokens and explicit Text survive public submission", {
   outgoing <- NULL
   local_mocked_bindings(.httr2_perform = function(req, ...) {
-    if (is.null(req$body)) {
+    if (is.null(req[["body"]])) {
       return(httr2::response(
         200L,
         headers = list(`content-type` = "application/json"),
         body = charToRaw('{"value":[]}')
       ))
     }
-    outgoing <<- rawToChar(req$body$data)
+    outgoing <<- rawToChar(req[["body"]][["data"]])
     httr2::response(
       202L,
       headers = list(
@@ -630,7 +630,7 @@ test_that("safe Number tokens and explicit Text survive public submission", {
     pi,
     as.numeric("0x1.fb0f6be506019p-94"),
     1e-20,
-    1 + .Machine$double.eps,
+    1 + .Machine[["double.eps"]],
     1e28
   )
   for (value in c(safe, -safe[safe != 0])) {
@@ -643,16 +643,16 @@ test_that("safe Number tokens and explicit Text survive public submission", {
         api_base = "https://api.fabric.test/v1"
       )
       decoded <- jsonlite::fromJSON(outgoing, simplifyVector = FALSE)
-      expect_identical(decoded$parameters[[1L]]$type, type %||% "Number")
+      expect_identical(decoded[["parameters"]][[1L]][["type"]], type %||% "Number")
       expect_identical(
-        writeBin(as.numeric(decoded$parameters[[1L]]$value), raw(), size = 8L),
+        writeBin(as.numeric(decoded[["parameters"]][[1L]][["value"]]), raw(), size = 8L),
         writeBin(value, raw(), size = 8L)
       )
     }
   }
   for (value in c(
-    .Machine$double.xmax,
-    .Machine$double.xmin * .Machine$double.eps
+    .Machine[["double.xmax"]],
+    .Machine[["double.xmin"]] * .Machine[["double.eps"]]
   )) {
     text <- sprintf("%.17g", value)
     fabric_job_run(
@@ -663,8 +663,8 @@ test_that("safe Number tokens and explicit Text survive public submission", {
       api_base = "https://api.fabric.test/v1"
     )
     decoded <- jsonlite::fromJSON(outgoing, simplifyVector = FALSE)
-    expect_identical(decoded$parameters[[1L]]$type, "Text")
-    expect_identical(decoded$parameters[[1L]]$value, text)
+    expect_identical(decoded[["parameters"]][[1L]][["type"]], "Text")
+    expect_identical(decoded[["parameters"]][[1L]][["value"]], text)
   }
 })
 
@@ -703,8 +703,8 @@ test_that("integer64 job parameters retain scalar and explicit integer validatio
     bit64::as.integer64("2147483647"),
     "Integer"
   )
-  expect_identical(lower$value, -2147483648)
-  expect_identical(upper$value, 2147483647L)
+  expect_identical(lower[["value"]], -2147483648)
+  expect_identical(upper[["value"]], 2147483647L)
   expect_snapshot(error = TRUE, {
     .fabric_job_parameter("value", bit64::as.integer64("2147483648"), "Integer")
   })
@@ -716,12 +716,12 @@ test_that("integer64 job parameters retain scalar and explicit integer validatio
   })
   for (value in c(
     pi,
-    1 + .Machine$double.eps,
+    1 + .Machine[["double.eps"]],
     1e28,
     as.numeric("0x1.fb0f6be506019p-94")
   )) {
     expect_identical(
-      .fabric_job_parameter("value", value, "Number")$value,
+      .fabric_job_parameter("value", value, "Number")[["value"]],
       value
     )
   }
@@ -792,18 +792,18 @@ test_that("data pipeline run uses current typed path without a JSON payload", {
     api_base = "https://api.fabric.test/v1"
   )
 
-  expect_equal(job$job_type, "Execute")
-  expect_equal(job$route, "data_pipeline")
+  expect_equal(job[["job_type"]], "Execute")
+  expect_equal(job[["route"]], "data_pipeline")
   expect_match(
-    call$url,
+    call[["url"]],
     paste0(
       "/dataPipelines/11111111-1111-1111-1111-111111111111/",
       "jobs/execute/instances"
     ),
     fixed = TRUE
   )
-  expect_null(call$payload)
-  expect_false(call$idempotent)
+  expect_null(call[["payload"]])
+  expect_false(call[["idempotent"]])
 })
 
 test_that("data pipeline run retains explicit legacy core contract", {
@@ -835,14 +835,14 @@ test_that("data pipeline run retains explicit legacy core contract", {
     api_base = "https://api.fabric.test/v1"
   )
 
-  expect_equal(job$job_type, "Pipeline")
-  expect_equal(job$route, "core")
+  expect_equal(job[["job_type"]], "Pipeline")
+  expect_equal(job[["route"]], "core")
   expect_match(
-    call$url,
+    call[["url"]],
     "/items/11111111-1111-1111-1111-111111111111/jobs/Pipeline/instances",
     fixed = TRUE
   )
-  expect_null(call$payload)
+  expect_null(call[["payload"]])
 })
 
 test_that("job types reject URI dot segments", {
@@ -854,7 +854,7 @@ test_that("job types reject URI dot segments", {
     )
   }
   expect_equal(
-    .fabric_job_route("CustomItem", "Refresh.v2")$job_type,
+    .fabric_job_route("CustomItem", "Refresh.v2")[["job_type"]],
     "Refresh.v2"
   )
 })
@@ -875,7 +875,7 @@ test_that("job submission rejects missing or malformed Location headers", {
   )
   expect_match(conditionMessage(missing), "Location header", fixed = TRUE)
 
-  response$location <- "/jobs/instances/not-a-guid"
+  response[["location"]] <- "/jobs/instances/not-a-guid"
   malformed <- expect_error(
     fabric_job_run(
       job_test_item(),
@@ -898,11 +898,11 @@ test_that("submission compares every reported instance ID ignoring GUID case", {
     list(location = paste0("/jobs/instances/", id), body = body, status_code = 202L)
   })
   submit <- function() fabric_job_run(job_test_item(), token = "test")
-  expect_identical(submit()$id, id)
-  body$jobInstanceId <- job_test_id
+  expect_identical(submit()[["id"]], id)
+  body[["jobInstanceId"]] <- job_test_id
   expect_error(submit(), "conflicting", class = "fabric_job_accepted_unresolved")
-  body$jobInstanceId <- NULL
-  body$job_instance_id <- c(id, job_test_id)
+  body[["jobInstanceId"]] <- NULL
+  body[["job_instance_id"]] <- c(id, job_test_id)
   expect_error(submit(), "invalid", class = "fabric_job_accepted_unresolved")
 })
 
@@ -919,7 +919,7 @@ test_that("a matching activity cannot revive an earlier job", {
       activity_id = job_test_id
     ),
     .httr2_collection = function(..., deadline = NULL) {
-      if (!is.null(deadline)) prior$id <- toupper(prior$id)
+      if (!is.null(deadline)) prior[["id"]] <- toupper(prior[["id"]])
       list(prior)
     }
   )
@@ -928,7 +928,7 @@ test_that("a matching activity cannot revive an earlier job", {
     .now = function() now, .sleep = function(seconds) { now <<- now + seconds }
   ))
   expect_s3_class(error, "fabric_job_accepted_unresolved")
-  expect_length(error$matching_ids, 0L)
+  expect_length(error[["matching_ids"]], 0L)
 })
 
 test_that("parameterized jobs recover collection Location instance IDs", {
@@ -954,7 +954,7 @@ test_that("parameterized jobs recover collection Location instance IDs", {
       history_calls <<- history_calls + 1L
       history_url <<- url
       expect_s3_class(credential, "fabric_credential")
-      expect_identical(audience, .fabric_audience$fabric)
+      expect_identical(audience, .fabric_audience[["fabric"]])
       if (history_calls == 1L) {
         return(list(list(
           id = "44444444-4444-4444-4444-444444444444",
@@ -997,7 +997,7 @@ test_that("parameterized jobs recover collection Location instance IDs", {
     .now = function() now
   )
 
-  expect_identical(job$id, "33333333-3333-3333-3333-333333333333")
+  expect_identical(job[["id"]], "33333333-3333-3333-3333-333333333333")
   expect_identical(history_calls, 3L)
   expect_equal(waits, c(5, 1))
   expect_match(
@@ -1015,19 +1015,19 @@ test_that("notebook recovery recognizes Execute without accepting unrelated jobs
   now <- as.POSIXct("2026-08-30 12:00:00", tz = "UTC")
   submitted <- FALSE
   record <- list(
-    id = job_test_id, itemId = item$id, jobType = "Execute", invokeType = "Manual",
+    id = job_test_id, itemId = item[["id"]], jobType = "Execute", invokeType = "Manual",
     rootActivityId = "55555555-5555-5555-5555-555555555555",
     startTimeUtc = "2026-08-30T12:00:00Z"
   )
   unrelated <- record
-  unrelated$id <- "44444444-4444-4444-4444-444444444444"
-  unrelated$jobType <- "SparkJob"
+  unrelated[["id"]] <- "44444444-4444-4444-4444-444444444444"
+  unrelated[["jobType"]] <- "SparkJob"
   local_mocked_bindings(
     .fabric_job_request = function(...) {
       submitted <<- TRUE
       list(
         status_code = 202L, location = "/jobs/instances?jobType=Execute",
-        request_id = record$rootActivityId, body = list()
+        request_id = record[["rootActivityId"]], body = list()
       )
     },
     .httr2_collection = function(...) {
@@ -1041,7 +1041,7 @@ test_that("notebook recovery recognizes Execute without accepting unrelated jobs
     },
     .now = function() now
   )
-  expect_identical(job$id, job_test_id)
+  expect_identical(job[["id"]], job_test_id)
 })
 
 test_that("an uncorrelated submission stops before waiting or polling", {
@@ -1062,7 +1062,7 @@ test_that("an uncorrelated submission stops before waiting or polling", {
       token = "test", .sleep = function(...) fail("Unexpected wait")
     ))
     expect_s3_class(error, "fabric_job_accepted_unresolved")
-    expect_true(error$accepted)
+    expect_true(error[["accepted"]])
     expect_match(conditionMessage(error), "correlation ID")
   }
   expect_identical(history_calls, 2L)
@@ -1117,8 +1117,8 @@ test_that("parameterized job recovery refuses ambiguous history", {
 
   expect_s3_class(error, "fabric_job_accepted_unresolved")
   expect_s3_class(error, "fabric_job_protocol_error")
-  expect_identical(error$accepted, TRUE)
-  expect_length(error$matching_ids, 2L)
+  expect_identical(error[["accepted"]], TRUE)
+  expect_length(error[["matching_ids"]], 2L)
   expect_match(conditionMessage(error), "do not resubmit", fixed = TRUE)
 })
 
@@ -1171,9 +1171,9 @@ test_that("parameterized job recovery detects staggered concurrent runs", {
   ))
 
   expect_s3_class(error, "fabric_job_accepted_unresolved")
-  expect_length(error$matching_ids, 2L)
+  expect_length(error[["matching_ids"]], 2L)
   expect_identical(history_calls, 4L)
-  expect_null(error$id)
+  expect_null(error[["id"]])
   requests <- 0L
   local_mocked_bindings(.fabric_job_request = function(...) {
     requests <<- requests + 1L
@@ -1219,7 +1219,7 @@ test_that("parameterized job recovery times out as accepted and unresolved", {
   ))
 
   expect_s3_class(error, "fabric_job_accepted_unresolved")
-  expect_identical(error$accepted, TRUE)
+  expect_identical(error[["accepted"]], TRUE)
   expect_identical(history_calls, 4L)
   expect_match(conditionMessage(error), "recovery deadline", fixed = TRUE)
 })
@@ -1241,8 +1241,8 @@ test_that("job POST requests carry an explicit zero-length body", {
     parse_json = FALSE
   )
 
-  expect_identical(request$body$type, "raw")
-  expect_length(request$body$data, 0L)
+  expect_identical(request[["body"]][["type"]], "raw")
+  expect_length(request[["body"]][["data"]], 0L)
 })
 
 test_that("empty job object fields serialize as objects", {
@@ -1283,7 +1283,7 @@ test_that("empty job object fields serialize as objects", {
     parse_json = FALSE
   )
 
-  body <- rawToChar(request$body$data)
+  body <- rawToChar(request[["body"]][["data"]])
   expect_match(body, '"executionData":{}', fixed = TRUE)
   expect_match(body, '"computeConfiguration":{}', fixed = TRUE)
   expect_false(grepl('"executionData":[]', body, fixed = TRUE))
@@ -1317,10 +1317,10 @@ test_that("job submissions accept successful responses without bodies", {
   )
 
   expect_s3_class(job, "fabric_job")
-  expect_identical(job$id, "33333333-3333-3333-3333-333333333333")
-  expect_identical(job$retry_after, 60)
-  expect_identical(job$submitted_at, submitted_at)
-  expect_identical(job$next_poll_at, now + 60)
+  expect_identical(job[["id"]], "33333333-3333-3333-3333-333333333333")
+  expect_identical(job[["retry_after"]], 60)
+  expect_identical(job[["submitted_at"]], submitted_at)
+  expect_identical(job[["next_poll_at"]], now + 60)
 })
 
 test_that("job POST requests preserve one-element schema arrays", {
@@ -1366,22 +1366,22 @@ test_that("job POST requests preserve one-element schema arrays", {
     parse_json = FALSE
   )
 
-  body <- rawToChar(request$body$data)
+  body <- rawToChar(request[["body"]][["data"]])
   parsed <- jsonlite::fromJSON(body, simplifyVector = FALSE)
-  expect_length(parsed$executionData$additionalLibraryUris, 1L)
-  expect_length(parsed$executionData$computeConfiguration$jars, 1L)
-  expect_length(parsed$executionData$computeConfiguration$sparkProperties, 1L)
-  expect_length(parsed$executionData$computeConfiguration$mountPoints, 2L)
-  expect_length(parsed$executionData$customExtension$values, 1L)
+  expect_length(parsed[["executionData"]][["additionalLibraryUris"]], 1L)
+  expect_length(parsed[["executionData"]][["computeConfiguration"]][["jars"]], 1L)
+  expect_length(parsed[["executionData"]][["computeConfiguration"]][["sparkProperties"]], 1L)
+  expect_length(parsed[["executionData"]][["computeConfiguration"]][["mountPoints"]], 2L)
+  expect_length(parsed[["executionData"]][["customExtension"]][["values"]], 1L)
   expect_identical(
-    parsed$executionData$customExtension$files,
+    parsed[["executionData"]][["customExtension"]][["files"]],
     list(input = "data.csv")
   )
   expect_identical(
-    parsed$executionData$customExtension$parameters,
+    parsed[["executionData"]][["customExtension"]][["parameters"]],
     list(marker = "keep")
   )
-  expect_length(parsed$parameters, 1L)
+  expect_length(parsed[["parameters"]], 1L)
   expect_match(
     body,
     '"additionalLibraryUris":\\["abfss://account/library.zip"\\]'
@@ -1433,10 +1433,10 @@ test_that("Spark job definition execution data uses its typed route", {
     api_base = "https://api.fabric.test/v1"
   )
 
-  expect_equal(job$route, "spark_job_definition")
-  expect_match(call$url, "/sparkJobDefinitions/", fixed = TRUE)
-  expect_match(call$url, "/jobs/sparkjob/instances", fixed = TRUE)
-  expect_equal(call$payload$executionData$defaultLakehouseId, reference)
+  expect_equal(job[["route"]], "spark_job_definition")
+  expect_match(call[["url"]], "/sparkJobDefinitions/", fixed = TRUE)
+  expect_match(call[["url"]], "/jobs/sparkjob/instances", fixed = TRUE)
+  expect_equal(call[["payload"]][["executionData"]][["defaultLakehouseId"]], reference)
 })
 
 test_that("typed DataPipeline jobs reject undocumented request bodies", {
@@ -1493,10 +1493,10 @@ test_that("typed DataPipeline jobs reject undocumented request bodies", {
     api_base = "https://api.fabric.test/v1"
   )
   expect_equal(
-    call$payload$executionData,
+    call[["payload"]][["executionData"]],
     list(executeOption = "ApplyChangesIfNeeded")
   )
-  expect_match(call$url, "/jobs/Pipeline/instances", fixed = TRUE)
+  expect_match(call[["url"]], "/jobs/Pipeline/instances", fixed = TRUE)
 
   expect_error(
     fabric_job_run(
@@ -1544,17 +1544,17 @@ test_that("status normalizes documented metadata and notebook exit value", {
   result <- fabric_job_status(job_test_handle(), notebook_details = TRUE)
 
   expect_s3_class(result, "fabric_job_instance")
-  expect_equal(result$status, "Completed")
-  expect_equal(result$invoke_type, "Manual")
+  expect_equal(result[["status"]], "Completed")
+  expect_equal(result[["invoke_type"]], "Manual")
   expect_equal(
-    result$root_activity_id,
+    result[["root_activity_id"]],
     "77777777-7777-7777-7777-777777777777"
   )
-  expect_equal(result$exit_value, "fabricqueryr-job-success:unit")
-  expect_s3_class(result$start_time, "POSIXct")
-  expect_s3_class(result$end_time, "POSIXct")
-  expect_equal(result$retry_after, 3)
-  expect_true(result$visible)
+  expect_equal(result[["exit_value"]], "fabricqueryr-job-success:unit")
+  expect_s3_class(result[["start_time"]], "POSIXct")
+  expect_s3_class(result[["end_time"]], "POSIXct")
+  expect_equal(result[["retry_after"]], 3)
+  expect_true(result[["visible"]])
   expect_match(called_url, "/notebooks/", fixed = TRUE)
   expect_match(called_url, "?beta=true", fixed = TRUE)
 })
@@ -1589,8 +1589,8 @@ test_that("job handles honor explicit tenant and client authentication", {
     tenant_id = "other-tenant",
     client_id = "other-client"
   )
-  expect_identical(captured_credential$type, "AzureAuth")
-  provider_environment <- environment(captured_credential$provider)
+  expect_identical(captured_credential[["type"]], "AzureAuth")
+  provider_environment <- environment(captured_credential[["provider"]])
   expect_identical(
     get("tenant_id", envir = provider_environment),
     "other-tenant"
@@ -1607,8 +1607,8 @@ test_that("job handles do not serialize their stored bearer credential", {
     fabric_credential(token = secret)
   )
   job <- job_test_handle(item_type = "DataPipeline")
-  job$credential <- reference$reference
-  job$.credential_key <- reference$key
+  job[["credential"]] <- reference[["reference"]]
+  job[[".credential_key"]] <- reference[["key"]]
 
   expect_identical(
     fabric_get_token(.fabric_job_credential(job), "audience"),
@@ -1681,8 +1681,8 @@ test_that("status reconstructs context from a raw job instance ID", {
   )
 
   expect_s3_class(result, "fabric_job_instance")
-  expect_equal(result$status, "Completed")
-  expect_s3_class(result$job, "fabric_job")
+  expect_equal(result[["status"]], "Completed")
+  expect_s3_class(result[["job"]], "fabric_job")
   expect_match(
     called_url,
     paste0(
@@ -1714,9 +1714,9 @@ test_that("status treats a completed response with failure details as failed", {
 
   result <- fabric_job_status(job_test_handle())
 
-  expect_equal(result$status, "Failed")
+  expect_equal(result[["status"]], "Failed")
   expect_match(
-    .fabric_job_failure_text(result$failure_reason),
+    .fabric_job_failure_text(result[["failure_reason"]]),
     "FABRICQUERYR_INTENTIONAL_JOB_FAILURE",
     fixed = TRUE
   )
@@ -1773,9 +1773,9 @@ test_that("notebook completion without an exit reconciles scheduler failure", {
   )
 
   expect_s3_class(condition, "fabric_job_failed")
-  expect_equal(condition$job_status$status, "Failed")
+  expect_equal(condition[["job_status"]][["status"]], "Failed")
   expect_match(
-    .fabric_job_failure_text(condition$job_status$failure_reason),
+    .fabric_job_failure_text(condition[["job_status"]][["failure_reason"]]),
     "FABRICQUERYR_INTENTIONAL_JOB_FAILURE",
     fixed = TRUE
   )
@@ -1821,9 +1821,9 @@ test_that("beta notebook status falls back to the Core scheduler", {
     notebook_details = TRUE
   )
 
-  expect_equal(result$status, "InProgress")
-  expect_true(result$visible)
-  expect_equal(result$retry_after, 3)
+  expect_equal(result[["status"]], "InProgress")
+  expect_true(result[["visible"]])
+  expect_equal(result[["retry_after"]], 3)
   expect_match(urls[[1L]], "/notebooks/", fixed = TRUE)
   expect_match(urls[[2L]], "/items/", fixed = TRUE)
 })
@@ -1856,8 +1856,8 @@ test_that("notebook status defaults to the stable Core scheduler", {
     respect_retry_after = FALSE
   )
 
-  expect_equal(result$status, "Completed")
-  expect_null(result$exit_value)
+  expect_equal(result[["status"]], "Completed")
+  expect_null(result[["exit_value"]])
   expect_length(urls, 1L)
   expect_match(urls[[1L]], "/items/", fixed = TRUE)
   expect_false(grepl("beta=", urls[[1L]], fixed = TRUE))
@@ -1909,9 +1909,9 @@ test_that("status represents delays in both notebook job stores", {
     notebook_details = TRUE
   )
 
-  expect_equal(result$status, "NotStarted")
-  expect_false(result$visible)
-  expect_equal(result$retry_after, 5)
+  expect_equal(result[["status"]], "NotStarted")
+  expect_false(result[["visible"]])
+  expect_equal(result[["retry_after"]], 5)
   expect_equal(calls, 2L)
 })
 
@@ -1954,7 +1954,7 @@ test_that("wait honors Retry-After and returns a completed result", {
     }
   )
 
-  expect_equal(result$status, "Completed")
+  expect_equal(result[["status"]], "Completed")
   expect_equal(sleeps, c(6, 4))
   expect_equal(index, 2L)
 })
@@ -1964,8 +1964,8 @@ test_that("wait only sleeps the unelapsed submission Retry-After", {
   elapsed <- 0
   submitted <- as.POSIXct("2026-01-01 00:00:00", tz = "UTC")
   job <- job_test_handle(retry_after = 60)
-  job$submitted_at <- submitted
-  job$next_poll_at <- submitted + 60
+  job[["submitted_at"]] <- submitted
+  job[["next_poll_at"]] <- submitted + 60
   local_mocked_bindings(
     .fabric_job_request = function(...) {
       requested <<- requested + 1L
@@ -1990,7 +1990,7 @@ test_that("wait only sleeps the unelapsed submission Retry-After", {
     .now = function() submitted + 50 + elapsed
   )
 
-  expect_equal(result$status, "Completed")
+  expect_equal(result[["status"]], "Completed")
   expect_equal(elapsed, 10)
   expect_equal(requested, 1L)
 })
@@ -2000,8 +2000,8 @@ test_that("manual status honors the submission Retry-After delay", {
   slept <- numeric()
   submitted <- as.POSIXct("2026-01-01 00:00:00", tz = "UTC")
   job <- job_test_handle(retry_after = 7)
-  job$submitted_at <- submitted
-  job$next_poll_at <- submitted + 7
+  job[["submitted_at"]] <- submitted
+  job[["next_poll_at"]] <- submitted + 7
   local_mocked_bindings(
     .fabric_job_get_status = function(...) {
       requested <<- TRUE
@@ -2018,7 +2018,7 @@ test_that("manual status honors the submission Retry-After delay", {
     }
   )
   expect_true(requested)
-  expect_equal(result$status, "InProgress")
+  expect_equal(result[["status"]], "InProgress")
   expect_equal(slept, 5)
 
   slept <- numeric()
@@ -2073,8 +2073,8 @@ test_that("manual status preserves the latest response Retry-After", {
     }
   )
 
-  expect_equal(first$next_poll_at, now + 20)
-  expect_equal(second$status, "InProgress")
+  expect_equal(first[["next_poll_at"]], now + 20)
+  expect_equal(second[["status"]], "InProgress")
   expect_equal(slept, 15)
   expect_equal(requested, 2L)
 })
@@ -2115,7 +2115,7 @@ test_that("wait retains a positive polling floor", {
     }
   )
 
-  expect_equal(result$status, "Completed")
+  expect_equal(result[["status"]], "Completed")
   expect_equal(sleeps, c(.fabric_job_poll_floor, .fabric_job_poll_floor))
   expect_true(all(sleeps > 0))
 })
@@ -2162,7 +2162,7 @@ test_that("wait rejects fallback status completed after its deadline", {
   expect_identical(requests, 2L)
   expect_true(all(vapply(deadlines, identical, logical(1), started + 1)))
   expect_equal(elapsed, 100 + .fabric_job_poll_floor)
-  expect_identical(error$last_status$status, "Completed")
+  expect_identical(error[["last_status"]][["status"]], "Completed")
 })
 
 test_that("wait tolerates visibility delays until its timeout", {
@@ -2210,7 +2210,7 @@ test_that("wait tolerates visibility delays until its timeout", {
     }
   )
 
-  expect_equal(result$status, "Completed")
+  expect_equal(result[["status"]], "Completed")
   expect_equal(polls, 16L)
 })
 
@@ -2236,8 +2236,8 @@ test_that("wait fails fast for statuses added by the service", {
 
   expect_s3_class(condition, "fabric_job_unknown_status")
   expect_s3_class(condition, "fabric_job_error")
-  expect_equal(condition$job_status$status, "Paused")
-  expect_match(condition$message, "Paused", fixed = TRUE)
+  expect_equal(condition[["job_status"]][["status"]], "Paused")
+  expect_match(condition[["message"]], "Paused", fixed = TRUE)
 })
 
 test_that("failed, cancelled, and deduped jobs have distinct conditions", {
@@ -2276,9 +2276,9 @@ test_that("failed, cancelled, and deduped jobs have distinct conditions", {
     )
     expect_s3_class(condition, unname(cases[[status]]))
     expect_s3_class(condition, "fabric_job_error")
-    expect_match(condition$message, "activity", fixed = TRUE)
-    expect_match(condition$message, paste(status, "reason"), fixed = TRUE)
-    expect_equal(condition$job_status$status, status)
+    expect_match(condition[["message"]], "activity", fixed = TRUE)
+    expect_match(condition[["message"]], paste(status, "reason"), fixed = TRUE)
+    expect_equal(condition[["job_status"]][["status"]], status)
   }
 })
 
@@ -2301,7 +2301,7 @@ test_that("terminal errors can be returned for inspection", {
     timeout = 1,
     error_on_failure = FALSE
   )
-  expect_equal(result$status, "Failed")
+  expect_equal(result[["status"]], "Failed")
 })
 
 test_that("timeout can request cancellation and retains last status", {
@@ -2343,9 +2343,9 @@ test_that("timeout can request cancellation and retains last status", {
 
   expect_s3_class(condition, "fabric_job_timeout")
   expect_true(any(grepl("/cancel$", calls)))
-  expect_match(condition$message, "last status: InProgress", fixed = TRUE)
-  expect_true(condition$cancel_accepted)
-  expect_null(condition$cancel_error)
+  expect_match(condition[["message"]], "last status: InProgress", fixed = TRUE)
+  expect_true(condition[["cancel_accepted"]])
+  expect_null(condition[["cancel_error"]])
   expect_identical(cancel_deadline, started + 6)
 })
 
@@ -2370,8 +2370,8 @@ test_that("wait conditions retain remote cancellation failures", {
     classes = "error"
   )
   expect_s3_class(timed_out, "fabric_job_timeout")
-  expect_false(timed_out$cancel_accepted)
-  expect_s3_class(timed_out$cancel_error, "fabric_job_cancel_error")
+  expect_false(timed_out[["cancel_accepted"]])
+  expect_s3_class(timed_out[["cancel_error"]], "fabric_job_cancel_error")
 
   cancelled <- rlang::catch_cnd(
     fabric_job_wait(
@@ -2382,9 +2382,9 @@ test_that("wait conditions retain remote cancellation failures", {
     classes = "error"
   )
   expect_s3_class(cancelled, "fabric_job_cancelled_by_caller")
-  expect_false(cancelled$cancel_accepted)
+  expect_false(cancelled[["cancel_accepted"]])
   expect_match(
-    conditionMessage(cancelled$cancel_error),
+    conditionMessage(cancelled[["cancel_error"]]),
     "Fabric rejected cancellation",
     fixed = TRUE
   )
@@ -2412,17 +2412,17 @@ test_that("cancel uses the scheduler route without automatic POST retries", {
   )
 
   expect_true(fabric_job_cancel(job_test_handle()))
-  expect_equal(call$method, "POST")
+  expect_equal(call[["method"]], "POST")
   expect_match(
-    call$url,
+    call[["url"]],
     paste0(
       "/items/11111111-1111-1111-1111-111111111111/",
       "jobs/instances/33333333-3333-3333-3333-333333333333/cancel"
     ),
     fixed = TRUE
   )
-  expect_false(call$idempotent)
-  expect_null(call$payload)
+  expect_false(call[["idempotent"]])
+  expect_null(call[["payload"]])
 })
 
 test_that("cancel reconciles a lost response against terminal status", {
@@ -2469,8 +2469,8 @@ test_that("status does not turn ItemNotFound into NotStarted", {
 
   expect_s3_class(condition, "fabric_job_status_error")
   expect_s3_class(condition, "fabric_job_error")
-  expect_equal(condition$error_code, "ItemNotFound")
-  expect_match(condition$message, "HTTP 404", fixed = TRUE)
+  expect_equal(condition[["error_code"]], "ItemNotFound")
+  expect_match(condition[["message"]], "HTTP 404", fixed = TRUE)
 })
 
 test_that("cancel reconciles JobAlreadyCompleted but preserves other errors", {
@@ -2500,8 +2500,8 @@ test_that("cancel reconciles JobAlreadyCompleted but preserves other errors", {
   response_code <- "ItemNotFound"
   condition <- rlang::catch_cnd(fabric_job_cancel(job), classes = "error")
   expect_s3_class(condition, "fabric_job_cancel_error")
-  expect_equal(condition$error_code, "ItemNotFound")
-  expect_match(condition$message, "HTTP 400", fixed = TRUE)
+  expect_equal(condition[["error_code"]], "ItemNotFound")
+  expect_match(condition[["message"]], "HTTP 400", fixed = TRUE)
   expect_equal(calls, 3L)
 })
 
@@ -2601,8 +2601,8 @@ test_that("job payload validation rejects ambiguous and unsafe input", {
     list(minimum = -2147483648, maximum = 2147483647),
     c(minimum = "Integer", maximum = "Integer")
   )
-  expect_identical(integer_extrema[[1L]]$value, -2147483648)
-  expect_identical(integer_extrema[[2L]]$value, 2147483647L)
+  expect_identical(integer_extrema[[1L]][["value"]], -2147483648)
+  expect_identical(integer_extrema[[2L]][["value"]], 2147483647L)
   expect_match(
     jsonlite::toJSON(integer_extrema, auto_unbox = TRUE),
     '"value":-2147483648',
@@ -2623,8 +2623,8 @@ test_that("job payload validation rejects ambiguous and unsafe input", {
     list(run_date = as.Date("2026-08-07")),
     c(run_date = "Automatic")
   )[[1L]]
-  expect_equal(automatic_date$type, "Automatic")
-  expect_equal(automatic_date$value, "2026-08-07T00:00:00Z")
+  expect_equal(automatic_date[["type"]], "Automatic")
+  expect_equal(automatic_date[["value"]], "2026-08-07T00:00:00Z")
   posix_parameter <- .fabric_job_parameters(list(
     list(
       name = "started_at",
@@ -2632,7 +2632,7 @@ test_that("job payload validation rejects ambiguous and unsafe input", {
       type = "DateTime"
     )
   ))[[1L]]
-  expect_equal(posix_parameter$value, "2026-08-07T08:15:30Z")
+  expect_equal(posix_parameter[["value"]], "2026-08-07T08:15:30Z")
   length.legacy_POSIXlt <- function(x) 9L
   legacy_posixlt <- as.POSIXlt(
     "2026-08-07 10:15:30",
@@ -2643,8 +2643,8 @@ test_that("job payload validation rejects ambiguous and unsafe input", {
   legacy_parameter <- .fabric_job_parameters(list(
     started_at = legacy_posixlt
   ))[[1L]]
-  expect_equal(legacy_parameter$type, "DateTime")
-  expect_equal(legacy_parameter$value, "2026-08-07T08:15:30Z")
+  expect_equal(legacy_parameter[["type"]], "DateTime")
+  expect_equal(legacy_parameter[["value"]], "2026-08-07T08:15:30Z")
   expect_error(
     .fabric_job_parameters(list(
       started_at = as.POSIXlt(
@@ -2841,7 +2841,7 @@ test_that("print methods do not expose credentials", {
   job <- job_test_handle()
   job_text <- capture.output(print(job))
   instance <- .fabric_job_instance(
-    list(id = job$id, status = "Completed"),
+    list(id = job[["id"]], status = "Completed"),
     .fabric_job_context(job),
     retry_after = NULL,
     visible = TRUE
@@ -2946,7 +2946,7 @@ test_that("Core parameter jobs recover accepted collection locations once", {
     },
     .now = function() now
   )
-  expect_identical(job$id, "33333333-3333-3333-3333-333333333333")
+  expect_identical(job[["id"]], "33333333-3333-3333-3333-333333333333")
   expect_identical(submissions, 1L)
   expect_gte(history_calls, 2L)
 })
@@ -2998,7 +2998,7 @@ test_that("job recovery budgets start after the initial Retry-After wait", {
       },
       .now = function() now
     )
-    expect_identical(job$id, "33333333-3333-3333-3333-333333333333")
+    expect_identical(job[["id"]], "33333333-3333-3333-3333-333333333333")
     expect_equal(now, started + retry_after + 1)
   }
 })
@@ -3023,7 +3023,7 @@ test_that("character DateTime parameters validate calendar and clock values", {
   expect_identical(
     .fabric_job_parameters(list(watermark = value), c(watermark = "DateTime"))[[
       1L
-    ]]$value,
+    ]][["value"]],
     value
   )
 })
@@ -3041,7 +3041,7 @@ test_that("job date-times reject fractional seconds before serialization", {
   expect_identical(
     .fabric_job_parameters(list(watermark = trunc(timestamp, "secs")))[[
       1L
-    ]]$value,
+    ]][["value"]],
     "2026-08-07T12:34:56Z"
   )
 })

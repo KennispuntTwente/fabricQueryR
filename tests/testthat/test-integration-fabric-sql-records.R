@@ -3,8 +3,8 @@ test_that("SQL table records read the same live table as explicit identifiers", 
   manifest <- fabric_test_manifest()
   token <- fabric_test_token_provider()
   warehouse <- fabric_item(
-    manifest$workspace_id,
-    fabric_test_manifest_item(manifest, "TestWarehouse")$id,
+    manifest[["workspace_id"]],
+    fabric_test_manifest_item(manifest, "TestWarehouse")[["id"]],
     token = token
   )
   con <- fabric_sql_connect(warehouse, token = token, verbose = FALSE)
@@ -21,7 +21,7 @@ test_that("SQL table records read the same live table as explicit identifiers", 
     token = token,
     verbose = FALSE
   )
-  row <- tables[tables$name == table, ]
+  row <- tables[tables[["name"]] == table, ]
   expect_equal(nrow(row), 1L)
   for (record in list(
     table,
@@ -35,6 +35,6 @@ test_that("SQL table records read the same live table as explicit identifiers", 
       token = token,
       verbose = FALSE
     )
-    expect_identical(rows$id, "marker")
+    expect_identical(rows[["id"]], "marker")
   }
 })

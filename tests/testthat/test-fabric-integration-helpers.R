@@ -31,7 +31,7 @@ test_that("eventual integration checks retain successful candidates", {
   )
 
   expect_identical(attempt, 2L)
-  expect_identical(result$id, 1:2)
+  expect_identical(result[["id"]], 1:2)
 })
 
 test_that("eventual integration timeouts describe the last safe candidate", {

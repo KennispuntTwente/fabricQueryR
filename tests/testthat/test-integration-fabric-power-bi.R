@@ -5,20 +5,20 @@
 test_that("post-load Full refresh imports a changed source marker", {
   manifest <- fabric_test_manifest()
   model <- fabric_test_marker_model(
-    manifest$workspace_id,
+    manifest[["workspace_id"]],
     fabric_test_token_provider()
   )
   read_marker <- function() {
-    model$dax_query("EVALUATE 'Marker'")[[1L]][[1L]]
+    model[["dax_query"]]("EVALUATE 'Marker'")[[1L]][[1L]]
   }
-  model$refresh_wait(
-    model$refresh(mode = "enhanced", type = "Full"),
+  model[["refresh_wait"]](
+    model[["refresh"]](mode = "enhanced", type = "Full"),
     timeout = 600
   )
   before <- read_marker()
   Sys.sleep(2)
-  model$refresh_wait(
-    model$refresh(mode = "enhanced", type = "Full"),
+  model[["refresh_wait"]](
+    model[["refresh"]](mode = "enhanced", type = "Full"),
     timeout = 600
   )
   after <- read_marker()
@@ -32,8 +32,8 @@ test_that("Power BI JSON row limits fail after HTTP success", {
   model <- fabric_test_manifest_item(manifest, "TestArrowSemanticModel")
   error <- tryCatch(
     fabric_pbi_dax_query(
-      workspace_id = manifest$workspace_id,
-      dataset_id = model$id,
+      workspace_id = manifest[["workspace_id"]],
+      dataset_id = model[["id"]],
       dax = "EVALUATE GENERATESERIES(1, 100001)",
       token = fabric_test_token_provider()
     ),
@@ -53,8 +53,8 @@ test_that("JSON DAX queries retain Boolean Variant values", {
   model <- fabric_test_manifest_item(manifest, "TestArrowSemanticModel")
   for (other in c('"two"', "0")) {
     result <- fabric_pbi_dax_query(
-      workspace_id = manifest$workspace_id,
-      dataset_id = model$id,
+      workspace_id = manifest[["workspace_id"]],
+      dataset_id = model[["id"]],
       dax = paste0(
         'EVALUATE SELECTCOLUMNS({1, 2}, "mixed", IF([Value] = 1, TRUE(), ',
         other,
@@ -78,8 +78,8 @@ test_that("semantic-model refresh completes with history and execution details",
   token <- fabric_test_token_provider()
 
   refresh <- fabric_pbi_refresh(
-    workspace_id = manifest$workspace_id,
-    dataset_id = semantic_model$id,
+    workspace_id = manifest[["workspace_id"]],
+    dataset_id = semantic_model[["id"]],
     mode = "enhanced",
     type = "Full",
     commit_mode = "Transactional",
@@ -89,7 +89,7 @@ test_that("semantic-model refresh completes with history and execution details",
     token = token
   )
   expect_s3_class(refresh, "fabric_pbi_refresh")
-  expect_identical(refresh$mode, "enhanced")
+  expect_identical(refresh[["mode"]], "enhanced")
 
   completed <- fabric_pbi_refresh_wait(
     refresh,
@@ -98,32 +98,32 @@ test_that("semantic-model refresh completes with history and execution details",
   )
   expect_s3_class(completed, "fabric_pbi_refresh_detail")
   expect_true(
-    completed$state %in% c("Completed", "CompletedWithWarnings")
+    completed[["state"]] %in% c("Completed", "CompletedWithWarnings")
   )
-  expect_identical(completed$id, refresh$id)
-  expect_true(completed$number_of_attempts >= 1L)
-  expect_true(length(completed$attempts) >= 1L)
-  expect_match(completed$details_url, refresh$id, fixed = TRUE)
+  expect_identical(completed[["id"]], refresh[["id"]])
+  expect_true(completed[["number_of_attempts"]] >= 1L)
+  expect_true(length(completed[["attempts"]]) >= 1L)
+  expect_match(completed[["details_url"]], refresh[["id"]], fixed = TRUE)
 
   history <- fabric_pbi_refresh_history(
-    workspace_id = manifest$workspace_id,
-    dataset_id = semantic_model$id,
+    workspace_id = manifest[["workspace_id"]],
+    dataset_id = semantic_model[["id"]],
     top = 10L,
     token = token
   )
   expect_s3_class(history, "fabric_pbi_refresh_history")
   history_ids <- vapply(history, `[[`, character(1), "id")
-  expect_true(refresh$id %in% history_ids)
-  history_entry <- history[[match(refresh$id, history_ids)]]
-  expect_identical(history_entry$state, completed$state)
+  expect_true(refresh[["id"]] %in% history_ids)
+  history_entry <- history[[match(refresh[["id"]], history_ids)]]
+  expect_identical(history_entry[["state"]], completed[["state"]])
 
   execution <- fabric_pbi_refresh_status(history_entry)
-  expect_identical(execution$state, completed$state)
-  expect_true(length(execution$attempts) >= 1L)
+  expect_identical(execution[["state"]], completed[["state"]])
+  expect_true(length(execution[["attempts"]]) >= 1L)
 
   rows <- fabric_pbi_dax_query(
-    workspace_id = manifest$workspace_id,
-    dataset_id = semantic_model$id,
+    workspace_id = manifest[["workspace_id"]],
+    dataset_id = semantic_model[["id"]],
     dax = 'EVALUATE ROW("row_count", COUNTROWS(\'Facts\'))',
     token = token
   )
@@ -140,20 +140,20 @@ test_that("automatically authenticated discovery models support default refresh"
   auth <- fabric_test_azure_auth_config()
   items <- do.call(
     fabric_items,
-    c(list(workspace = manifest$workspace_id), auth)
+    c(list(workspace = manifest[["workspace_id"]]), auth)
   )
-  model <- Filter(function(item) identical(item$id, semantic_model$id), items)[[
+  model <- Filter(function(item) identical(item[["id"]], semantic_model[["id"]]), items)[[
     1L
   ]]
-  refresh <- model$refresh()
+  refresh <- model[["refresh"]]()
   completed <- fabric_pbi_refresh_wait(
     refresh,
     poll_interval = 2,
     timeout = 600
   )
 
-  expect_identical(refresh$mode, "standard")
-  expect_true(completed$state %in% c("Completed", "CompletedWithWarnings"))
+  expect_identical(refresh[["mode"]], "standard")
+  expect_true(completed[["state"]] %in% c("Completed", "CompletedWithWarnings"))
 })
 
 test_that("an enhanced semantic-model refresh can be cancelled", {
@@ -165,8 +165,8 @@ test_that("an enhanced semantic-model refresh can be cancelled", {
   token <- fabric_test_token_provider()
 
   refresh <- fabric_pbi_refresh(
-    workspace_id = manifest$workspace_id,
-    dataset_id = semantic_model$id,
+    workspace_id = manifest[["workspace_id"]],
+    dataset_id = semantic_model[["id"]],
     mode = "enhanced",
     type = "Full",
     commit_mode = "Transactional",
@@ -195,17 +195,17 @@ test_that("an enhanced semantic-model refresh can be cancelled", {
   cleanup_needed <- FALSE
 
   expect_s3_class(detail, "fabric_pbi_refresh_detail")
-  expect_identical(detail$id, refresh$id)
-  expect_identical(detail$state, "Cancelled")
+  expect_identical(detail[["id"]], refresh[["id"]])
+  expect_identical(detail[["state"]], "Cancelled")
 })
 
 test_that("fabric_pbi_dax_query resolves and queries a semantic model", {
   manifest <- fabric_test_manifest()
-  semantic_model <- manifest$items$TestSemanticModel
+  semantic_model <- manifest[["items"]][["TestSemanticModel"]]
   token <- fabric_test_token_provider()
 
   result <- fabric_pbi_dax_query(
-    connstr = semantic_model$connection_string,
+    connstr = semantic_model[["connection_string"]],
     dax = paste0(
       'EVALUATE ROW("row_count", COUNTROWS(\'Facts\'), ',
       '"amount_sum", SUM(\'Facts\'[amount]))'
@@ -221,7 +221,7 @@ test_that("fabric_pbi_dax_query resolves and queries a semantic model", {
   expect_equal(as.numeric(result[["[amount_sum]"]]), 30.5)
 
   rows <- fabric_pbi_dax_query(
-    connstr = semantic_model$connection_string,
+    connstr = semantic_model[["connection_string"]],
     dax = paste(
       "EVALUATE",
       "SELECTCOLUMNS(",
@@ -245,7 +245,7 @@ test_that("fabric_pbi_dax_query resolves and queries a semantic model", {
   expect_equal(as.numeric(rows[["[amount]"]]), c(10.5, 20, NA))
 
   empty <- fabric_pbi_dax_query(
-    connstr = semantic_model$connection_string,
+    connstr = semantic_model[["connection_string"]],
     dax = paste0(
       "EVALUATE FILTER(",
       "SELECTCOLUMNS('Facts', \"id\", 'Facts'[id]), ",
@@ -257,8 +257,8 @@ test_that("fabric_pbi_dax_query resolves and queries a semantic model", {
   expect_equal(nrow(empty), 0L)
 
   discovered_model <- fabric_item(
-    manifest$workspace_id,
-    semantic_model$id,
+    manifest[["workspace_id"]],
+    semantic_model[["id"]],
     type = "SemanticModel",
     token = fabric_test_token("FABRIC_TEST_API_TOKEN")
   )
@@ -272,7 +272,7 @@ test_that("fabric_pbi_dax_query resolves and queries a semantic model", {
 
   multiple_tables <- expect_error(
     fabric_pbi_dax_query(
-      connstr = semantic_model$connection_string,
+      connstr = semantic_model[["connection_string"]],
       dax = paste(
         'EVALUATE ROW("first", 1)',
         'EVALUATE ROW("second", 2)',
@@ -296,8 +296,8 @@ test_that("JSON DAX preserves large whole numbers and scalar representations", {
   )
 
   result <- fabric_pbi_dax_query(
-    workspace_id = manifest$workspace_id,
-    dataset_id = semantic_model$id,
+    workspace_id = manifest[["workspace_id"]],
+    dataset_id = semantic_model[["id"]],
     dax = paste0(
       "EVALUATE ROW(",
       "\"positive\", CONVERT(\"9007199254740993\", INTEGER), ",
@@ -308,14 +308,14 @@ test_that("JSON DAX preserves large whole numbers and scalar representations", {
     token = fabric_test_token("FABRIC_TEST_PBI_TOKEN")
   )
 
-  expect_identical(result$`[positive]`, "9007199254740993")
-  expect_identical(result$`[negative]`, "-9007199254740993")
-  expect_equal(result$`[fixed_decimal]`, 123.45)
-  expect_match(as.character(result$`[date]`), "^2026-08-06")
+  expect_identical(result[["[positive]"]], "9007199254740993")
+  expect_identical(result[["[negative]"]], "-9007199254740993")
+  expect_equal(result[["[fixed_decimal]"]], 123.45)
+  expect_match(as.character(result[["[date]"]]), "^2026-08-06")
 
   mixed <- fabric_pbi_dax_query(
-    workspace_id = manifest$workspace_id,
-    dataset_id = semantic_model$id,
+    workspace_id = manifest[["workspace_id"]],
+    dataset_id = semantic_model[["id"]],
     dax = paste0(
       "EVALUATE UNION(",
       "ROW(\"mixed\", CONVERT(\"1\", INTEGER)), ",
@@ -323,11 +323,11 @@ test_that("JSON DAX preserves large whole numbers and scalar representations", {
     ),
     token = fabric_test_token("FABRIC_TEST_PBI_TOKEN")
   )
-  expect_identical(mixed$`[mixed]`, c("1", "9007199254740993"))
+  expect_identical(mixed[["[mixed]"]], c("1", "9007199254740993"))
 
   extrema <- fabric_pbi_dax_query(
-    workspace_id = manifest$workspace_id,
-    dataset_id = semantic_model$id,
+    workspace_id = manifest[["workspace_id"]],
+    dataset_id = semantic_model[["id"]],
     dax = paste0(
       "EVALUATE UNION(",
       "ROW(\"value\", CONVERT(\"-9223372036854775808\", INTEGER)), ",
@@ -336,7 +336,7 @@ test_that("JSON DAX preserves large whole numbers and scalar representations", {
     token = fabric_test_token("FABRIC_TEST_PBI_TOKEN")
   )
   expect_identical(
-    extrema$`[value]`,
+    extrema[["[value]"]],
     c("-9223372036854775808", "9223372036854775807")
   )
 })
@@ -364,7 +364,7 @@ test_that("fabric_pbi_dax_query consumes the Arrow DAX API", {
   )
 
   rows <- fabric_pbi_dax_query(
-    connstr = semantic_model$connection_string,
+    connstr = semantic_model[["connection_string"]],
     dax = query,
     api = "arrow",
     arrow_options = list(
@@ -379,18 +379,18 @@ test_that("fabric_pbi_dax_query consumes the Arrow DAX API", {
   expect_s3_class(rows, "tbl_df")
   expect_named(rows, c("id", "name", "category", "amount"))
   expect_equal(nrow(rows), 2L)
-  expect_equal(as.numeric(rows$id), c(1, 2))
-  expect_equal(rows$name, c("alpha", "beta"))
-  expect_equal(rows$category, c("A", "B"))
-  expect_equal(as.numeric(rows$amount), c(10.5, 20))
+  expect_equal(as.numeric(rows[["id"]]), c(1, 2))
+  expect_equal(rows[["name"]], c("alpha", "beta"))
+  expect_equal(rows[["category"]], c("A", "B"))
+  expect_equal(as.numeric(rows[["amount"]]), c(10.5, 20))
   metrics <- attr(rows, "execution_metrics")
   # The preview endpoint can omit its optional requested metrics rowset
   if (!is.null(metrics)) {
     expect_s3_class(metrics, "tbl_df")
   }
   stream <- fabric_pbi_dax_query(
-    workspace_id = manifest$workspace_id,
-    dataset_id = semantic_model$id,
+    workspace_id = manifest[["workspace_id"]],
+    dataset_id = semantic_model[["id"]],
     dax = query,
     api = "arrow",
     result = "arrow_stream",
@@ -399,22 +399,22 @@ test_that("fabric_pbi_dax_query consumes the Arrow DAX API", {
   expect_s3_class(stream, "nanoarrow_array_stream")
   resource <- attr(stream, "fabric_dax_resource")
   reader <- arrow::as_record_batch_reader(stream)
-  streamed <- reader$read_table()
-  reader$Close()
-  expect_false(file.exists(resource$path))
+  streamed <- reader[["read_table"]]()
+  reader[["Close"]]()
+  expect_false(file.exists(resource[["path"]]))
   streamed <- suppressWarnings(as.data.frame(streamed))
   names(streamed) <- sub("^.*\\[([^]]+)\\]$", "\\1", names(streamed))
   expect_equal(nrow(streamed), 3L)
-  expect_equal(as.numeric(streamed$id), c(1, 2, 3))
-  expect_equal(as.character(streamed$name), c("alpha", "beta", "gamma"))
+  expect_equal(as.numeric(streamed[["id"]]), c(1, 2, 3))
+  expect_equal(as.character(streamed[["name"]]), c("alpha", "beta", "gamma"))
   expect_equal(
-    as.numeric(as.character(streamed$amount)),
+    as.numeric(as.character(streamed[["amount"]])),
     c(10.5, 20, NA)
   )
 
   schema <- fabric_pbi_dax_query(
-    workspace_id = manifest$workspace_id,
-    dataset_id = semantic_model$id,
+    workspace_id = manifest[["workspace_id"]],
+    dataset_id = semantic_model[["id"]],
     dax = query,
     api = "arrow",
     arrow_options = list(schemaOnly = TRUE),
@@ -427,8 +427,8 @@ test_that("fabric_pbi_dax_query consumes the Arrow DAX API", {
 
   query_error <- expect_error(
     fabric_pbi_dax_query(
-      workspace_id = manifest$workspace_id,
-      dataset_id = semantic_model$id,
+      workspace_id = manifest[["workspace_id"]],
+      dataset_id = semantic_model[["id"]],
       dax = "EVALUATE 'This table does not exist'",
       api = "arrow",
       token = token
@@ -447,8 +447,8 @@ test_that("live Arrow DAX preserves multiple rowsets and exact scalar encodings"
   model <- fabric_test_manifest_item(manifest, "TestArrowSemanticModel")
   query <- function(dax) {
     fabric_pbi_dax_query(
-      workspace_id = manifest$workspace_id,
-      dataset_id = model$id,
+      workspace_id = manifest[["workspace_id"]],
+      dataset_id = model[["id"]],
       dax = dax,
       api = "arrow",
       token = fabric_test_token("FABRIC_TEST_PBI_TOKEN")
@@ -472,8 +472,8 @@ test_that("live Arrow DAX preserves multiple rowsets and exact scalar encodings"
     '"mixed", IF([Value] = 1, 42, "two"))'
   ))
   expect_s3_class(variant[[1L]][[1L]], "fabric_pbi_variant")
-  expect_identical(as.character(variant[[1L]][[1L]]$value), "42")
-  expect_identical(variant[[1L]][[2L]]$value, "two")
+  expect_identical(as.character(variant[[1L]][[1L]][["value"]]), "42")
+  expect_identical(variant[[1L]][[2L]][["value"]], "two")
 })
 
 test_that("live JSON DAX retains numeric-looking Variant text", {
@@ -488,8 +488,8 @@ test_that("live JSON DAX retains numeric-looking Variant text", {
     )
     query <- function(api) {
       fabric_pbi_dax_query(
-        workspace_id = manifest$workspace_id,
-        dataset_id = model$id,
+        workspace_id = manifest[["workspace_id"]],
+        dataset_id = model[["id"]],
         dax = dax,
         api = api,
         token = fabric_test_token("FABRIC_TEST_PBI_TOKEN")
@@ -503,16 +503,16 @@ test_that("live JSON DAX retains numeric-looking Variant text", {
     expect_identical(json, expected)
     arrow <- query("arrow")[["[mixed]"]]
     index <- if (direction == "ASC") 1:2 else 3:2
-    expect_identical(as.character(arrow[[index[[1L]]]]$value), "42")
-    expect_identical(arrow[[index[[2L]]]]$value, "42")
+    expect_identical(as.character(arrow[[index[[1L]]]][["value"]]), "42")
+    expect_identical(arrow[[index[[2L]]]][["value"]], "42")
     expect_false(identical(
-      arrow[[index[[1L]]]]$type,
-      arrow[[index[[2L]]]]$type
+      arrow[[index[[1L]]]][["type"]],
+      arrow[[index[[2L]]]][["type"]]
     ))
   }
   large <- fabric_pbi_dax_query(
-    workspace_id = manifest$workspace_id,
-    dataset_id = model$id,
+    workspace_id = manifest[["workspace_id"]],
+    dataset_id = model[["id"]],
     dax = paste0(
       'EVALUATE SELECTCOLUMNS(GENERATESERIES(1,2), "id", [Value], ',
       '"mixed", IF([Value] = 1, CONVERT("9007199254740993", INTEGER), "9007199254740993")) ORDER BY [id]'
@@ -520,8 +520,8 @@ test_that("live JSON DAX retains numeric-looking Variant text", {
     token = fabric_test_token("FABRIC_TEST_PBI_TOKEN")
   )[["[mixed]"]]
   expect_s3_class(large[[1L]], "fabric_pbi_variant")
-  expect_identical(large[[1L]]$type, "integer")
-  expect_identical(large[[1L]]$value, "9007199254740993")
+  expect_identical(large[[1L]][["type"]], "integer")
+  expect_identical(large[[1L]][["value"]], "9007199254740993")
   expect_identical(large[[2L]], "9007199254740993")
 })
 
@@ -553,9 +553,9 @@ test_that("delegated default standard refresh satisfies the Power BI contract", 
   refresh <- fabric_pbi_refresh(
     dataset_id = dataset_id,
     my_workspace = TRUE,
-    tenant_id = auth$tenant_id,
-    client_id = auth$client_id,
-    auth_args = auth$auth_args
+    tenant_id = auth[["tenant_id"]],
+    client_id = auth[["client_id"]],
+    auth_args = auth[["auth_args"]]
   )
   completed <- fabric_pbi_refresh_wait(
     refresh,
@@ -563,6 +563,6 @@ test_that("delegated default standard refresh satisfies the Power BI contract", 
     timeout = 600
   )
 
-  expect_identical(refresh$mode, "standard")
-  expect_true(completed$state %in% c("Completed", "CompletedWithWarnings"))
+  expect_identical(refresh[["mode"]], "standard")
+  expect_true(completed[["state"]] %in% c("Completed", "CompletedWithWarnings"))
 })

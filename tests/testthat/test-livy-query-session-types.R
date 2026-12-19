@@ -1,7 +1,7 @@
 test_that("one-off Livy queries select, execute, and release either session type", {
   livy_url <- "https://example.test/livy/sessions"
-  record <- r6_test_record()$as_list()
-  record$livy_url <- livy_url
+  record <- r6_test_record()[["as_list"]]()
+  record[["livy_url"]] <- livy_url
   lakehouse <- fabric_r6_record(
     record,
     class(record),
@@ -54,12 +54,12 @@ test_that("one-off Livy queries select, execute, and release either session type
   )
   for (use_object in c(FALSE, TRUE)) {
     query <- if (use_object) {
-      lakehouse$livy_query
+      lakehouse[["livy_query"]]
     } else {
       function(...) fabric_livy_query(livy_url, token = "token", ...)
     }
     for (options in modes) {
-      high_concurrency <- isTRUE(options$high_concurrency)
+      high_concurrency <- isTRUE(options[["high_concurrency"]])
       collection_url <- if (high_concurrency) {
         sub("/sessions$", "/highConcurrencySessions", livy_url)
       } else {
@@ -84,10 +84,10 @@ test_that("one-off Livy queries select, execute, and release either session type
         options
       )))
 
-      expect_false(returned$visible)
-      expect_s3_class(returned$value, "fabric_livy_statement_result")
-      expect_identical(returned$value$output$parsed, "42")
-      expect_identical(returned$value$url, paste0(statement_url, "/3"))
+      expect_false(returned[["visible"]])
+      expect_s3_class(returned[["value"]], "fabric_livy_statement_result")
+      expect_identical(returned[["value"]][["output"]][["parsed"]], "42")
+      expect_identical(returned[["value"]][["url"]], paste0(statement_url, "/3"))
       expect_identical(
         vapply(calls, `[[`, character(1), "method"),
         c("POST", "GET", "POST", "GET", "DELETE")
@@ -97,19 +97,19 @@ test_that("one-off Livy queries select, execute, and release either session type
         c(collection_url, context_url, statement_url,
           paste0(statement_url, "/3"), context_url)
       )
-      expect_identical(calls[[1L]]$payload$sessionTag, options$session_tag)
+      expect_identical(calls[[1L]][["payload"]][["sessionTag"]], options[["session_tag"]])
       expect_identical(
-        calls[[1L]]$payload$conf[["spark.sql.shuffle.partitions"]],
+        calls[[1L]][["payload"]][["conf"]][["spark.sql.shuffle.partitions"]],
         "2"
       )
       expect_match(
-        calls[[1L]]$payload$conf[["spark.fabric.environmentDetails"]],
+        calls[[1L]][["payload"]][["conf"]][["spark.fabric.environmentDetails"]],
         "11111111-1111-4111-8111-111111111111",
         fixed = TRUE
       )
-      expect_identical(calls[[3L]]$payload, list(code = "print(42)", kind = "pyspark"))
+      expect_identical(calls[[3L]][["payload"]], list(code = "print(42)", kind = "pyspark"))
       expect_identical(
-        fabric_get_token(calls[[1L]]$credential, .fabric_audience$fabric),
+        fabric_get_token(calls[[1L]][["credential"]], .fabric_audience[["fabric"]]),
         if (use_object) "discovery-token" else "token"
       )
     }
@@ -142,9 +142,9 @@ test_that("one-off Livy queries reject invalid concurrency options locally", {
           token = "token",
           verbose = FALSE
         ),
-        case$options
+        case[["options"]]
       )),
-      case$pattern
+      case[["pattern"]]
     )
   }
   expect_identical(requests, 0L)

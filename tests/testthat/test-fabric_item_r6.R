@@ -13,18 +13,18 @@ test_that("Fabric items preserve discovery fields and legacy records", {
   )
 
   expect_s3_class(item, "FabricLakehouse")
-  expect_identical(item$id, record$id)
-  expect_identical(item$properties, record$properties)
-  expect_identical(item$get("print"), "service-field")
-  expect_identical(item$get("missing", "fallback"), "fallback")
+  expect_identical(item[["id"]], record[["id"]])
+  expect_identical(item[["properties"]], record[["properties"]])
+  expect_identical(item[["get"]]("print"), "service-field")
+  expect_identical(item[["get"]]("missing", "fallback"), "fallback")
   expect_identical(
-    item$as_list(),
+    item[["as_list"]](),
     structure(
       record,
       class = c("fabric_item", "list")
     )
   )
-  expect_identical(as.list(item), item$as_list())
+  expect_identical(as.list(item), item[["as_list"]]())
   expect_setequal(names(item), names(record))
   expect_identical(length(item), length(record))
   expect_identical(bindingIsActive("id", item), TRUE)
@@ -32,7 +32,7 @@ test_that("Fabric items preserve discovery fields and legacy records", {
 
 test_that("R6 records validate construction, access, and method arguments", {
   invalid_record <- rlang::catch_cnd(
-    FabricItem$new(
+    FabricItem[["new"]](
       record = "not-a-record",
       legacy_class = c("fabric_item", "list")
     )
@@ -40,12 +40,12 @@ test_that("R6 records validate construction, access, and method arguments", {
   expect_match(conditionMessage(invalid_record), "one named Fabric record")
 
   invalid_class <- rlang::catch_cnd(
-    FabricItem$new(record = list(id = "item-id"), legacy_class = character())
+    FabricItem[["new"]](record = list(id = "item-id"), legacy_class = character())
   )
   expect_match(conditionMessage(invalid_class), "non-empty class names")
 
   invalid_credential <- rlang::catch_cnd(
-    FabricItem$new(
+    FabricItem[["new"]](
       record = list(id = "item-id"),
       legacy_class = c("fabric_item", "list"),
       credential = "token"
@@ -58,28 +58,28 @@ test_that("R6 records validate construction, access, and method arguments", {
 
   item <- r6_test_record("Environment")
   read_only <- rlang::catch_cnd({
-    item$id <- "replacement"
+    item[["id"]] <- "replacement"
   })
   expect_s3_class(read_only, "fabric_r6_read_only_error")
-  expect_identical(item$id, "11111111-1111-4111-8111-111111111111")
+  expect_identical(item[["id"]], "11111111-1111-4111-8111-111111111111")
 
-  invalid_name <- rlang::catch_cnd(item$get(character()))
+  invalid_name <- rlang::catch_cnd(item[["get"]](character()))
   expect_match(conditionMessage(invalid_name), "one non-empty field name")
 
-  unnamed <- rlang::catch_cnd(item$details(1))
+  unnamed <- rlang::catch_cnd(item[["details"]](1))
   expect_match(conditionMessage(unnamed), "must be named")
-  duplicate <- rlang::catch_cnd(item$details(item = "replacement"))
+  duplicate <- rlang::catch_cnd(item[["details"]](item = "replacement"))
   expect_s3_class(duplicate, "fabric_r6_argument_error")
 
   workspace <- r6_test_record("Workspace")
-  list_output <- rlang::catch_cnd(workspace$items(output = "list"))
+  list_output <- rlang::catch_cnd(workspace[["items"]](output = "list"))
   expect_s3_class(list_output, "fabric_r6_argument_error")
 
   no_workspace <- fabric_r6_record(
     list(id = "item-id", displayName = "orphan", type = "Environment"),
     legacy_class = c("fabric_item", "list")
   )
-  missing_context <- rlang::catch_cnd(no_workspace$details())
+  missing_context <- rlang::catch_cnd(no_workspace[["details"]]())
   expect_s3_class(missing_context, "fabric_r6_context_error")
 
   output <- capture.output(print(item))
@@ -102,8 +102,8 @@ test_that("Fabric item factories select actionable R6 subclasses", {
 
   for (index in seq_len(nrow(typed_discovery_support))) {
     expect_s3_class(
-      make(typed_discovery_support$type[[index]]),
-      typed_discovery_support$r6_class[[index]]
+      make(typed_discovery_support[["type"]][[index]]),
+      typed_discovery_support[["r6_class"]][[index]]
     )
   }
   for (type in c(
@@ -143,7 +143,7 @@ test_that("serialized R6 records omit discovery credentials", {
     "client",
     auth_args = list(password = "synthetic-client-secret")
   )
-  environment(credential$provider)$cache$synthetic <- list(
+  environment(credential[["provider"]])[["cache"]][["synthetic"]] <- list(
     access_token = "synthetic-cached-token"
   )
   for (auth in list(
@@ -161,8 +161,8 @@ test_that("serialized R6 records omit discovery credentials", {
         expect_identical(grepl(secret, rawToChar(bytes), fixed = TRUE), FALSE)
       }
       copy <- unserialize(bytes)
-      expect_identical(copy$as_list(), item$as_list())
-      expect_null(copy$.__enclos_env__$private$credential())
+      expect_identical(copy[["as_list"]](), item[["as_list"]]())
+      expect_null(copy[[".__enclos_env__"]][["private"]][["credential"]]())
     }
   }
 })
@@ -178,7 +178,7 @@ test_that("R6 records pass through the shared discovery adapter", {
     legacy_class = c("fabric_item", "list")
   )
 
-  expect_identical(fabric_as_record(item), item$as_list())
+  expect_identical(fabric_as_record(item), item[["as_list"]]())
   expect_identical(fabric_record_value(item, "displayName"), "Sales Lake")
 })
 
@@ -193,10 +193,10 @@ test_that("actionable R6 records resolve through existing target adapters", {
     ),
     legacy_class = c("fabric_item", "list")
   )
-  info <- warehouse$sql_connection_info()
-  expect_equal(info$server, "sales.datawarehouse.fabric.microsoft.com")
-  expect_equal(info$database, "Sales Warehouse")
-  expect_equal(info$target_type, "warehouse")
+  info <- warehouse[["sql_connection_info"]]()
+  expect_equal(info[["server"]], "sales.datawarehouse.fabric.microsoft.com")
+  expect_equal(info[["database"]], "Sales Warehouse")
+  expect_equal(info[["target_type"]], "warehouse")
 
   database <- fabric_r6_record(
     list(
@@ -210,10 +210,10 @@ test_that("actionable R6 records resolve through existing target adapters", {
   )
   kql_target <- kusto_resolve_target(database)
   expect_equal(
-    kql_target$url,
+    kql_target[["url"]],
     "https://query.kusto.fabric.microsoft.com/v2/rest/query"
   )
-  expect_equal(kql_target$database, "Telemetry")
+  expect_equal(kql_target[["database"]], "Telemetry")
 
   api <- fabric_r6_record(
     list(
@@ -229,7 +229,7 @@ test_that("actionable R6 records resolve through existing target adapters", {
     ),
     legacy_class = c("fabric_item", "list")
   )
-  expect_equal(graphql_resolve_endpoint(api), api$graphql_endpoint)
+  expect_equal(graphql_resolve_endpoint(api), api[["graphql_endpoint"]])
 })
 
 test_that("Lakehouse methods delegate identity and discovery credentials", {
@@ -242,7 +242,7 @@ test_that("Lakehouse methods delegate identity and discovery credentials", {
       token = NULL,
       ...
     ) {
-      calls$read <- list(
+      calls[["read"]] <- list(
         lakehouse = lakehouse,
         table = table,
         limit = limit,
@@ -251,7 +251,7 @@ test_that("Lakehouse methods delegate identity and discovery credentials", {
       "read-result"
     },
     fabric_livy_session = function(livy_url, token = NULL, ...) {
-      calls$livy <- list(livy_url = livy_url, token = token)
+      calls[["livy"]] <- list(livy_url = livy_url, token = token)
       "session-result"
     },
     fabric_onelake_shortcut_get = function(
@@ -261,7 +261,7 @@ test_that("Lakehouse methods delegate identity and discovery credentials", {
       token = NULL,
       ...
     ) {
-      calls$shortcut <- list(
+      calls[["shortcut"]] <- list(
         item = item,
         path = path,
         name = name,
@@ -283,27 +283,27 @@ test_that("Lakehouse methods delegate identity and discovery credentials", {
     credential = credential
   )
 
-  expect_identical(item$read_table("orders", limit = 5), "read-result")
-  expect_identical(calls$read$lakehouse, item)
-  expect_identical(calls$read$table, "orders")
-  expect_identical(calls$read$limit, 5)
-  expect_s3_class(calls$read$token, "fabric_credential")
+  expect_identical(item[["read_table"]]("orders", limit = 5), "read-result")
+  expect_identical(calls[["read"]][["lakehouse"]], item)
+  expect_identical(calls[["read"]][["table"]], "orders")
+  expect_identical(calls[["read"]][["limit"]], 5)
+  expect_s3_class(calls[["read"]][["token"]], "fabric_credential")
 
-  expect_identical(item$livy_session(), "session-result")
-  expect_identical(calls$livy$livy_url, item)
-  expect_s3_class(calls$livy$token, "fabric_credential")
+  expect_identical(item[["livy_session"]](), "session-result")
+  expect_identical(calls[["livy"]][["livy_url"]], item)
+  expect_s3_class(calls[["livy"]][["token"]], "fabric_credential")
 
   expect_identical(
-    item$shortcut("Files", "orders"),
+    item[["shortcut"]]("Files", "orders"),
     "shortcut-result"
   )
-  expect_identical(calls$shortcut$item, item)
-  expect_identical(calls$shortcut$path, "Files")
-  expect_identical(calls$shortcut$name, "orders")
-  expect_s3_class(calls$shortcut$token, "fabric_credential")
+  expect_identical(calls[["shortcut"]][["item"]], item)
+  expect_identical(calls[["shortcut"]][["path"]], "Files")
+  expect_identical(calls[["shortcut"]][["name"]], "orders")
+  expect_s3_class(calls[["shortcut"]][["token"]], "fabric_credential")
 
-  item$read_table("orders", token = "override-token")
-  expect_identical(calls$read$token, "override-token")
+  item[["read_table"]]("orders", token = "override-token")
+  expect_identical(calls[["read"]][["token"]], "override-token")
 })
 
 test_that("Lakehouse Livy methods accept copied endpoints and keep credentials", {
@@ -335,33 +335,33 @@ test_that("Lakehouse Livy methods accept copied endpoints and keep credentials",
   )
 
   for (has_endpoint in c(FALSE, TRUE)) {
-    record <- r6_test_record()$as_list()
+    record <- r6_test_record()[["as_list"]]()
     if (has_endpoint) {
-      record$livy_url <- "https://api.fabric.microsoft.com/v1/old/livy/sessions"
+      record[["livy_url"]] <- "https://api.fabric.microsoft.com/v1/old/livy/sessions"
     }
     lakehouse <- fabric_r6_record(record, class(record), credential)
-    result <- lakehouse$livy_query(
+    result <- lakehouse[["livy_query"]](
       kind = "pyspark",
       code = "print(1 + 2)",
       livy_url = endpoint,
       verbose = FALSE
     )
-    expect_identical(result$output$parsed, "3")
-    session <- lakehouse$livy_session(livy_url = endpoint, verbose = FALSE)
-    batch <- lakehouse$livy_batch_submit(
+    expect_identical(result[["output"]][["parsed"]], "3")
+    session <- lakehouse[["livy_session"]](livy_url = endpoint, verbose = FALSE)
+    batch <- lakehouse[["livy_batch_submit"]](
       file = livy_test_application_uri,
       livy_url = endpoint,
       verbose = FALSE
     )
-    expect_identical(session$url, paste0(endpoint, "/1"))
-    expect_identical(batch$url, sub("/sessions$", "/batches/1", endpoint))
-    expect_identical(lakehouse$as_list(), record)
+    expect_identical(session[["url"]], paste0(endpoint, "/1"))
+    expect_identical(batch[["url"]], sub("/sessions$", "/batches/1", endpoint))
+    expect_identical(lakehouse[["as_list"]](), record)
   }
   expect_identical(closed, rep(paste0(endpoint, "/1"), 2L))
   for (request in requests) {
-    expect_true(startsWith(request$url, sub("/sessions$", "/", endpoint)))
+    expect_true(startsWith(request[["url"]], sub("/sessions$", "/", endpoint)))
     expect_identical(
-      fabric_get_token(request$credential, .fabric_audience$fabric),
+      fabric_get_token(request[["credential"]], .fabric_audience[["fabric"]]),
       "discovery-token"
     )
   }
@@ -371,7 +371,7 @@ test_that("SQL item subclasses delegate common and workload-specific methods", {
   calls <- new.env(parent = emptyenv())
   local_mocked_bindings(
     fabric_sql_query = function(server, sql, token = NULL, ...) {
-      calls$sql <- list(server = server, sql = sql, token = token)
+      calls[["sql"]] <- list(server = server, sql = sql, token = token)
       "sql-result"
     },
     fabric_warehouse_read_table = function(
@@ -380,7 +380,7 @@ test_that("SQL item subclasses delegate common and workload-specific methods", {
       token = NULL,
       ...
     ) {
-      calls$warehouse <- list(
+      calls[["warehouse"]] <- list(
         warehouse = warehouse,
         table = table,
         token = token
@@ -392,7 +392,7 @@ test_that("SQL item subclasses delegate common and workload-specific methods", {
       token = NULL,
       ...
     ) {
-      calls$mirrored <- list(
+      calls[["mirrored"]] <- list(
         mirrored_database = mirrored_database,
         token = token
       )
@@ -416,26 +416,26 @@ test_that("SQL item subclasses delegate common and workload-specific methods", {
   mirrored <- make("MirroredDatabase")
   sql_database <- make("SQLDatabase")
 
-  expect_identical(sql_database$sql_query("SELECT 1"), "sql-result")
-  expect_identical(calls$sql$server, sql_database)
-  expect_identical(calls$sql$sql, "SELECT 1")
-  expect_s3_class(calls$sql$token, "fabric_credential")
+  expect_identical(sql_database[["sql_query"]]("SELECT 1"), "sql-result")
+  expect_identical(calls[["sql"]][["server"]], sql_database)
+  expect_identical(calls[["sql"]][["sql"]], "SELECT 1")
+  expect_s3_class(calls[["sql"]][["token"]], "fabric_credential")
 
-  expect_identical(warehouse$read_table("orders"), "warehouse-result")
-  expect_identical(calls$warehouse$warehouse, warehouse)
-  expect_identical(calls$warehouse$table, "orders")
-  expect_s3_class(calls$warehouse$token, "fabric_credential")
+  expect_identical(warehouse[["read_table"]]("orders"), "warehouse-result")
+  expect_identical(calls[["warehouse"]][["warehouse"]], warehouse)
+  expect_identical(calls[["warehouse"]][["table"]], "orders")
+  expect_s3_class(calls[["warehouse"]][["token"]], "fabric_credential")
 
-  expect_identical(mirrored$tables(), "mirrored-result")
-  expect_identical(calls$mirrored$mirrored_database, mirrored)
-  expect_s3_class(calls$mirrored$token, "fabric_credential")
+  expect_identical(mirrored[["tables"]](), "mirrored-result")
+  expect_identical(calls[["mirrored"]][["mirrored_database"]], mirrored)
+  expect_s3_class(calls[["mirrored"]][["token"]], "fabric_credential")
 })
 
 test_that("KQL and GraphQL subclasses delegate query workflows", {
   calls <- new.env(parent = emptyenv())
   local_mocked_bindings(
     fabric_kql_query = function(cluster, query, token = NULL, ...) {
-      calls$kql <- list(cluster = cluster, query = query, token = token)
+      calls[["kql"]] <- list(cluster = cluster, query = query, token = token)
       "kql-result"
     },
     fabric_kql_ingest = function(
@@ -446,7 +446,7 @@ test_that("KQL and GraphQL subclasses delegate query workflows", {
       token = NULL,
       ...
     ) {
-      calls$ingest <- list(
+      calls[["ingest"]] <- list(
         cluster = cluster,
         table = table,
         sources = sources,
@@ -456,7 +456,7 @@ test_that("KQL and GraphQL subclasses delegate query workflows", {
       "ingest-result"
     },
     fabric_graphql_query = function(api, query, token = NULL, ...) {
-      calls$graphql <- list(api = api, query = query, token = token)
+      calls[["graphql"]] <- list(api = api, query = query, token = token)
       "graphql-result"
     }
   )
@@ -476,24 +476,24 @@ test_that("KQL and GraphQL subclasses delegate query workflows", {
   database <- make("KQLDatabase")
   api <- make("GraphQLApi")
 
-  expect_identical(database$query("StormEvents | take 5"), "kql-result")
-  expect_identical(calls$kql$cluster, database)
-  expect_identical(calls$kql$query, "StormEvents | take 5")
-  expect_s3_class(calls$kql$token, "fabric_credential")
+  expect_identical(database[["query"]]("StormEvents | take 5"), "kql-result")
+  expect_identical(calls[["kql"]][["cluster"]], database)
+  expect_identical(calls[["kql"]][["query"]], "StormEvents | take 5")
+  expect_s3_class(calls[["kql"]][["token"]], "fabric_credential")
 
   expect_identical(
-    database$ingest("events", "https://data.test/events.csv", "csv"),
+    database[["ingest"]]("events", "https://data.test/events.csv", "csv"),
     "ingest-result"
   )
-  expect_identical(calls$ingest$cluster, database)
-  expect_identical(calls$ingest$table, "events")
-  expect_identical(calls$ingest$format, "csv")
-  expect_s3_class(calls$ingest$token, "fabric_credential")
+  expect_identical(calls[["ingest"]][["cluster"]], database)
+  expect_identical(calls[["ingest"]][["table"]], "events")
+  expect_identical(calls[["ingest"]][["format"]], "csv")
+  expect_s3_class(calls[["ingest"]][["token"]], "fabric_credential")
 
-  expect_identical(api$query("{ products { id } }"), "graphql-result")
-  expect_identical(calls$graphql$api, api)
-  expect_identical(calls$graphql$query, "{ products { id } }")
-  expect_s3_class(calls$graphql$token, "fabric_credential")
+  expect_identical(api[["query"]]("{ products { id } }"), "graphql-result")
+  expect_identical(calls[["graphql"]][["api"]], api)
+  expect_identical(calls[["graphql"]][["query"]], "{ products { id } }")
+  expect_s3_class(calls[["graphql"]][["token"]], "fabric_credential")
 })
 
 test_that("Workspace methods keep R6 output through discovery chains", {
@@ -519,10 +519,10 @@ test_that("Workspace methods keep R6 output through discovery chains", {
     api_base = "https://highapi.fabric.microsoft.us"
   )
 
-  expect_length(workspace$lakehouses(detail = FALSE), 0L)
-  expect_length(workspace$warehouses(detail = FALSE), 0L)
+  expect_length(workspace[["lakehouses"]](detail = FALSE), 0L)
+  expect_length(workspace[["warehouses"]](detail = FALSE), 0L)
   expect_length(
-    workspace$lakehouses(
+    workspace[["lakehouses"]](
       detail = FALSE,
       api_base = "https://fabric.example"
     ),
@@ -532,26 +532,26 @@ test_that("Workspace methods keep R6 output through discovery chains", {
   expect_length(calls, 3L)
   expect_true(all(vapply(
     calls,
-    function(call) inherits(call$credential, "fabric_credential"),
+    function(call) inherits(call[["credential"]], "fabric_credential"),
     logical(1)
   )))
   expect_true(all(vapply(
     calls,
-    function(call) identical(call$audience, .fabric_audience$fabric),
+    function(call) identical(call[["audience"]], .fabric_audience[["fabric"]]),
     logical(1)
   )))
   expect_match(
-    calls[[1L]]$url,
+    calls[[1L]][["url"]],
     "https://highapi.fabric.microsoft.us/v1/workspaces/",
     fixed = TRUE
   )
   expect_match(
-    calls[[2L]]$url,
+    calls[[2L]][["url"]],
     "https://highapi.fabric.microsoft.us/v1/workspaces/",
     fixed = TRUE
   )
   expect_match(
-    calls[[3L]]$url,
+    calls[[3L]][["url"]],
     "https://fabric.example/v1/workspaces/",
     fixed = TRUE
   )
@@ -568,7 +568,7 @@ test_that("Item detail methods retain the Fabric API discovery origin", {
       output = "list",
       ...
     ) {
-      calls$details <- list(
+      calls[["details"]] <- list(
         workspace = workspace,
         item = item,
         token = token,
@@ -590,29 +590,29 @@ test_that("Item detail methods retain the Fabric API discovery origin", {
     api_base = "https://highapi.fabric.microsoft.us/v1"
   )
 
-  expect_identical(item$details(), "details-result")
+  expect_identical(item[["details"]](), "details-result")
   expect_identical(
-    calls$details$workspace$id,
+    calls[["details"]][["workspace"]][["id"]],
     "22222222-2222-4222-8222-222222222222"
   )
-  expect_identical(calls$details$item, item$id)
+  expect_identical(calls[["details"]][["item"]], item[["id"]])
   expect_identical(
-    calls$details$api_base,
+    calls[["details"]][["api_base"]],
     "https://highapi.fabric.microsoft.us/v1"
   )
-  expect_identical(calls$details$output, "r6")
-  expect_s3_class(calls$details$token, "fabric_credential")
+  expect_identical(calls[["details"]][["output"]], "r6")
+  expect_s3_class(calls[["details"]][["token"]], "fabric_credential")
 })
 
 test_that("Semantic-model and job methods delegate to public functions", {
   calls <- new.env(parent = emptyenv())
   local_mocked_bindings(
     fabric_pbi_dax_query = function(connstr, dax, token = NULL, ...) {
-      calls$dax <- list(connstr = connstr, dax = dax, token = token)
+      calls[["dax"]] <- list(connstr = connstr, dax = dax, token = token)
       "dax-result"
     },
     fabric_job_run = function(item, token = NULL, ...) {
-      calls$job <- list(item = item, token = token)
+      calls[["job"]] <- list(item = item, token = token)
       "job-result"
     }
   )
@@ -638,12 +638,12 @@ test_that("Semantic-model and job methods delegate to public functions", {
     credential = credential
   )
 
-  expect_identical(model$dax_query("EVALUATE ROW(\"x\", 1)"), "dax-result")
-  expect_identical(calls$dax$connstr, model)
-  expect_s3_class(calls$dax$token, "fabric_credential")
-  expect_identical(notebook$run(), "job-result")
-  expect_identical(calls$job$item, notebook)
-  expect_s3_class(calls$job$token, "fabric_credential")
+  expect_identical(model[["dax_query"]]("EVALUATE ROW(\"x\", 1)"), "dax-result")
+  expect_identical(calls[["dax"]][["connstr"]], model)
+  expect_s3_class(calls[["dax"]][["token"]], "fabric_credential")
+  expect_identical(notebook[["run"]](), "job-result")
+  expect_identical(calls[["job"]][["item"]], notebook)
+  expect_s3_class(calls[["job"]][["token"]], "fabric_credential")
 })
 
 test_that("Semantic-model methods use the Power BI API base", {
@@ -652,8 +652,8 @@ test_that("Semantic-model methods use the Power BI API base", {
   local_mocked_bindings(
     .httr2_perform = function(req, ...) {
       requests[[length(requests) + 1L]] <<- req
-      method <- req$method %||% if (!is.null(req$body)) "POST" else "GET"
-      response <- if (grepl("/executeQueries$", req$url)) {
+      method <- req[["method"]] %||% if (!is.null(req[["body"]])) "POST" else "GET"
+      response <- if (grepl("/executeQueries$", req[["url"]])) {
         list(
           status = 200L,
           headers = list(`content-type` = "application/json"),
@@ -667,7 +667,7 @@ test_that("Semantic-model methods use the Power BI API base", {
         )
       } else if (identical(method, "DELETE")) {
         list(status = 202L, headers = list(), body = "")
-      } else if (grepl(paste0("/refreshes/", refresh_id, "$"), req$url)) {
+      } else if (grepl(paste0("/refreshes/", refresh_id, "$"), req[["url"]])) {
         list(
           status = 200L,
           headers = list(`content-type` = "application/json"),
@@ -691,10 +691,10 @@ test_that("Semantic-model methods use the Power BI API base", {
       }
       httr2::new_response(
         method = method,
-        url = req$url,
-        status_code = response$status,
-        headers = response$headers,
-        body = charToRaw(response$body),
+        url = req[["url"]],
+        status_code = response[["status"]],
+        headers = response[["headers"]],
+        body = charToRaw(response[["body"]]),
         request = req
       )
     }
@@ -711,14 +711,14 @@ test_that("Semantic-model methods use the Power BI API base", {
     api_base = "https://api.fabric.microsoft.com/v1"
   )
 
-  expect_equal(model$dax_query("EVALUATE ROW(\"x\", 1)")[["[x]"]], 1L)
+  expect_equal(model[["dax_query"]]("EVALUATE ROW(\"x\", 1)")[["[x]"]], 1L)
   expect_s3_class(
-    model$refresh(principal_type = "service_principal"),
+    model[["refresh"]](principal_type = "service_principal"),
     "fabric_pbi_refresh"
   )
-  expect_s3_class(model$refresh_history(), "fabric_pbi_refresh_history")
-  expect_s3_class(model$refresh_status(refresh_id), "fabric_pbi_refresh_detail")
-  expect_true(model$refresh_cancel(refresh_id))
+  expect_s3_class(model[["refresh_history"]](), "fabric_pbi_refresh_history")
+  expect_s3_class(model[["refresh_status"]](refresh_id), "fabric_pbi_refresh_detail")
+  expect_true(model[["refresh_cancel"]](refresh_id))
 
   urls <- vapply(requests, `[[`, character(1), "url")
   expect_true(all(startsWith(
@@ -739,7 +739,7 @@ test_that("Discovery factories return R6 by default with an explicit list mode",
   legacy <- fabric_item_list(list(record), output = "list")[[1L]]
   expect_s3_class(legacy, "fabric_item")
   expect_s3_class(object, "FabricLakehouse")
-  expect_identical(object$as_list(), legacy)
+  expect_identical(object[["as_list"]](), legacy)
 })
 
 test_that("R6 classes expose the complete supported method surface", {
@@ -867,10 +867,10 @@ test_that("Workspace and generic item methods all delegate their context", {
       "workspace"
     )
     if (!identical(method, "shortcut_cache_reset")) {
-      expect_identical(call$output, "r6", info = method)
+      expect_identical(call[["output"]], "r6", info = method)
     }
     if (identical(method, "user_data_functions")) {
-      expect_false(call$detail)
+      expect_false(call[["detail"]])
     }
   }
 
@@ -882,9 +882,9 @@ test_that("Workspace and generic item methods all delegate their context", {
     "fabric_item",
     calls
   )
-  expect_identical(call$item, item$id)
-  expect_identical(call$workspace$id, item$workspaceId)
-  expect_identical(call$output, "r6")
+  expect_identical(call[["item"]], item[["id"]])
+  expect_identical(call[["workspace"]][["id"]], item[["workspaceId"]])
+  expect_identical(call[["output"]], "r6")
 })
 
 test_that("Lakehouse methods all delegate their item identity", {
@@ -1000,7 +1000,7 @@ test_that("Lakehouse methods all delegate their item identity", {
         method
       )
     ) {
-      expect_identical(call$workspace, lakehouse$workspaceId, info = method)
+      expect_identical(call[["workspace"]], lakehouse[["workspaceId"]], info = method)
     }
   }
 })
@@ -1075,7 +1075,7 @@ test_that("Warehouse and mirrored methods all delegate their item identity", {
     calls,
     "lakehouse_name"
   )
-  expect_identical(delta$workspace_name, warehouse$workspaceId)
+  expect_identical(delta[["workspace_name"]], warehouse[["workspaceId"]])
 
   mirrored_methods <- c(
     schemas = "mirrored_schemas",
@@ -1106,7 +1106,7 @@ test_that("Warehouse and mirrored methods all delegate their item identity", {
     calls,
     "lakehouse_name"
   )
-  expect_identical(mirrored_delta$workspace_name, mirrored$workspaceId)
+  expect_identical(mirrored_delta[["workspace_name"]], mirrored[["workspaceId"]])
 })
 
 test_that("KQL methods resume status records reconstructed from raw IDs", {
@@ -1129,15 +1129,15 @@ test_that("KQL methods resume status records reconstructed from raw IDs", {
       } else {
         kusto_ingestion_test_status(succeeded = 1L)
       },
-      url = req$url
+      url = req[["url"]]
     )
   })
-  status <- database$ingestion_status("saved-operation", table = "Raw")
-  status <- database$ingestion_status(status)
+  status <- database[["ingestion_status"]]("saved-operation", table = "Raw")
+  status <- database[["ingestion_status"]](status)
   saved <- unserialize(serialize(status, NULL))
-  result <- database$ingestion_wait(saved)
-  expect_identical(result$state, "Succeeded")
-  expect_identical(result$operation_id, "saved-operation")
+  result <- database[["ingestion_wait"]](saved)
+  expect_identical(result[["state"]], "Succeeded")
+  expect_identical(result[["operation_id"]], "saved-operation")
 })
 
 test_that("KQL and GraphQL methods all delegate their item identity", {
@@ -1192,8 +1192,8 @@ test_that("KQL and GraphQL methods all delegate their item identity", {
     calls,
     "cluster"
   )
-  expect_identical(raw_status$wait, FALSE)
-  expect_s3_class(raw_status$token, "fabric_credential")
+  expect_identical(raw_status[["wait"]], FALSE)
+  expect_s3_class(raw_status[["token"]], "fabric_credential")
   ingestion <- structure(
     list(id = "operation-id"),
     class = "fabric_kql_ingestion"
@@ -1205,8 +1205,8 @@ test_that("KQL and GraphQL methods all delegate their item identity", {
     mapping[["ingestion_status"]],
     calls
   )
-  expect_null(handle_status$cluster)
-  expect_identical(handle_status$wait, TRUE)
+  expect_null(handle_status[["cluster"]])
+  expect_identical(handle_status[["wait"]], TRUE)
 
   expect_r6_delegation(
     api,
@@ -1282,7 +1282,7 @@ test_that("Semantic-model lifecycle methods preserve raw and handle context", {
     calls,
     "connstr"
   )
-  expect_identical(raw_status$refresh, "33333333-3333-4333-8333-333333333333")
+  expect_identical(raw_status[["refresh"]], "33333333-3333-4333-8333-333333333333")
 
   handle <- structure(list(id = "refresh-id"), class = "fabric_pbi_refresh")
   handle_status <- expect_r6_delegation(
@@ -1292,8 +1292,8 @@ test_that("Semantic-model lifecycle methods preserve raw and handle context", {
     "fabric_pbi_refresh_status",
     calls
   )
-  expect_null(handle_status$connstr)
-  expect_s3_class(handle_status$token, "fabric_credential")
+  expect_null(handle_status[["connstr"]])
+  expect_s3_class(handle_status[["token"]], "fabric_credential")
   expect_r6_delegation(
     model,
     "refresh_wait",
@@ -1309,7 +1309,7 @@ test_that("Semantic-model lifecycle methods preserve raw and handle context", {
     calls,
     "connstr"
   )
-  expect_identical(raw_cancel$refresh, "33333333-3333-4333-8333-333333333333")
+  expect_identical(raw_cancel[["refresh"]], "33333333-3333-4333-8333-333333333333")
 })
 
 test_that("Runnable item methods cover the complete job lifecycle", {
@@ -1362,8 +1362,8 @@ test_that("Runnable item methods cover the complete job lifecycle", {
     "fabric_job_wait",
     calls
   )
-  expect_identical(wait_call$job, job)
-  expect_s3_class(wait_call$token, "fabric_credential")
+  expect_identical(wait_call[["job"]], job)
+  expect_s3_class(wait_call[["token"]], "fabric_credential")
   expect_r6_delegation(
     notebook,
     "cancel",
@@ -1382,7 +1382,7 @@ test_that("Runnable item methods cover the complete job lifecycle", {
     calls,
     "item"
   )
-  expect_identical(create$configuration, configuration)
+  expect_identical(create[["configuration"]], configuration)
   update <- expect_r6_delegation(
     notebook,
     "schedule_update",
@@ -1391,7 +1391,7 @@ test_that("Runnable item methods cover the complete job lifecycle", {
     calls,
     "item"
   )
-  expect_identical(update$schedule_id, "schedule-id")
+  expect_identical(update[["schedule_id"]], "schedule-id")
   delete <- expect_r6_delegation(
     notebook,
     "schedule_delete",
@@ -1400,7 +1400,7 @@ test_that("Runnable item methods cover the complete job lifecycle", {
     calls,
     "item"
   )
-  expect_identical(delete$schedule_id, "schedule-id")
+  expect_identical(delete[["schedule_id"]], "schedule-id")
 })
 test_that("R6 Livy session creation keeps discovery application authentication", {
   credential <- fabric_credential(
@@ -1409,11 +1409,11 @@ test_that("R6 Livy session creation keeps discovery application authentication",
     auth_args = list(password = "synthetic")
   )
   audiences <- list()
-  credential$provider <- function(audience, force_refresh = FALSE) {
+  credential[["provider"]] <- function(audience, force_refresh = FALSE) {
     audiences[[length(audiences) + 1L]] <<- audience
     "synthetic"
   }
-  fabric_get_token(credential, .fabric_audience$fabric)
+  fabric_get_token(credential, .fabric_audience[["fabric"]])
   item <- fabric_r6_record(
     list(
       id = "11111111-1111-4111-8111-111111111111",
@@ -1430,52 +1430,52 @@ test_that("R6 Livy session creation keeps discovery application authentication",
       201L,
       headers = list(`content-type` = "application/json"),
       body = charToRaw('{"id":1,"state":"starting"}'),
-      url = req$url
+      url = req[["url"]]
     )
   })
-  session <- item$livy_session(verbose = FALSE)
+  session <- item[["livy_session"]](verbose = FALSE)
   expect_s3_class(session, "FabricLivySession")
   expect_identical(
     audiences,
-    list(.fabric_audience$fabric, .fabric_audience$power_bi)
+    list(.fabric_audience[["fabric"]], .fabric_audience[["power_bi"]])
   )
 })
 test_that("item refresh preserves workspace identity and OneLake routing", {
   dfs <- "https://22222222222242228222222222222222.z22.dfs.fabric.microsoft.com"
   for (type in c("Lakehouse", "SemanticModel")) {
-    record <- r6_test_record(type)$as_list()
-    record$workspaceDisplayName <- "Private Workspace"
-    record$workspaceType <- "Personal"
-    record$workspaceTenantId <- "33333333-3333-4333-8333-333333333333"
-    record$workspaceOwner <- "owner@example.com"
-    record$workspaceOneLakeDfsEndpoint <- dfs
+    record <- r6_test_record(type)[["as_list"]]()
+    record[["workspaceDisplayName"]] <- "Private Workspace"
+    record[["workspaceType"]] <- "Personal"
+    record[["workspaceTenantId"]] <- "33333333-3333-4333-8333-333333333333"
+    record[["workspaceOwner"]] <- "owner@example.com"
+    record[["workspaceOneLakeDfsEndpoint"]] <- dfs
     item <- fabric_r6_record(
       record,
       class(record),
       fabric_credential(token = "token")
     )
     httr2::local_mocked_responses(function(req) {
-      body <- list(id = record$id, type = type, displayName = "Updated item")
+      body <- list(id = record[["id"]], type = type, displayName = "Updated item")
       httr2::response(
         200L,
         headers = list("content-type" = "application/json"),
         body = charToRaw(jsonlite::toJSON(body, auto_unbox = TRUE))
       )
     })
-    fresh <- item$details(detail = FALSE)
-    expect_identical(fresh$displayName, "Updated item")
+    fresh <- item[["details"]](detail = FALSE)
+    expect_identical(fresh[["displayName"]], "Updated item")
     for (name in c(
       "workspaceDisplayName",
       "workspaceType",
       "workspaceTenantId",
       "workspaceOwner"
     )) {
-      expect_identical(fresh$get(name), record[[name]])
+      expect_identical(fresh[["get"]](name), record[[name]])
     }
-    expect_identical(onelake_resolve_target(NULL, fresh)$dfs_base, dfs)
+    expect_identical(onelake_resolve_target(NULL, fresh)[["dfs_base"]], dfs)
     if (type == "SemanticModel") {
       expect_match(
-        fresh$dax_connection_string,
+        fresh[["dax_connection_string"]],
         "/home/myworkspace/owner",
         fixed = TRUE
       )
@@ -1490,8 +1490,8 @@ test_that("generic item details fetch current Core metadata and deletions", {
     deleted <- FALSE
     local_mocked_bindings(
       .httr2_perform = function(req, ...) {
-        urls <<- c(urls, req$url)
-        is_item <- grepl("/items/", req$url, fixed = TRUE)
+        urls <<- c(urls, req[["url"]])
+        is_item <- grepl("/items/", req[["url"]], fixed = TRUE)
         if (is_item && deleted) {
           rlang::abort(
             "ItemNotFound",
@@ -1500,9 +1500,9 @@ test_that("generic item details fetch current Core metadata and deletions", {
           )
         }
         body <- if (is_item) {
-          list(id = item$id, displayName = "New name", type = type)
+          list(id = item[["id"]], displayName = "New name", type = type)
         } else {
-          list(id = item$workspaceId, displayName = "Workspace")
+          list(id = item[["workspaceId"]], displayName = "Workspace")
         }
         httr2::response(
           status_code = 200L,
@@ -1511,11 +1511,11 @@ test_that("generic item details fetch current Core metadata and deletions", {
         )
       }
     )
-    fresh <- item$details(detail = FALSE, token = "test-token")
-    expect_identical(fresh$displayName, "New name")
+    fresh <- item[["details"]](detail = FALSE, token = "test-token")
+    expect_identical(fresh[["displayName"]], "New name")
     expect_equal(sum(grepl("/items/", urls, fixed = TRUE)), 1L)
     deleted <- TRUE
-    error <- rlang::catch_cnd(item$details(
+    error <- rlang::catch_cnd(item[["details"]](
       detail = FALSE,
       token = "test-token"
     ))

@@ -2,7 +2,7 @@ test_that("Delta existence checks search metadata inventories", {
   requests <- list()
   httr2::local_mocked_responses(function(req) {
     requests[[length(requests) + 1L]] <<- req
-    body <- if (grepl("/schemas", req$url, fixed = TRUE)) {
+    body <- if (grepl("/schemas", req[["url"]], fixed = TRUE)) {
       list(schemas = list(list(name = "sales.v2")))
     } else {
       list(tables = list())
@@ -27,18 +27,18 @@ test_that("Delta existence checks search metadata inventories", {
   expect_length(requests, 2L)
   expect_true(all(vapply(
     requests,
-    function(request) identical(request$method %||% "GET", "GET"),
+    function(request) identical(request[["method"]] %||% "GET", "GET"),
     logical(1)
   )))
-  expect_match(requests[[1L]]$url, "/schemas[?]")
+  expect_match(requests[[1L]][["url"]], "/schemas[?]")
   expect_match(
-    utils::URLdecode(requests[[1L]]$url),
+    utils::URLdecode(requests[[1L]][["url"]]),
     paste0("catalog_name=", exists_test_item_id),
     fixed = TRUE
   )
-  expect_match(requests[[2L]]$url, "/tables[?]")
+  expect_match(requests[[2L]][["url"]], "/tables[?]")
   expect_match(
-    utils::URLdecode(requests[[2L]]$url),
+    utils::URLdecode(requests[[2L]][["url"]]),
     "schema_name=sales.v2",
     fixed = TRUE
   )
@@ -87,9 +87,9 @@ test_that("Delta schema existence follows pagination", {
 
   expect_true(result)
   expect_length(requests, 2L)
-  expect_null(httr2::url_parse(requests[[1L]]$url)$query$page_token)
+  expect_null(httr2::url_parse(requests[[1L]][["url"]])[["query"]][["page_token"]])
   expect_equal(
-    httr2::url_parse(requests[[2L]]$url)$query$page_token,
+    httr2::url_parse(requests[[2L]][["url"]])[["query"]][["page_token"]],
     "next-page"
   )
 })
@@ -112,7 +112,7 @@ test_that("table existence uses a discovered default schema", {
 
   expect_true(result)
   expect_match(
-    utils::URLdecode(request$url),
+    utils::URLdecode(request[["url"]]),
     "schema_name=curated",
     fixed = TRUE
   )
@@ -149,10 +149,10 @@ test_that("Iceberg existence resolves and validates the service prefix", {
 
   expect_true(result)
   expect_length(requests, 2L)
-  expect_equal(requests[[1L]]$method %||% "GET", "GET")
-  expect_match(requests[[1L]]$url, "/iceberg/v1/config[?]")
+  expect_equal(requests[[1L]][["method"]] %||% "GET", "GET")
+  expect_match(requests[[1L]][["url"]], "/iceberg/v1/config[?]")
   expect_match(
-    utils::URLdecode(requests[[1L]]$url),
+    utils::URLdecode(requests[[1L]][["url"]]),
     paste0(
       "warehouse=",
       exists_test_workspace_id,
@@ -161,12 +161,12 @@ test_that("Iceberg existence resolves and validates the service prefix", {
     ),
     fixed = TRUE
   )
-  expect_equal(requests[[2L]]$method %||% "GET", "GET")
+  expect_equal(requests[[2L]][["method"]] %||% "GET", "GET")
   expect_match(
-    requests[[2L]]$url,
+    requests[[2L]][["url"]],
     "/iceberg/v1/tenant/catalog-prefix/namespaces/sales%20data/tables/orders%202026$"
   )
-  expect_equal(audiences, rep(.fabric_audience$storage, 2L))
+  expect_equal(audiences, rep(.fabric_audience[["storage"]], 2L))
 })
 
 test_that("Iceberg existence converts only HTTP 404 to false", {
@@ -191,7 +191,7 @@ test_that("Iceberg existence converts only HTTP 404 to false", {
 
   expect_identical(result, FALSE)
   expect_length(requests, 2L)
-  expect_equal(requests[[2L]]$method %||% "GET", "GET")
+  expect_equal(requests[[2L]][["method"]] %||% "GET", "GET")
 })
 
 test_that("existence checks reject unsafe protocol routing", {
@@ -239,7 +239,7 @@ test_that("existence checks reject unsafe protocol routing", {
 test_that("Delta table existence distinguishes missing schemas from service errors", {
   for (code in c("PathNotFound", "ItemNotFound", "Forbidden")) {
     httr2::local_mocked_responses(function(req) {
-      if (grepl("/schemas", req$url, fixed = TRUE)) {
+      if (grepl("/schemas", req[["url"]], fixed = TRUE)) {
         return(exists_test_response(req, body = list(schemas = list())))
       }
       exists_test_response(

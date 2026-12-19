@@ -17,10 +17,10 @@ test_that("Delta targets preserve Fabric discovery and ABFSS addressing", {
     dfs_base = "https://westeurope-onelake.dfs.fabric.microsoft.com"
   )
 
-  expect_equal(resolved$table_dir, "Tables/dbo/patients")
-  expect_equal(resolved$item_type, "Lakehouse")
+  expect_equal(resolved[["table_dir"]], "Tables/dbo/patients")
+  expect_equal(resolved[["item_type"]], "Lakehouse")
   expect_identical(
-    fabric_delta_target_uri(resolved$target),
+    fabric_delta_target_uri(resolved[["target"]]),
     paste0(
       "abfss://",
       workspace_id,
@@ -40,13 +40,13 @@ test_that("Delta targets preserve Fabric discovery and ABFSS addressing", {
     schema = NULL,
     dfs_base = NULL
   )
-  expect_identical(discovered$target$dfs_base, discovered_dfs)
-  private_target <- resolved$target
+  expect_identical(discovered[["target"]][["dfs_base"]], discovered_dfs)
+  private_target <- resolved[["target"]]
   private_host <- paste0(
     gsub("-", "", workspace_id, fixed = TRUE),
     ".z11.dfs.fabric.microsoft.com"
   )
-  private_target$dfs_base <- paste0(
+  private_target[["dfs_base"]] <- paste0(
     "https://",
     private_host
   )
@@ -60,7 +60,7 @@ test_that("Delta targets preserve Fabric discovery and ABFSS addressing", {
       "/Tables/dbo/patients"
     )
   )
-  expect_null(fabric_delta_storage_endpoint(resolved$target))
+  expect_null(fabric_delta_storage_endpoint(resolved[["target"]]))
   expect_identical(
     fabric_delta_storage_endpoint(private_target),
     paste0(
@@ -86,7 +86,7 @@ test_that("Delta targets preserve Fabric discovery and ABFSS addressing", {
   )
   expect_s3_class(target_error, "fabric_delta_error")
 
-  named$workspace <- "ResearchWorkspace"
+  named[["workspace"]] <- "ResearchWorkspace"
   expect_match(
     fabric_delta_target_uri(named),
     paste0(
@@ -120,7 +120,7 @@ test_that("Delta discovery records enforce type and workspace ownership", {
   warehouse <- tibble::tibble(
     id = "22222222-2222-2222-2222-222222222222",
     type = "Warehouse",
-    workspaceId = workspace$id
+    workspaceId = workspace[["id"]]
   )
   resolved <- fabric_delta_resolve_public_target(
     "table",
@@ -129,9 +129,9 @@ test_that("Delta discovery records enforce type and workspace ownership", {
     schema = NULL,
     dfs_base = "https://onelake.dfs.fabric.microsoft.com"
   )
-  expect_equal(resolved$item_type, "Warehouse")
-  expect_equal(resolved$target$item, warehouse$id)
-  expect_equal(resolved$table_dir, "Tables/dbo/table")
+  expect_equal(resolved[["item_type"]], "Warehouse")
+  expect_equal(resolved[["target"]][["item"]], warehouse[["id"]])
+  expect_equal(resolved[["table_dir"]], "Tables/dbo/table")
 
   named_warehouse <- fabric_delta_resolve_public_target(
     "table",
@@ -141,9 +141,9 @@ test_that("Delta discovery records enforce type and workspace ownership", {
     dfs_base = "https://onelake.dfs.fabric.microsoft.com",
     item_type = "Warehouse"
   )
-  expect_identical(named_warehouse$item_type, "Warehouse")
-  expect_identical(named_warehouse$target$item, "Sales.Warehouse")
-  expect_identical(named_warehouse$table_dir, "Tables/dbo/table")
+  expect_identical(named_warehouse[["item_type"]], "Warehouse")
+  expect_identical(named_warehouse[["target"]][["item"]], "Sales.Warehouse")
+  expect_identical(named_warehouse[["table_dir"]], "Tables/dbo/table")
 
   suffixed_warehouse <- fabric_delta_resolve_public_target(
     "table",
@@ -153,11 +153,11 @@ test_that("Delta discovery records enforce type and workspace ownership", {
     dfs_base = "https://onelake.dfs.fabric.microsoft.com",
     item_type = "Warehouse"
   )
-  expect_identical(suffixed_warehouse$target$item, "Sales.Warehouse")
+  expect_identical(suffixed_warehouse[["target"]][["item"]], "Sales.Warehouse")
 
   mirrored <- warehouse
-  mirrored$type <- "MirroredDatabase"
-  mirrored$default_schema <- "replicated"
+  mirrored[["type"]] <- "MirroredDatabase"
+  mirrored[["default_schema"]] <- "replicated"
   resolved_mirrored <- fabric_delta_resolve_public_target(
     "orders",
     workspace,
@@ -165,9 +165,9 @@ test_that("Delta discovery records enforce type and workspace ownership", {
     schema = NULL,
     dfs_base = "https://onelake.dfs.fabric.microsoft.com"
   )
-  expect_identical(resolved_mirrored$item_type, "MirroredDatabase")
+  expect_identical(resolved_mirrored[["item_type"]], "MirroredDatabase")
   expect_identical(
-    resolved_mirrored$table_dir,
+    resolved_mirrored[["table_dir"]],
     "Tables/replicated/orders"
   )
 
@@ -180,10 +180,10 @@ test_that("Delta discovery records enforce type and workspace ownership", {
     item_type = "MirroredDatabase"
   )
   expect_identical(
-    named_mirrored$target$item,
+    named_mirrored[["target"]][["item"]],
     "Replica.MirroredDatabase"
   )
-  expect_identical(named_mirrored$table_dir, "Tables/dbo/orders")
+  expect_identical(named_mirrored[["table_dir"]], "Tables/dbo/orders")
 
   expect_error(
     fabric_delta_resolve_public_target(
@@ -206,11 +206,11 @@ test_that("Delta discovery records enforce type and workspace ownership", {
     dfs_base = "https://onelake.dfs.fabric.microsoft.com",
     item_type = "Warehouse"
   )
-  expect_identical(named_warehouse$table_dir, "Tables/dbo/sales-orders")
+  expect_identical(named_warehouse[["table_dir"]], "Tables/dbo/sales-orders")
 
   non_schema_lakehouse <- warehouse
-  non_schema_lakehouse$type <- "Lakehouse"
-  non_schema_lakehouse$properties <- list(list(oneLakeTablesPath = "Tables"))
+  non_schema_lakehouse[["type"]] <- "Lakehouse"
+  non_schema_lakehouse[["properties"]] <- list(list(oneLakeTablesPath = "Tables"))
   resolved_lakehouse <- fabric_delta_resolve_public_target(
     "table",
     workspace,
@@ -218,7 +218,7 @@ test_that("Delta discovery records enforce type and workspace ownership", {
     schema = NULL,
     dfs_base = "https://onelake.dfs.fabric.microsoft.com"
   )
-  expect_identical(resolved_lakehouse$table_dir, "Tables/table")
+  expect_identical(resolved_lakehouse[["table_dir"]], "Tables/table")
 
   expect_error(
     fabric_delta_resolve_public_target(
@@ -256,7 +256,7 @@ test_that("Delta discovery records enforce type and workspace ownership", {
   )
 
   notebook <- warehouse
-  notebook$type <- "Notebook"
+  notebook[["type"]] <- "Notebook"
   expect_error(
     fabric_delta_resolve_public_target(
       "table",
@@ -367,16 +367,16 @@ test_that("the public reader passes Fabric auth and query options to delta-rs", 
   )
 
   expect_s3_class(result, "tbl_df")
-  expect_s3_class(result$id, "integer64")
-  expect_identical(provider_calls[[1L]]$audience, .fabric_audience$storage)
-  expect_false(provider_calls[[1L]]$force_refresh)
-  expect_identical(captured$bearer_token, "storage-token")
-  expect_equal(captured$version, 2147483648)
-  expect_identical(captured$columns, c("name", "id"))
-  expect_equal(captured$limit, 10)
-  expect_identical(captured$result, "tibble")
+  expect_s3_class(result[["id"]], "integer64")
+  expect_identical(provider_calls[[1L]][["audience"]], .fabric_audience[["storage"]])
+  expect_false(provider_calls[[1L]][["force_refresh"]])
+  expect_identical(captured[["bearer_token"]], "storage-token")
+  expect_equal(captured[["version"]], 2147483648)
+  expect_identical(captured[["columns"]], c("name", "id"))
+  expect_equal(captured[["limit"]], 10)
+  expect_identical(captured[["result"]], "tibble")
   expect_identical(
-    captured$table_uri,
+    captured[["table_uri"]],
     paste0(
       "abfss://",
       workspace_id,
@@ -386,7 +386,7 @@ test_that("the public reader passes Fabric auth and query options to delta-rs", 
     )
   )
   expect_identical(
-    captured$storage_endpoint,
+    captured[["storage_endpoint"]],
     paste0(
       "https://",
       sub(".dfs.", ".blob.", private_host, fixed = TRUE)
@@ -427,7 +427,7 @@ test_that("Delta reads refresh once after a pre-return authentication failure", 
       result = result
     )
     if (identical(result, "tibble")) {
-      expect_equal(value$id, 1L)
+      expect_equal(value[["id"]], 1L)
     } else {
       expect_s3_class(value, "nanoarrow_array_stream")
     }
@@ -504,7 +504,7 @@ test_that("Delta retry removes a partial spool before restarting the read", {
           nanoarrow::as_nanoarrow_array_stream(data.frame(id = 1L)),
           con
         )
-        expect_gt(file.info(con)$size, 0)
+        expect_gt(file.info(con)[["size"]], 0)
         stop("HTTP 401: token expired during data read")
       }
       write_stream(x, con, ...)
@@ -562,9 +562,9 @@ test_that("an Arrow reader releases its staged Delta stream", {
   withr::defer(unlink(path, force = TRUE))
 
   reader <- arrow::as_record_batch_reader(stream)
-  expect_equal(reader$read_table()$num_rows, 3L)
+  expect_equal(nrow(reader[["read_table"]]()), 3L)
   expect_true(file.exists(path))
-  reader$Close()
+  reader[["Close"]]()
 
   expect_false(file.exists(path))
 })
@@ -579,14 +579,14 @@ test_that("Arrow schemas normalize scalar types for safe collection", {
   )
   schema <- nanoarrow::as_nanoarrow_schema(schema)
   normalized <- fabric_delta_normalize_schema(schema, collect = FALSE)
-  expect_identical(normalized$children$amount$format, "u")
-  expect_identical(normalized$children$local_at$format, "tsu:")
+  expect_identical(normalized[["children"]][["amount"]][["format"]], "u")
+  expect_identical(normalized[["children"]][["local_at"]][["format"]], "tsu:")
 
   collected <- fabric_delta_normalize_schema(schema, collect = TRUE)
-  expect_identical(collected$children$regular$format, "g")
-  expect_identical(collected$children$id$format, "u")
-  expect_identical(collected$children$amount$format, "u")
-  expect_identical(collected$children$local_at$format, "u")
+  expect_identical(collected[["children"]][["regular"]][["format"]], "g")
+  expect_identical(collected[["children"]][["id"]][["format"]], "u")
+  expect_identical(collected[["children"]][["amount"]][["format"]], "u")
+  expect_identical(collected[["children"]][["local_at"]][["format"]], "u")
 })
 
 test_that("the public reader preserves native invalid-target failures", {
@@ -627,7 +627,7 @@ test_that("tibble collection rejects nested and extension columns", {
     error = identity
   )
   expect_s3_class(error, "fabric_delta_nested_collection_error")
-  expect_identical(error$delta_columns, "profile")
+  expect_identical(error[["delta_columns"]], "profile")
   expect_match(conditionMessage(error), 'result = "arrow_stream"', fixed = TRUE)
 
   scalar <- nanoarrow::na_struct(list(
@@ -706,7 +706,7 @@ test_that("Python failures are classified and bearer tokens are redacted", {
   expect_s3_class(unsupported, "fabric_delta_unsupported_feature_error")
   expect_s3_class(unsupported, "fabric_delta_unsupported_error")
   expect_identical(
-    unsupported$delta_features,
+    unsupported[["delta_features"]],
     c("TypeWidening", "V2Checkpoint")
   )
   expect_match(conditionMessage(unsupported), "Fabric PySpark notebook")
@@ -738,7 +738,7 @@ test_that("Python failures are classified and bearer tokens are redacted", {
   )
   expect_s3_class(translated, "fabric_delta_unsupported_feature_error")
   expect_identical(conditionMessage(translated), conditionMessage(preflight))
-  expect_identical(translated$delta_features, "VariantType")
+  expect_identical(translated[["delta_features"]], "VariantType")
 })
 
 test_that("the production Delta adapter configures and owns its query", {
@@ -748,28 +748,28 @@ test_that("the production Delta adapter configures and owns its query", {
   converted_version <- NULL
 
   table <- new.env(parent = emptyenv())
-  table$protocol <- function() list(reader_features = character())
-  table$schema <- function() list()
+  table[["protocol"]] <- function() list(reader_features = character())
+  table[["schema"]] <- function() list()
 
   reader <- new.env(parent = emptyenv())
   builder <- new.env(parent = emptyenv())
-  builder$register <- function(name, value) {
+  builder[["register"]] <- function(name, value) {
     registered <<- list(name = name, value = value)
     invisible(NULL)
   }
-  builder$execute <- function(query) {
+  builder[["execute"]] <- function(query) {
     executed <<- query
     reader
   }
 
   delta_python <- new.env(parent = emptyenv())
-  delta_python$builtins <- list(
+  delta_python[["builtins"]] <- list(
     int = function(value) {
       converted_version <<- value
       paste0("python-int:", value)
     }
   )
-  delta_python$deltalake <- list(
+  delta_python[["deltalake"]] <- list(
     DeltaTable = function(...) {
       table_args <<- list(...)
       table
@@ -803,9 +803,9 @@ test_that("the production Delta adapter configures and owns its query", {
   )
 
   expect_identical(actual, reader)
-  expect_identical(table_args$table_uri, "abfss://workspace@onelake/table")
+  expect_identical(table_args[["table_uri"]], "abfss://workspace@onelake/table")
   expect_identical(
-    table_args$storage_options,
+    table_args[["storage_options"]],
     list(
       use_fabric_endpoint = "true",
       bearer_token = "storage-token",
@@ -813,9 +813,9 @@ test_that("the production Delta adapter configures and owns its query", {
     )
   )
   expect_identical(converted_version, "42")
-  expect_identical(table_args$version, "python-int:42")
-  expect_identical(registered$name, "fabric_delta_table")
-  expect_identical(registered$value, table)
+  expect_identical(table_args[["version"]], "python-int:42")
+  expect_identical(registered[["name"]], "fabric_delta_table")
+  expect_identical(registered[["value"]], table)
   expect_identical(
     executed,
     'SELECT "id", "a""b" FROM "fabric_delta_table" LIMIT 5'
@@ -833,9 +833,9 @@ test_that("Delta stream adapters preserve owners and collect scalar data", {
   converted_to <- NULL
 
   table <- new.env(parent = emptyenv())
-  table$version <- function() 17L
+  table[["version"]] <- function() 17L
   reader <- new.env(parent = emptyenv())
-  reader$schema <- source_schema
+  reader[["schema"]] <- source_schema
   attr(reader, "fabric_delta_table") <- table
 
   local_mocked_bindings(
@@ -876,7 +876,7 @@ test_that("Delta stream adapters preserve owners and collect scalar data", {
 
   value <- fabric_delta_collect_reader(reader)
   expect_s3_class(value, "tbl_df")
-  expect_identical(value$id, c(1, 2))
+  expect_identical(value[["id"]], c(1, 2))
   expect_s3_class(converted_to, "data.frame")
 })
 
@@ -901,7 +901,7 @@ test_that("Delta protocol preflight rejects unsupported reader features", {
       fabric_delta_check_protocol(protocol(feature)),
       class = "fabric_delta_unsupported_feature_error"
     )
-    expect_true(length(error$delta_features) == 1L, label = feature)
+    expect_true(length(error[["delta_features"]]) == 1L, label = feature)
     expect_match(conditionMessage(error), "SQL or PySpark", label = feature)
   }
 
@@ -913,7 +913,7 @@ test_that("Delta protocol preflight rejects unsupported reader features", {
     class = "fabric_delta_unsupported_feature_error"
   )
   expect_setequal(
-    combined$delta_features,
+    combined[["delta_features"]],
     "V2Checkpoint"
   )
 })
@@ -984,8 +984,8 @@ test_that("unshredded Variant permits only non-Variant projections", {
     fabric_delta_check_protocol(protocol, schema = schema),
     class = "fabric_delta_unsupported_feature_error"
   )
-  expect_identical(error$delta_features, "VariantType-preview")
-  expect_identical(error$delta_columns, c("payload", "nested"))
+  expect_identical(error[["delta_features"]], "VariantType-preview")
+  expect_identical(error[["delta_columns"]], c("payload", "nested"))
   expect_match(conditionMessage(error), "physical Variant binary", fixed = TRUE)
 })
 
@@ -1021,10 +1021,10 @@ test_that("Delta inspection reports requirements without registering them", {
   before <- reticulate::py_require()
   config <- fabric_delta_config(initialize = FALSE)
   expect_identical(reticulate::py_require(), before)
-  requirements <- config$requirements
-  expect_true("deltalake==1.6.2" %in% requirements$packages)
-  expect_true("nanoarrow==0.8.0" %in% requirements$packages)
-  expect_identical(requirements$python_version, ">=3.10")
+  requirements <- config[["requirements"]]
+  expect_true("deltalake==1.6.2" %in% requirements[["packages"]])
+  expect_true("nanoarrow==0.8.0" %in% requirements[["packages"]])
+  expect_identical(requirements[["python_version"]], ">=3.10")
 
   expect_type(config, "list")
   expect_named(
@@ -1055,9 +1055,9 @@ test_that("Delta configuration avoids interpreter discovery when uninitialized",
 
   config <- fabric_delta_config(initialize = FALSE)
 
-  expect_false(config$initialized)
-  expect_null(config$python)
-  expect_null(config$python_version)
+  expect_false(config[["initialized"]])
+  expect_null(config[["python"]])
+  expect_null(config[["python_version"]])
   expect_identical(config_calls, 0L)
 })
 
@@ -1077,14 +1077,14 @@ test_that("Delta runtime inspection reports missing modules without failing", {
 
   config <- fabric_delta_config(initialize = FALSE)
 
-  expect_true(config$initialized)
-  expect_identical(config$python, "C:/python/python.exe")
-  expect_identical(config$python_version, "3.12.7")
+  expect_true(config[["initialized"]])
+  expect_identical(config[["python"]], "C:/python/python.exe")
+  expect_identical(config[["python_version"]], "3.12.7")
   expect_identical(
-    config$available,
+    config[["available"]],
     c(deltalake = FALSE, nanoarrow = FALSE)
   )
-  expect_null(config$versions)
+  expect_null(config[["versions"]])
 })
 
 test_that("Delta setup registers requirements only when requested", {
@@ -1101,14 +1101,14 @@ test_that("Delta setup registers requirements only when requested", {
     .package = "reticulate"
   )
 
-  requirements <- fabric_delta_config()$requirements
+  requirements <- fabric_delta_config()[["requirements"]]
   expect_null(requested)
   expect_error(
     fabric_delta_config(initialize = TRUE),
     class = "fabric_delta_environment_error"
   )
-  expect_identical(requested$python_version, requirements$python_version)
-  expect_identical(requested$packages, requirements$packages)
+  expect_identical(requested[["python_version"]], requirements[["python_version"]])
+  expect_identical(requested[["packages"]], requirements[["packages"]])
 })
 
 test_that("Delta setup explains how to replace an unsupported Python", {
@@ -1163,10 +1163,10 @@ test_that("Delta setup accepts the minimum Python with importable modules", {
 
   config <- fabric_delta_config(initialize = TRUE)
 
-  expect_identical(config$python_version, "3.10")
-  expect_identical(config$available, c(deltalake = TRUE, nanoarrow = TRUE))
+  expect_identical(config[["python_version"]], "3.10")
+  expect_identical(config[["available"]], c(deltalake = TRUE, nanoarrow = TRUE))
   expect_identical(
-    config$versions,
+    config[["versions"]],
     list(deltalake = "1.6.2", nanoarrow = "0.8.0")
   )
 })
@@ -1186,7 +1186,7 @@ test_that("Delta setup catches older runtimes before reading a table", {
       nanoarrow = list(`__version__` = "0.8.0")
     )
   )
-  expect_identical(fabric_delta_config()$versions$deltalake, "0.17.4")
+  expect_identical(fabric_delta_config()[["versions"]][["deltalake"]], "0.17.4")
   error <- expect_error(
     fabric_delta_config(initialize = TRUE),
     class = "fabric_delta_environment_error"
@@ -1240,12 +1240,12 @@ test_that("Delta normalization preserves ordinary large buffer types", {
   for (type in list(arrow::large_utf8(), arrow::large_binary())) {
     schema <- nanoarrow::as_nanoarrow_schema(type)
     expect_identical(
-      fabric_delta_normalize_schema(schema)$format,
-      schema$format
+      fabric_delta_normalize_schema(schema)[["format"]],
+      schema[["format"]]
     )
     expect_identical(
-      fabric_delta_normalize_schema(schema, collect = TRUE)$format,
-      schema$format
+      fabric_delta_normalize_schema(schema, collect = TRUE)[["format"]],
+      schema[["format"]]
     )
   }
 })

@@ -24,9 +24,9 @@ test_that("KQL decimal ingestion rejects narrowing before creating a table", {
   safe_text <- "1234567890123456789.123456789012345"
   unsafe_text <- "12345678901234567890.123456789012345"
   make_data <- function(ids, values) {
-    arrow::Table$create(
+    arrow::Table[["create"]](
       id = ids,
-      value = arrow::Array$create(values)$cast(arrow::decimal128(38, 15))
+      value = arrow::Array[["create"]](values)[["cast"]](arrow::decimal128(38, 15))
     )
   }
   expect_error(
@@ -41,7 +41,7 @@ test_that("KQL decimal ingestion rejects narrowing before creating a table", {
     class = "fabric_kql_decimal_precision_error"
   )
   tables <- fabric_kql_tables(database, token = token)
-  expect_false(table %in% tables$name)
+  expect_false(table %in% tables[["name"]])
 
   written <- fabric_kql_write_table(
     database,
@@ -53,8 +53,8 @@ test_that("KQL decimal ingestion rejects narrowing before creating a table", {
     timeout = 600,
     token = token
   )
-  expect_identical(written$status$state, "Succeeded")
-  expect_identical(written$staging_retained, FALSE)
+  expect_identical(written[["status"]][["state"]], "Succeeded")
+  expect_identical(written[["staging_retained"]], FALSE)
   rows <- fabric_test_eventually(function() {
     value <- fabric_kql_query(
       database,
@@ -66,8 +66,8 @@ test_that("KQL decimal ingestion rejects narrowing before creating a table", {
     )
     if (nrow(value) == 2L) value else NULL
   })
-  expect_identical(rows$value, c(safe_text, NA_character_))
-  expect_identical(rows$value_is_null, c(FALSE, TRUE))
+  expect_identical(rows[["value"]], c(safe_text, NA_character_))
+  expect_identical(rows[["value_is_null"]], c(FALSE, TRUE))
 
   service <- fabric_kql_write_table(
     database,
@@ -78,8 +78,8 @@ test_that("KQL decimal ingestion rejects narrowing before creating a table", {
     timeout = 600,
     token = token
   )
-  expect_identical(service$status$state, "Succeeded")
-  expect_identical(service$staging_retained, FALSE)
+  expect_identical(service[["status"]][["state"]], "Succeeded")
+  expect_identical(service[["staging_retained"]], FALSE)
   # This intentionally delegates the conversion: do not equate a successful
   # ingestion with preservation of the original 35-digit value.
   rows <- fabric_test_eventually(function() {
@@ -90,7 +90,7 @@ test_that("KQL decimal ingestion rejects narrowing before creating a table", {
     )
     if (nrow(value) == 1L) value else NULL
   })
-  expect_identical(rows$value, NA_character_)
+  expect_identical(rows[["value"]], NA_character_)
 })
 
 test_that("KQL Parquet export protects decimals and supports an exact text projection", {
@@ -98,7 +98,7 @@ test_that("KQL Parquet export protects decimals and supports an exact text proje
   fabric_test_require_package("arrow")
   database <- fabric_test_manifest_item(manifest, "TestKQLDatabase")
   lakehouse <- fabric_test_manifest_item(manifest, "TestLakehouse")
-  lakehouse$workspaceId <- manifest$workspace_id
+  lakehouse[["workspaceId"]] <- manifest[["workspace_id"]]
   token <- fabric_test_token_provider()
   root <- paste0(
     "Files/fabricqueryr-decimal-export/",
@@ -109,15 +109,15 @@ test_that("KQL Parquet export protects decimals and supports an exact text proje
     if (created) {
       tryCatch(
         fabric_onelake_delete(
-          manifest$workspace_id,
-          lakehouse$id,
+          manifest[["workspace_id"]],
+          lakehouse[["id"]],
           root,
           recursive = TRUE,
           confirm = TRUE,
           token = token
         ),
         fabric_http_error = function(error) {
-          if (!identical(error$status, 404L)) stop(error)
+          if (!identical(error[["status"]], 404L)) stop(error)
         }
       )
     }
@@ -146,38 +146,38 @@ test_that("KQL Parquet export protects decimals and supports an exact text proje
   }
   absent <- rlang::catch_cnd(
     fabric_onelake_list(
-      manifest$workspace_id,
-      lakehouse$id,
+      manifest[["workspace_id"]],
+      lakehouse[["id"]],
       root,
       token = token
     ),
     classes = "error"
   )
-  expect_identical(absent$status, 404L)
+  expect_identical(absent[["status"]], 404L)
   read_parts <- function(path) {
     files <- fabric_test_eventually(function() {
       value <- fabric_onelake_list(
-        manifest$workspace_id,
-        lakehouse$id,
+        manifest[["workspace_id"]],
+        lakehouse[["id"]],
         path,
         recursive = TRUE,
         token = token
       )
-      paths <- value$path[
-        !value$is_directory & grepl("[.]parquet$", value$path)
+      paths <- value[["path"]][
+        !value[["is_directory"]] & grepl("[.]parquet$", value[["path"]])
       ]
       if (length(paths)) paths else NULL
     })
     rows <- dplyr::bind_rows(lapply(files, function(file) {
       fabric_onelake_read_file(
-        manifest$workspace_id,
-        lakehouse$id,
+        manifest[["workspace_id"]],
+        lakehouse[["id"]],
         file,
         format = "parquet",
         token = token
       )
     }))
-    rows[order(rows$id), , drop = FALSE]
+    rows[order(rows[["id"]]), , drop = FALSE]
   }
   expected_text <- c(
     "1234567890123456789012345678",
@@ -198,9 +198,9 @@ test_that("KQL Parquet export protects decimals and supports an exact text proje
     token = token
   )
   rows <- read_parts(paste0(root, "/text"))
-  expect_identical(exact$numeric_policy, "exact")
-  expect_identical(rows$value_text, expected_text)
-  expect_identical(rows$value_is_null, c(FALSE, FALSE, FALSE, TRUE))
+  expect_identical(exact[["numeric_policy"]], "exact")
+  expect_identical(rows[["value_text"]], expected_text)
+  expect_identical(rows[["value_is_null"]], c(FALSE, FALSE, FALSE, TRUE))
 
   service <- fabric_kql_export(
     database,
@@ -215,11 +215,11 @@ test_that("KQL Parquet export protects decimals and supports an exact text proje
     token = token
   )
   rows <- read_parts(paste0(root, "/service"))
-  expect_identical(service$state, "Completed")
-  expect_identical(service$numeric_policy, "service")
-  expect_identical(rows$value_text, expected_text)
+  expect_identical(service[["state"]], "Completed")
+  expect_identical(service[["numeric_policy"]], "service")
+  expect_identical(rows[["value_text"]], expected_text)
   expect_identical(
-    rows$value,
+    rows[["value"]],
     c(
       "0.000000000000000000",
       "0.000000000000000000",

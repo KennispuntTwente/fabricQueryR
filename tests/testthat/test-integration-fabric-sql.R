@@ -30,33 +30,33 @@ test_that("SQL integration rejects parser-confused ADBC endpoints before auth", 
 test_that("fabric_sql_query acquires a live SQL token through AzureAuth", {
   backend <- fabric_test_sql_backends()[[1L]]
   manifest <- fabric_test_manifest()
-  lakehouse <- manifest$items$TestLakehouse
+  lakehouse <- manifest[["items"]][["TestLakehouse"]]
   auth <- fabric_test_azure_auth_config()
 
   result <- fabric_sql_query(
     numeric_policy = "driver",
-    server = lakehouse$sql_endpoint,
-    database = lakehouse$display_name,
+    server = lakehouse[["sql_endpoint"]],
+    database = lakehouse[["display_name"]],
     sql = "SELECT CAST(1 AS int) AS authenticated",
     backend = backend,
-    tenant_id = auth$tenant_id,
-    client_id = auth$client_id,
+    tenant_id = auth[["tenant_id"]],
+    client_id = auth[["client_id"]],
     token = NULL,
-    auth_args = auth$auth_args,
+    auth_args = auth[["auth_args"]],
     verbose = FALSE
   )
 
-  expect_identical(as.numeric(result$authenticated), 1)
+  expect_identical(as.numeric(result[["authenticated"]]), 1)
 })
 
 test_that("fabric_sql_connect opens a usable connection and disconnects", {
   backends <- fabric_test_sql_backends()
   manifest <- fabric_test_manifest()
-  lakehouse <- manifest$items$TestLakehouse
+  lakehouse <- manifest[["items"]][["TestLakehouse"]]
   token <- fabric_test_token_provider()
   target <- fabric_item(
-    manifest$workspace_id,
-    lakehouse$id,
+    manifest[["workspace_id"]],
+    lakehouse[["id"]],
     type = "Lakehouse",
     token = fabric_test_token("FABRIC_TEST_API_TOKEN")
   )
@@ -79,19 +79,19 @@ test_that("fabric_sql_connect opens a usable connection and disconnects", {
         "ORDER BY id"
       )
     )
-    expect_equal(result$id, c(1L, 2L, 3L), info = backend)
-    expect_equal(result$name, c("alpha", "beta", "gamma"), info = backend)
-    expect_equal(result$category, c("A", "B", "A"), info = backend)
-    expect_equal(result$amount, c(10.5, 20, NA), info = backend)
-    expect_s3_class(result$loaded_at, "POSIXct")
+    expect_equal(result[["id"]], c(1L, 2L, 3L), info = backend)
+    expect_equal(result[["name"]], c("alpha", "beta", "gamma"), info = backend)
+    expect_equal(result[["category"]], c("A", "B", "A"), info = backend)
+    expect_equal(result[["amount"]], c(10.5, 20, NA), info = backend)
+    expect_s3_class(result[["loaded_at"]], "POSIXct")
     expect_equal(
-      as.numeric(result$loaded_at),
+      as.numeric(result[["loaded_at"]]),
       rep(as.numeric(as.POSIXct("2026-01-01", tz = "UTC")), 3),
       info = backend
     )
     expect_true(
       fabric_test_sql_table_exists(
-        con, lakehouse$display_name, "fabricqueryr_basic", backend
+        con, lakehouse[["display_name"]], "fabricqueryr_basic", backend
       ),
       info = backend
     )
@@ -119,8 +119,8 @@ test_that("SQL backends bind factor labels consistently", {
   fixture <- fabric_test_manifest_item(manifest, "TestLakehouse")
   token <- fabric_test_token_provider()
   target <- fabric_item(
-    manifest$workspace_id,
-    fixture$id,
+    manifest[["workspace_id"]],
+    fixture[["id"]],
     type = "Lakehouse",
     token = token
   )
@@ -134,7 +134,7 @@ test_that("SQL backends bind factor labels consistently", {
       token = token,
       verbose = FALSE
     )
-    expect_identical(value$value, "alpha", info = backend)
+    expect_identical(value[["value"]], "alpha", info = backend)
   }
 })
 
@@ -143,8 +143,8 @@ test_that("ADBC default connections accept ordinary large BIGINT values", {
   manifest <- fabric_test_manifest()
   fixture <- fabric_test_manifest_item(manifest, "TestLakehouse")
   target <- fabric_item(
-    manifest$workspace_id,
-    fixture$id,
+    manifest[["workspace_id"]],
+    fixture[["id"]],
     type = "Lakehouse",
     token = fabric_test_token_provider()
   )
@@ -156,19 +156,19 @@ test_that("ADBC default connections accept ordinary large BIGINT values", {
   )
   on.exit(DBI::dbDisconnect(con), add = TRUE)
   value <- DBI::dbGetQuery(con, "SELECT CAST('2147483648' AS bigint) AS v")
-  expect_identical(as.character(value$v), "2147483648")
+  expect_identical(as.character(value[["v"]]), "2147483648")
 })
 
 test_that("fabric_sql_query returns tibbles and consumable Arrow streams", {
   backends <- fabric_test_sql_backends()
   manifest <- fabric_test_manifest()
-  lakehouse <- manifest$items$TestLakehouse
+  lakehouse <- manifest[["items"]][["TestLakehouse"]]
 
   for (backend in backends) {
     result <- fabric_sql_query(
       numeric_policy = "driver",
-      server = lakehouse$sql_endpoint,
-      database = lakehouse$display_name,
+      server = lakehouse[["sql_endpoint"]],
+      database = lakehouse[["display_name"]],
       sql = paste(
         "SELECT COUNT(*) AS row_count,",
         "SUM(amount) AS amount_sum",
@@ -183,13 +183,13 @@ test_that("fabric_sql_query returns tibbles and consumable Arrow streams", {
 
     expect_s3_class(result, "tbl_df")
     expect_equal(nrow(result), 1L, info = backend)
-    expect_equal(as.numeric(result$row_count), 3, info = backend)
-    expect_equal(as.numeric(result$amount_sum), 30.5, info = backend)
+    expect_equal(as.numeric(result[["row_count"]]), 3, info = backend)
+    expect_equal(as.numeric(result[["amount_sum"]]), 30.5, info = backend)
 
     nested_comment <- fabric_sql_query(
       numeric_policy = "driver",
-      server = lakehouse$sql_endpoint,
-      database = lakehouse$display_name,
+      server = lakehouse[["sql_endpoint"]],
+      database = lakehouse[["display_name"]],
       sql = paste0(
         "SELECT /* outer /* SELECT * INTO dbo.fabricqueryr_hidden */ ",
         "outer */ CAST(42 AS int) AS value"
@@ -198,12 +198,12 @@ test_that("fabric_sql_query returns tibbles and consumable Arrow streams", {
       token = fabric_test_token("FABRIC_TEST_SQL_TOKEN"),
       verbose = FALSE
     )
-    expect_equal(as.numeric(nested_comment$value), 42, info = backend)
+    expect_equal(as.numeric(nested_comment[["value"]]), 42, info = backend)
 
     empty <- fabric_sql_query(
       numeric_policy = "driver",
-      server = lakehouse$sql_endpoint,
-      database = lakehouse$display_name,
+      server = lakehouse[["sql_endpoint"]],
+      database = lakehouse[["display_name"]],
       sql = paste(
         "SELECT id, name",
         "FROM dbo.fabricqueryr_basic",
@@ -222,9 +222,9 @@ test_that("fabric_sql_query returns tibbles and consumable Arrow streams", {
       numeric_policy = "driver",
       server = paste0(
         "Server=tcp:",
-        lakehouse$sql_endpoint,
+        lakehouse[["sql_endpoint"]],
         ";Initial Catalog=",
-        lakehouse$display_name,
+        lakehouse[["display_name"]],
         ";MultipleActiveResultSets=False"
       ),
       sql = paste(
@@ -241,29 +241,29 @@ test_that("fabric_sql_query returns tibbles and consumable Arrow streams", {
       token = fabric_test_token("FABRIC_TEST_SQL_TOKEN"),
       verbose = FALSE
     )
-    expect_equal(bound$text_value, metacharacters, info = backend)
+    expect_equal(bound[["text_value"]], metacharacters, info = backend)
     expect_equal(
-      as.Date(bound$date_value),
+      as.Date(bound[["date_value"]]),
       as.Date("2026-07-24"),
       info = backend
     )
-    expect_true(is.na(bound$null_value), info = backend)
+    expect_true(is.na(bound[["null_value"]]), info = backend)
 
     still_present <- fabric_sql_query(
       numeric_policy = "driver",
-      server = lakehouse$sql_endpoint,
-      database = lakehouse$display_name,
+      server = lakehouse[["sql_endpoint"]],
+      database = lakehouse[["display_name"]],
       sql = "SELECT COUNT(*) AS row_count FROM dbo.fabricqueryr_basic",
       backend = backend,
       token = fabric_test_token("FABRIC_TEST_SQL_TOKEN"),
       verbose = FALSE
     )
-    expect_equal(as.numeric(still_present$row_count), 3, info = backend)
+    expect_equal(as.numeric(still_present[["row_count"]]), 3, info = backend)
 
     stream <- fabric_sql_query(
       numeric_policy = "driver",
-      server = lakehouse$sql_endpoint,
-      database = lakehouse$display_name,
+      server = lakehouse[["sql_endpoint"]],
+      database = lakehouse[["display_name"]],
       sql = paste(
         "SELECT id, name",
         "FROM dbo.fabricqueryr_basic",
@@ -276,13 +276,13 @@ test_that("fabric_sql_query returns tibbles and consumable Arrow streams", {
     )
     expect_s3_class(stream, "nanoarrow_array_stream")
     streamed <- as.data.frame(nanoarrow::collect_array_stream(stream))
-    expect_equal(streamed$id, c(1L, 2L, 3L), info = backend)
-    expect_equal(streamed$name, c("alpha", "beta", "gamma"), info = backend)
+    expect_equal(streamed[["id"]], c(1L, 2L, 3L), info = backend)
+    expect_equal(streamed[["name"]], c("alpha", "beta", "gamma"), info = backend)
 
     bound_stream <- fabric_sql_query(
       numeric_policy = "driver",
-      server = lakehouse$sql_endpoint,
-      database = lakehouse$display_name,
+      server = lakehouse[["sql_endpoint"]],
+      database = lakehouse[["display_name"]],
       sql = "SELECT CAST(? AS int) AS bound_value",
       params = list(42L),
       backend = backend,
@@ -294,12 +294,12 @@ test_that("fabric_sql_query returns tibbles and consumable Arrow streams", {
     bound_result <- as.data.frame(
       nanoarrow::collect_array_stream(bound_stream)
     )
-    expect_equal(bound_result$bound_value, 42L, info = backend)
+    expect_equal(bound_result[["bound_value"]], 42L, info = backend)
 
     arrow_stream <- fabric_sql_query(
       numeric_policy = "driver",
-      server = lakehouse$sql_endpoint,
-      database = lakehouse$display_name,
+      server = lakehouse[["sql_endpoint"]],
+      database = lakehouse[["display_name"]],
       sql = paste(
         "SELECT id, name",
         "FROM dbo.fabricqueryr_basic",
@@ -311,11 +311,11 @@ test_that("fabric_sql_query returns tibbles and consumable Arrow streams", {
       verbose = FALSE
     )
     reader <- arrow::as_record_batch_reader(arrow_stream)
-    arrow_result <- as.data.frame(reader$read_table())
+    arrow_result <- as.data.frame(reader[["read_table"]]())
     expect_s3_class(reader, "RecordBatchReader")
-    expect_equal(arrow_result$id, c(1L, 2L, 3L), info = backend)
+    expect_equal(arrow_result[["id"]], c(1L, 2L, 3L), info = backend)
     expect_equal(
-      arrow_result$name,
+      arrow_result[["name"]],
       c("alpha", "beta", "gamma"),
       info = backend
     )
@@ -334,31 +334,31 @@ test_that("generic SQL helpers discover and read every seeded SQL surface", {
     Warehouse = list(
       item = fabric_test_manifest_item(manifest, "TestWarehouse"),
       type = "Warehouse",
-      table = fabric_test_manifest_item(manifest, "TestWarehouse")$tables$types,
-      view = fabric_test_manifest_item(manifest, "TestWarehouse")$views$types
+      table = fabric_test_manifest_item(manifest, "TestWarehouse")[["tables"]][["types"]],
+      view = fabric_test_manifest_item(manifest, "TestWarehouse")[["views"]][["types"]]
     ),
     WarehouseSnapshot = list(
       item = fabric_test_manifest_item(manifest, "TestWarehouseSnapshot"),
       type = "WarehouseSnapshot",
-      table = fabric_test_manifest_item(manifest, "TestWarehouse")$tables$types
+      table = fabric_test_manifest_item(manifest, "TestWarehouse")[["tables"]][["types"]]
     )
   )
-  sql_database <- manifest$items$TestSQLDatabase
+  sql_database <- manifest[["items"]][["TestSQLDatabase"]]
   if (!is.null(sql_database)) {
-    cases$SQLDatabase <- list(
+    cases[["SQLDatabase"]] <- list(
       item = sql_database,
       type = "SQLDatabase",
-      table = sql_database$tables$types,
-      view = sql_database$views$types
+      table = sql_database[["tables"]][["types"]],
+      view = sql_database[["views"]][["types"]]
     )
   }
 
   for (name in names(cases)) {
     case <- cases[[name]]
     target <- fabric_item(
-      manifest$workspace_id,
-      case$item$id,
-      type = case$type,
+      manifest[["workspace_id"]],
+      case[["item"]][["id"]],
+      type = case[["type"]],
       token = fabric_test_token("FABRIC_TEST_API_TOKEN")
     )
     table <- fabric_test_eventually(function() {
@@ -370,15 +370,15 @@ test_that("generic SQL helpers discover and read every seeded SQL surface", {
         token = token,
         verbose = FALSE
       )
-      row <- tables[tables$name == case$table, , drop = FALSE]
-      if (nrow(row) != 1L || !length(row$columns[[1L]])) {
+      row <- tables[tables[["name"]] == case[["table"]], , drop = FALSE]
+      if (nrow(row) != 1L || !length(row[["columns"]][[1L]])) {
         return(NULL)
       }
       row
     })
-    expect_equal(table$name, case$table, info = name)
-    expect_equal(table$schema, "dbo", info = name)
-    expect_true(length(table$columns[[1L]]) > 0L, info = name)
+    expect_equal(table[["name"]], case[["table"]], info = name)
+    expect_equal(table[["schema"]], "dbo", info = name)
+    expect_true(length(table[["columns"]][[1L]]) > 0L, info = name)
 
     rows <- fabric_sql_read_table(
       numeric_policy = "driver",
@@ -390,13 +390,13 @@ test_that("generic SQL helpers discover and read every seeded SQL surface", {
       verbose = FALSE
     )
     expect_s3_class(rows, "tbl_df")
-    rows <- rows[rows$id %in% 1:3, , drop = FALSE]
-    rows <- rows[order(rows$id), ]
-    expect_equal(rows$id, 1:3, info = name)
-    expect_equal(rows$name, c("alpha", "beta", "gamma"), info = name)
-    expect_equal(as.numeric(rows$amount), c(10.5, 20, NA), info = name)
+    rows <- rows[rows[["id"]] %in% 1:3, , drop = FALSE]
+    rows <- rows[order(rows[["id"]]), ]
+    expect_equal(rows[["id"]], 1:3, info = name)
+    expect_equal(rows[["name"]], c("alpha", "beta", "gamma"), info = name)
+    expect_equal(as.numeric(rows[["amount"]]), c(10.5, 20, NA), info = name)
 
-    if (!is.null(case$view)) {
+    if (!is.null(case[["view"]])) {
       view <- fabric_test_eventually(function() {
         views <- fabric_sql_views(
           target,
@@ -406,18 +406,18 @@ test_that("generic SQL helpers discover and read every seeded SQL surface", {
           token = token,
           verbose = FALSE
         )
-        row <- views[views$name == case$view, , drop = FALSE]
-        if (nrow(row) != 1L || !length(row$columns[[1L]])) {
+        row <- views[views[["name"]] == case[["view"]], , drop = FALSE]
+        if (nrow(row) != 1L || !length(row[["columns"]][[1L]])) {
           return(NULL)
         }
         row
       })
-      expect_equal(view$name, case$view, info = name)
-      expect_equal(view$schema, "dbo", info = name)
-      expect_equal(view$type, "VIEW", info = name)
-      expect_match(view$definition, case$table, fixed = TRUE, info = name)
+      expect_equal(view[["name"]], case[["view"]], info = name)
+      expect_equal(view[["schema"]], "dbo", info = name)
+      expect_equal(view[["type"]], "VIEW", info = name)
+      expect_match(view[["definition"]], case[["table"]], fixed = TRUE, info = name)
       expect_equal(
-        vapply(view$columns[[1L]], `[[`, character(1), "name"),
+        vapply(view[["columns"]][[1L]], `[[`, character(1), "name"),
         c("id", "name", "amount"),
         info = name
       )
@@ -431,11 +431,11 @@ test_that("generic SQL helpers discover and read every seeded SQL surface", {
         token = token,
         verbose = FALSE
       )
-      view_rows <- view_rows[view_rows$id %in% 1:3, , drop = FALSE]
-      view_rows <- view_rows[order(view_rows$id), ]
-      expect_equal(view_rows$id, 1:3, info = name)
-      expect_equal(view_rows$name, c("alpha", "beta", "gamma"), info = name)
-      expect_equal(as.numeric(view_rows$amount), c(10.5, 20, NA), info = name)
+      view_rows <- view_rows[view_rows[["id"]] %in% 1:3, , drop = FALSE]
+      view_rows <- view_rows[order(view_rows[["id"]]), ]
+      expect_equal(view_rows[["id"]], 1:3, info = name)
+      expect_equal(view_rows[["name"]], c("alpha", "beta", "gamma"), info = name)
+      expect_equal(as.numeric(view_rows[["amount"]]), c(10.5, 20, NA), info = name)
     }
   }
 })
@@ -446,16 +446,16 @@ test_that("fabric_warehouse_tables discovers seeded Warehouse metadata", {
   manifest <- fabric_test_manifest()
   provisioned <- fabric_test_manifest_item(manifest, "TestWarehouse")
   target <- fabric_item(
-    manifest$workspace_id,
-    provisioned$id,
+    manifest[["workspace_id"]],
+    provisioned[["id"]],
     type = "Warehouse",
     token = fabric_test_token("FABRIC_TEST_API_TOKEN")
   )
   token <- fabric_test_token_provider()
-  expected_table <- provisioned$tables$types
+  expected_table <- provisioned[["tables"]][["types"]]
 
   schemas <- fabric_warehouse_schemas(target, page_size = 1L, token = token)
-  expect_true("dbo" %in% schemas$name)
+  expect_true("dbo" %in% schemas[["name"]])
 
   discovered <- fabric_test_eventually(function() {
     tables <- fabric_warehouse_tables(
@@ -465,21 +465,21 @@ test_that("fabric_warehouse_tables discovers seeded Warehouse metadata", {
       page_size = 1L,
       token = token
     )
-    row <- tables[tables$name == expected_table, , drop = FALSE]
-    if (nrow(row) != 1L || !length(row$columns[[1L]])) {
+    row <- tables[tables[["name"]] == expected_table, , drop = FALSE]
+    if (nrow(row) != 1L || !length(row[["columns"]][[1L]])) {
       return(NULL)
     }
     row
   })
 
   expect_s3_class(discovered, "tbl_df")
-  expect_equal(discovered$name, expected_table)
-  expect_equal(discovered$schema, "dbo")
-  expect_equal(toupper(discovered$format), "DELTA")
-  expect_match(discovered$location, "/Tables/dbo/", fixed = TRUE)
-  expect_equal(discovered$schema_metadata[[1L]]$name, "dbo")
+  expect_equal(discovered[["name"]], expected_table)
+  expect_equal(discovered[["schema"]], "dbo")
+  expect_equal(toupper(discovered[["format"]]), "DELTA")
+  expect_match(discovered[["location"]], "/Tables/dbo/", fixed = TRUE)
+  expect_equal(discovered[["schema_metadata"]][[1L]][["name"]], "dbo")
   expect_equal(
-    vapply(discovered$columns[[1L]], `[[`, character(1), "name"),
+    vapply(discovered[["columns"]][[1L]], `[[`, character(1), "name"),
     c(
       "id",
       "name",
@@ -491,7 +491,7 @@ test_that("fabric_warehouse_tables discovers seeded Warehouse metadata", {
       "nullable_value"
     )
   )
-  expect_length(discovered$fabric_raw[[1L]], 0L)
+  expect_length(discovered[["fabric_raw"]][[1L]], 0L)
 
   single <- fabric_warehouse_table(
     target,
@@ -499,11 +499,11 @@ test_that("fabric_warehouse_tables discovers seeded Warehouse metadata", {
     schema = "dbo",
     token = token
   )
-  expect_equal(single$name, expected_table)
-  expect_equal(single$schema, "dbo")
+  expect_equal(single[["name"]], expected_table)
+  expect_equal(single[["schema"]], "dbo")
   expect_equal(
-    vapply(single$columns[[1L]], `[[`, character(1), "name"),
-    vapply(discovered$columns[[1L]], `[[`, character(1), "name")
+    vapply(single[["columns"]][[1L]], `[[`, character(1), "name"),
+    vapply(discovered[["columns"]][[1L]], `[[`, character(1), "name")
   )
 
   rows <- fabric_warehouse_read_table(
@@ -525,8 +525,8 @@ test_that("fabric_warehouse_read_table returns projected rows and streams", {
   manifest <- fabric_test_manifest()
   provisioned <- fabric_test_manifest_item(manifest, "TestWarehouse")
   target <- fabric_item(
-    manifest$workspace_id,
-    provisioned$id,
+    manifest[["workspace_id"]],
+    provisioned[["id"]],
     type = "Warehouse",
     token = fabric_test_token("FABRIC_TEST_API_TOKEN")
   )
@@ -536,24 +536,24 @@ test_that("fabric_warehouse_read_table returns projected rows and streams", {
     rows <- fabric_warehouse_read_table(
       numeric_policy = "driver",
       target,
-      provisioned$tables$types,
+      provisioned[["tables"]][["types"]],
       columns = c("id", "name", "amount"),
       limit = 3,
       backend = backend,
       token = token,
       verbose = FALSE
     )
-    rows <- rows[order(rows$id), ]
+    rows <- rows[order(rows[["id"]]), ]
     expect_s3_class(rows, "tbl_df")
     expect_named(rows, c("id", "name", "amount"), info = backend)
-    expect_equal(rows$id, 1:3, info = backend)
-    expect_equal(rows$name, c("alpha", "beta", "gamma"), info = backend)
-    expect_equal(as.numeric(rows$amount), c(10.5, 20, NA), info = backend)
+    expect_equal(rows[["id"]], 1:3, info = backend)
+    expect_equal(rows[["name"]], c("alpha", "beta", "gamma"), info = backend)
+    expect_equal(as.numeric(rows[["amount"]]), c(10.5, 20, NA), info = backend)
 
     stream <- fabric_warehouse_read_table(
       numeric_policy = "driver",
       target,
-      provisioned$tables$types,
+      provisioned[["tables"]][["types"]],
       columns = c("id", "name"),
       limit = 2,
       result = "arrow_stream",
@@ -565,7 +565,7 @@ test_that("fabric_warehouse_read_table returns projected rows and streams", {
     streamed <- as.data.frame(nanoarrow::collect_array_stream(stream))
     expect_named(streamed, c("id", "name"), info = backend)
     expect_equal(nrow(streamed), 2L, info = backend)
-    expect_true(all(streamed$id %in% 1:3), info = backend)
+    expect_true(all(streamed[["id"]] %in% 1:3), info = backend)
   }
 })
 
@@ -585,15 +585,15 @@ test_that("provisioned Warehouse snapshot is discoverable and connectable", {
     "TestWarehouseSnapshot"
   )
   target <- fabric_item(
-    manifest$workspace_id,
-    provisioned$id,
-    type = provisioned$type,
+    manifest[["workspace_id"]],
+    provisioned[["id"]],
+    type = provisioned[["type"]],
     token = fabric_test_token("FABRIC_TEST_API_TOKEN")
   )
   info <- fabric_sql_connection_info(target)
-  expect_equal(info$database, provisioned$database_name)
-  expect_equal(info$target_type, "warehouse")
-  expect_equal(info$source, "discovery")
+  expect_equal(info[["database"]], provisioned[["database_name"]])
+  expect_equal(info[["target_type"]], "warehouse")
+  expect_equal(info[["source"]], "discovery")
 
   for (backend in fabric_test_sql_backends()) {
     result <- fabric_sql_query(
@@ -605,8 +605,8 @@ test_that("provisioned Warehouse snapshot is discoverable and connectable", {
       verbose = FALSE
     )
     expect_equal(
-      result$database_name,
-      provisioned$database_name,
+      result[["database_name"]],
+      provisioned[["database_name"]],
       info = backend
     )
   }
@@ -615,7 +615,7 @@ test_that("provisioned Warehouse snapshot is discoverable and connectable", {
 test_that("provisioned SQL Database target is discoverable and connectable", {
   manifest <- fabric_test_manifest()
   skip_if(
-    is.null(manifest$items$TestSQLDatabase),
+    is.null(manifest[["items"]][["TestSQLDatabase"]]),
     "Fabric capacity quota omitted the SQL Database fixture"
   )
   results <- lapply(
@@ -634,14 +634,14 @@ test_that("Warehouse writer loads R and lazy Arrow data through OneLake", {
   lakehouse_fixture <- fabric_test_manifest_item(manifest, "TestLakehouse")
   token <- fabric_test_token_provider()
   warehouse <- fabric_item(
-    manifest$workspace_id,
-    warehouse_fixture$id,
+    manifest[["workspace_id"]],
+    warehouse_fixture[["id"]],
     type = "Warehouse",
     token = token
   )
   staging_lakehouse <- fabric_item(
-    manifest$workspace_id,
-    lakehouse_fixture$id,
+    manifest[["workspace_id"]],
+    lakehouse_fixture[["id"]],
     type = "Lakehouse",
     token = token
   )
@@ -694,9 +694,9 @@ test_that("Warehouse writer loads R and lazy Arrow data through OneLake", {
     error = identity
   )
   expect_s3_class(mismatched, "fabric_warehouse_write_error")
-  expect_s3_class(mismatched$parent, "fabric_warehouse_column_error")
+  expect_s3_class(mismatched[["parent"]], "fabric_warehouse_column_error")
   expect_equal(
-    DBI::dbGetQuery(con, paste("SELECT COUNT(*) AS n FROM", table_sql))$n,
+    DBI::dbGetQuery(con, paste("SELECT COUNT(*) AS n FROM", table_sql))[["n"]],
     0
   )
 
@@ -715,16 +715,16 @@ test_that("Warehouse writer loads R and lazy Arrow data through OneLake", {
     token = token,
     verbose = FALSE
   )
-  expect_equal(appended$rows, 3)
-  expect_equal(appended$file_count, 2L)
-  expect_false(appended$staging_retained)
+  expect_equal(appended[["rows"]], 3)
+  expect_equal(appended[["file_count"]], 2L)
+  expect_false(appended[["staging_retained"]])
   rows <- DBI::dbGetQuery(
     con,
     paste("SELECT id, label, amount FROM", table_sql, "ORDER BY id")
   )
-  expect_equal(rows$id, 1:3)
-  expect_equal(rows$label, c("alpha", "beta", "gamma"))
-  expect_equal(rows$amount, c(10.5, NA, 30))
+  expect_equal(rows[["id"]], 1:3)
+  expect_equal(rows[["label"]], c("alpha", "beta", "gamma"))
+  expect_equal(rows[["amount"]], c(10.5, NA, 30))
 
   dataset_directory <- tempfile("fabricqueryr-warehouse-live-")
   dir.create(dataset_directory)
@@ -750,15 +750,15 @@ test_that("Warehouse writer loads R and lazy Arrow data through OneLake", {
     token = token,
     verbose = FALSE
   )
-  expect_equal(overwritten$rows, 2)
-  expect_false(overwritten$staging_retained)
+  expect_equal(overwritten[["rows"]], 2)
+  expect_false(overwritten[["staging_retained"]])
   replaced <- DBI::dbGetQuery(
     con,
     paste("SELECT id, label, amount FROM", table_sql, "ORDER BY id")
   )
-  expect_equal(replaced$id, 4:5)
-  expect_equal(replaced$label, c("delta", "epsilon"))
-  expect_equal(replaced$amount, c(40, 50))
+  expect_equal(replaced[["id"]], 4:5)
+  expect_equal(replaced[["label"]], c("delta", "epsilon"))
+  expect_equal(replaced[["amount"]], c(40, 50))
 
   DBI::dbExecute(con, paste("DROP TABLE IF EXISTS", table_sql))
   created <- fabric_warehouse_write_table(
@@ -776,14 +776,14 @@ test_that("Warehouse writer loads R and lazy Arrow data through OneLake", {
     token = token,
     verbose = FALSE
   )
-  expect_true(created$table_created)
+  expect_true(created[["table_created"]])
   created_rows <- DBI::dbGetQuery(
     con,
     paste("SELECT id, label, amount FROM", table_sql, "ORDER BY id")
   )
-  expect_equal(created_rows$id, 6:7)
-  expect_equal(created_rows$label, c("created-a", "created-b"))
-  expect_equal(created_rows$amount, c(60, 70))
+  expect_equal(created_rows[["id"]], 6:7)
+  expect_equal(created_rows[["label"]], c("created-a", "created-b"))
+  expect_equal(created_rows[["amount"]], c(60, 70))
 
   recreated <- fabric_warehouse_write_table(
     warehouse,
@@ -800,14 +800,14 @@ test_that("Warehouse writer loads R and lazy Arrow data through OneLake", {
     token = token,
     verbose = FALSE
   )
-  expect_true(recreated$table_recreated)
+  expect_true(recreated[["table_recreated"]])
   recreated_rows <- DBI::dbGetQuery(
     con,
     paste("SELECT id, label, amount FROM", table_sql, "ORDER BY id")
   )
-  expect_equal(recreated_rows$id, 8:9)
-  expect_equal(recreated_rows$label, c("drop-a", "drop-b"))
-  expect_equal(recreated_rows$amount, c(80, 90))
+  expect_equal(recreated_rows[["id"]], 8:9)
+  expect_equal(recreated_rows[["label"]], c("drop-a", "drop-b"))
+  expect_equal(recreated_rows[["amount"]], c(80, 90))
 
   DBI::dbExecute(con, paste("DROP TABLE IF EXISTS", table_sql))
   DBI::dbDisconnect(con)
@@ -823,14 +823,14 @@ test_that("Warehouse writer loads through the live ADBC backend", {
   lakehouse_fixture <- fabric_test_manifest_item(manifest, "TestLakehouse")
   token <- fabric_test_token_provider()
   warehouse <- fabric_item(
-    manifest$workspace_id,
-    warehouse_fixture$id,
+    manifest[["workspace_id"]],
+    warehouse_fixture[["id"]],
     type = "Warehouse",
     token = token
   )
   staging_lakehouse <- fabric_item(
-    manifest$workspace_id,
-    lakehouse_fixture$id,
+    manifest[["workspace_id"]],
+    lakehouse_fixture[["id"]],
     type = "Lakehouse",
     token = token
   )
@@ -879,16 +879,16 @@ test_that("Warehouse writer loads through the live ADBC backend", {
     verbose = FALSE
   )
 
-  expect_true(written$table_created)
-  expect_equal(written$rows, 3)
-  expect_false(written$staging_retained)
+  expect_true(written[["table_created"]])
+  expect_equal(written[["rows"]], 3)
+  expect_false(written[["staging_retained"]])
   rows <- DBI::dbGetQuery(
     cleanup_connection,
     paste("SELECT id, label, amount FROM", table_sql, "ORDER BY id")
   )
-  expect_equal(rows$id, 1:3)
-  expect_equal(rows$label, c("adbc-a", "adbc-b", "adbc-c"))
-  expect_equal(rows$amount, c(10.5, NA, 30))
+  expect_equal(rows[["id"]], 1:3)
+  expect_equal(rows[["label"]], c("adbc-a", "adbc-b", "adbc-c"))
+  expect_equal(rows[["amount"]], c(10.5, NA, 30))
 
   DBI::dbExecute(
     cleanup_connection,
@@ -901,14 +901,14 @@ test_that("Warehouse writes and projections preserve case-distinct columns", {
   manifest <- fabric_test_manifest()
   token <- fabric_test_token_provider()
   warehouse <- fabric_item(
-    manifest$workspace_id,
-    fabric_test_manifest_item(manifest, "TestWarehouse")$id,
+    manifest[["workspace_id"]],
+    fabric_test_manifest_item(manifest, "TestWarehouse")[["id"]],
     type = "Warehouse",
     token = token
   )
   lake <- fabric_item(
-    manifest$workspace_id,
-    fabric_test_manifest_item(manifest, "TestLakehouse")$id,
+    manifest[["workspace_id"]],
+    fabric_test_manifest_item(manifest, "TestLakehouse")[["id"]],
     type = "Lakehouse",
     token = token
   )
@@ -946,8 +946,8 @@ test_that("Warehouse writes and projections preserve case-distinct columns", {
         verbose = FALSE
       )
       expect_identical(names(rows), c("id", "ID"))
-      expect_equal(unique(rows$id), 1L)
-      expect_equal(unique(rows$ID), 2L)
+      expect_equal(unique(rows[["id"]]), 1L)
+      expect_equal(unique(rows[["ID"]]), 2L)
     }
   }
 })
@@ -956,14 +956,14 @@ test_that("Warehouse CTAS and COPY preserve unsigned integer ranges", {
   fabric_test_require_package("arrow")
   token <- fabric_test_token_provider()
   warehouse <- fabric_item(
-    manifest$workspace_id,
-    fabric_test_manifest_item(manifest, "TestWarehouse")$id,
+    manifest[["workspace_id"]],
+    fabric_test_manifest_item(manifest, "TestWarehouse")[["id"]],
     type = "Warehouse",
     token = token
   )
   lake <- fabric_item(
-    manifest$workspace_id,
-    fabric_test_manifest_item(manifest, "TestLakehouse")$id,
+    manifest[["workspace_id"]],
+    fabric_test_manifest_item(manifest, "TestLakehouse")[["id"]],
     type = "Lakehouse",
     token = token
   )
@@ -984,10 +984,10 @@ test_that("Warehouse CTAS and COPY preserve unsigned integer ranges", {
   )
   maxima <- c("255", "65535", "4294967295", "18446744073709551615")
   columns <- lapply(seq_along(types), function(i) {
-    arrow::Array$create(c("0", maxima[[i]], NA))$cast(types[[i]])
+    arrow::Array[["create"]](c("0", maxima[[i]], NA))[["cast"]](types[[i]])
   })
   names(columns) <- paste0("u", c(8, 16, 32, 64))
-  data <- do.call(arrow::Table$create, columns)
+  data <- do.call(arrow::Table[["create"]], columns)
   for (operation in c("create", "copy", "drop")) {
     result <- fabric_warehouse_write_table(
       warehouse,
@@ -1000,7 +1000,7 @@ test_that("Warehouse CTAS and COPY preserve unsigned integer ranges", {
       token = token,
       verbose = FALSE
     )
-    expect_equal(result$rows, 3)
+    expect_equal(result[["rows"]], 3)
     rows <- DBI::dbGetQuery(
       con,
       paste0(
@@ -1015,8 +1015,8 @@ test_that("Warehouse CTAS and COPY preserve unsigned integer ranges", {
       paste0("SELECT COUNT(*) AS n, COUNT(u8) AS present FROM ", sql)
     )
     multiplier <- if (operation == "copy") 2 else 1
-    expect_equal(as.numeric(counts$n), 3 * multiplier)
-    expect_equal(as.numeric(counts$present), 2 * multiplier)
+    expect_equal(as.numeric(counts[["n"]]), 3 * multiplier)
+    expect_equal(as.numeric(counts[["present"]]), 2 * multiplier)
   }
 })
 
@@ -1025,14 +1025,14 @@ test_that("Warehouse CTAS and COPY preserve timezone-free timestamps as datetime
   fabric_test_require_package("arrow")
   token <- fabric_test_token_provider()
   warehouse <- fabric_item(
-    manifest$workspace_id,
-    fabric_test_manifest_item(manifest, "TestWarehouse")$id,
+    manifest[["workspace_id"]],
+    fabric_test_manifest_item(manifest, "TestWarehouse")[["id"]],
     type = "Warehouse",
     token = token
   )
   lake <- fabric_item(
-    manifest$workspace_id,
-    fabric_test_manifest_item(manifest, "TestLakehouse")$id,
+    manifest[["workspace_id"]],
+    fabric_test_manifest_item(manifest, "TestLakehouse")[["id"]],
     type = "Lakehouse",
     token = token
   )
@@ -1045,8 +1045,8 @@ test_that("Warehouse CTAS and COPY preserve timezone-free timestamps as datetime
     add = TRUE,
     after = FALSE
   )
-  ticks <- arrow::Array$create(c("1788613200123456", NA))$cast(arrow::int64())
-  data <- arrow::Table$create(value = ticks$cast(arrow::timestamp("us")))
+  ticks <- arrow::Array[["create"]](c("1788613200123456", NA))[["cast"]](arrow::int64())
+  data <- arrow::Table[["create"]](value = ticks[["cast"]](arrow::timestamp("us")))
   for (backend in fabric_test_sql_backends()) {
     written <- fabric_warehouse_write_table(
       warehouse,
@@ -1058,12 +1058,12 @@ test_that("Warehouse CTAS and COPY preserve timezone-free timestamps as datetime
       token = token,
       verbose = FALSE
     )
-    expect_equal(written$rows, 2)
+    expect_equal(written[["rows"]], 2)
     rows <- DBI::dbGetQuery(
       con,
       paste0("SELECT CONVERT(varchar(40), value, 126) AS value FROM ", sql)
     )
-    expect_true(all(grepl("123456$", rows$value[!is.na(rows$value)])))
+    expect_true(all(grepl("123456$", rows[["value"]][!is.na(rows[["value"]])])))
   }
   types <- DBI::dbGetQuery(
     con,
@@ -1079,8 +1079,8 @@ test_that("SQL exact reads preserve numeric boundaries or reject unsafe ODBC con
   manifest <- fabric_test_manifest()
   token <- fabric_test_token_provider()
   warehouse <- fabric_item(
-    manifest$workspace_id,
-    fabric_test_manifest_item(manifest, "TestWarehouse")$id,
+    manifest[["workspace_id"]],
+    fabric_test_manifest_item(manifest, "TestWarehouse")[["id"]],
     type = "Warehouse",
     token = token
   )
@@ -1106,7 +1106,7 @@ test_that("SQL exact reads preserve numeric boundaries or reject unsafe ODBC con
       )
       if (backend == "odbc") {
         expect_s3_class(result, "fabric_sql_execution_error")
-        expect_s3_class(result$parent, "fabric_sql_precision_error")
+        expect_s3_class(result[["parent"]], "fabric_sql_precision_error")
         next
       }
       if (shape == "arrow_stream") {
@@ -1118,10 +1118,10 @@ test_that("SQL exact reads preserve numeric boundaries or reject unsafe ODBC con
         result <- .fabric_arrow_exact_tibble(stream)
         nanoarrow::nanoarrow_pointer_release(stream)
       }
-      expect_identical(result$amount, "12345678901234567890.1234")
-      expect_identical(result$i32, -2147483648)
-      expect_identical(result$i64, "-9223372036854775808")
-      expect_identical(as.character(result$large), "2147483648")
+      expect_identical(result[["amount"]], "12345678901234567890.1234")
+      expect_identical(result[["i32"]], -2147483648)
+      expect_identical(result[["i64"]], "-9223372036854775808")
+      expect_identical(as.character(result[["large"]]), "2147483648")
     }
     cast <- fabric_sql_query(
       warehouse,
@@ -1131,7 +1131,7 @@ test_that("SQL exact reads preserve numeric boundaries or reject unsafe ODBC con
       token = token,
       verbose = FALSE
     )
-    expect_identical(cast$v, "-9223372036854775808")
+    expect_identical(cast[["v"]], "-9223372036854775808")
   }
 })
 
@@ -1139,8 +1139,8 @@ test_that("SQL integer64 parameters preserve values, nulls and bigint operations
   manifest <- fabric_test_manifest()
   token <- fabric_test_token_provider()
   warehouse <- fabric_item(
-    manifest$workspace_id,
-    fabric_test_manifest_item(manifest, "TestWarehouse")$id,
+    manifest[["workspace_id"]],
+    fabric_test_manifest_item(manifest, "TestWarehouse")[["id"]],
     type = "Warehouse",
     token = token
   )
@@ -1174,7 +1174,7 @@ test_that("SQL integer64 parameters preserve values, nulls and bigint operations
         result <- .fabric_arrow_exact_tibble(stream)
         nanoarrow::nanoarrow_pointer_release(stream)
       }
-      expect_identical(result$value, expected)
+      expect_identical(result[["value"]], expected)
     }
     result <- fabric_sql_query(
       warehouse,
@@ -1194,9 +1194,9 @@ test_that("SQL integer64 parameters preserve values, nulls and bigint operations
       token = token,
       verbose = FALSE
     )
-    expect_identical(result$incremented, "9223372036854775807")
-    expect_identical(result$divided, "1")
-    expect_identical(result$compared, "equal")
+    expect_identical(result[["incremented"]], "9223372036854775807")
+    expect_identical(result[["divided"]], "1")
+    expect_identical(result[["compared"]], "equal")
     if (backend == "odbc") {
       type <- local({
         con <- fabric_sql_connect(
@@ -1210,14 +1210,14 @@ test_that("SQL integer64 parameters preserve values, nulls and bigint operations
           "SELECT ? AS value",
           list(bit64::as.integer64(3))
         )
-        query_result <- .fabric_sql_db_send_query(con, binding$sql, "tibble")
+        query_result <- .fabric_sql_db_send_query(con, binding[["sql"]], "tibble")
         on.exit(
           .fabric_sql_db_clear_result(query_result),
           add = TRUE,
           after = FALSE
         )
-        .fabric_sql_db_bind(query_result, binding$params)
-        DBI::dbColumnInfo(query_result)$type
+        .fabric_sql_db_bind(query_result, binding[["params"]])
+        DBI::dbColumnInfo(query_result)[["type"]]
       })
       expect_identical(as.character(type), "-5")
     }

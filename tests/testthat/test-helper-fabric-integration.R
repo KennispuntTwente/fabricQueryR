@@ -157,7 +157,7 @@ test_that("opt-in live fixtures skip even in required integration mode", {
   )
 
   expect_s3_class(condition, "skip")
-  expect_match(condition$message, "Opt-in fixture is opt-in")
+  expect_match(condition[["message"]], "Opt-in fixture is opt-in")
 })
 
 test_that("required runtime lanes reject missing or inconsistent configuration", {
@@ -207,33 +207,33 @@ test_that("live token providers delegate expiry checks and forced refresh", {
 
 test_that("live token providers use the token provisioned for each audience", {
   expect_identical(
-    fabric_test_token_variable(.fabric_audience$fabric),
+    fabric_test_token_variable(.fabric_audience[["fabric"]]),
     "FABRIC_TEST_API_TOKEN"
   )
   expect_identical(
-    fabric_test_token_variable(.fabric_audience$power_bi),
+    fabric_test_token_variable(.fabric_audience[["power_bi"]]),
     "FABRIC_TEST_PBI_TOKEN"
   )
   expect_identical(
-    fabric_test_token_variable(.fabric_audience$sql),
+    fabric_test_token_variable(.fabric_audience[["sql"]]),
     "FABRIC_TEST_SQL_TOKEN"
   )
   expect_identical(
-    fabric_test_token_variable(.fabric_audience$storage),
+    fabric_test_token_variable(.fabric_audience[["storage"]]),
     "FABRIC_TEST_STORAGE_TOKEN"
   )
   expect_identical(
-    fabric_test_token_variable(.fabric_audience$kusto),
+    fabric_test_token_variable(.fabric_audience[["kusto"]]),
     "FABRIC_TEST_KUSTO_TOKEN"
   )
   expect_error(
-    fabric_test_token_variable(.fabric_audience$graphql),
+    fabric_test_token_variable(.fabric_audience[["graphql"]]),
     "No provisioned Fabric integration token",
     fixed = TRUE
   )
   expect_identical(
     fabric_test_token_audience("FABRIC_TEST_API_TOKEN"),
-    .fabric_audience$fabric
+    .fabric_audience[["fabric"]]
   )
   expect_error(
     fabric_test_token_audience("FABRIC_TEST_UNKNOWN_TOKEN"),
@@ -265,7 +265,7 @@ test_that("local integration token provider takes precedence over environment", 
 
   expect_identical(
     fabric_test_token("FABRIC_TEST_API_TOKEN"),
-    paste0("provider-token:", .fabric_audience$fabric)
+    paste0("provider-token:", .fabric_audience[["fabric"]])
   )
 })
 

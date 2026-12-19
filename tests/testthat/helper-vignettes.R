@@ -13,7 +13,7 @@ vignette_r_chunks <- function(path) {
 }
 
 vignette_safe_setup <- function(chunk) {
-  code <- trimws(paste(chunk$body, collapse = "\n"))
+  code <- trimws(paste(chunk[["body"]], collapse = "\n"))
   grepl("^knitr::opts_chunk\\$set\\(", code) &&
     !inherits(try(parse(text = code), silent = TRUE), "try-error")
 }
@@ -34,7 +34,7 @@ documentation_calls <- function(value, free_pattern) {
         }
       } else if (
         is.call(head) &&
-          identical(head[[1L]], quote(`$`)) &&
+          identical(head[[1L]], as.name("$")) &&
           length(head) == 3L &&
           is.symbol(head[[3L]])
       ) {
@@ -122,8 +122,8 @@ documentation_r6_call_matches <- function(call, signatures) {
   any(vapply(
     signatures,
     function(signature) {
-      isTRUE(signature$allow_dots) ||
-        !length(setdiff(supplied, signature$parameters))
+      isTRUE(signature[["allow_dots"]]) ||
+        !length(setdiff(supplied, signature[["parameters"]]))
     },
     logical(1)
   ))
@@ -159,13 +159,13 @@ vignette_evaluate_chunks <- function(
     length(values) == 0L || !is.null(names(values))
   )
   environment <- new.env(parent = baseenv())
-  environment$library <- function(...) invisible(TRUE)
-  environment$head <- utils::head
+  environment[["library"]] <- function(...) invisible(TRUE)
+  environment[["head"]] <- utils::head
   list2env(values, envir = environment)
   list2env(bindings, envir = environment)
 
   for (index in indices) {
-    code <- paste(chunks[[index]]$body, collapse = "\n")
+    code <- paste(chunks[[index]][["body"]], collapse = "\n")
     eval(parse(text = code), envir = environment)
   }
   environment

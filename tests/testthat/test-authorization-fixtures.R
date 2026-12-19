@@ -19,6 +19,6 @@ test_that("authorization fixtures cannot equate both expected RLS row sets", {
   write(list(list(), list(2L)))
   expect_error(fabric_test_authorization_matrix(), "nonempty")
   write(list(list(1L), list(2L)))
-  expect_length(fabric_test_authorization_matrix()$dax, 2L)
+  expect_length(fabric_test_authorization_matrix()[["dax"]], 2L)
   expect_error(fabric_test_identity_token(NULL), "token environment variable")
 })

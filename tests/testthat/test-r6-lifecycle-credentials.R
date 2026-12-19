@@ -19,7 +19,7 @@ test_that("R6 job lifecycle requests preserve execution credentials", {
     item = item,
     token = execution,
     use_workspace_endpoint = FALSE
-  )$job
+  )[["job"]]
   used <- NULL
   local_mocked_bindings(.fabric_job_request = function(
     method,
@@ -59,9 +59,9 @@ test_that("R6 KQL status methods preserve ingestion execution credentials", {
     database = "Telemetry",
     table = "Events"
   )
-  record <- r6_test_record("KQLDatabase")$as_list()
-  record$displayName <- target$database
-  record$ingestion_service_uri <- target$url
+  record <- r6_test_record("KQLDatabase")[["as_list"]]()
+  record[["displayName"]] <- target[["database"]]
+  record[["ingestion_service_uri"]] <- target[["url"]]
   database <- fabric_r6_record(record, class(record), discovery)
   ingestion <- kusto_ingestion_handle(
     "operation-id", target,
@@ -77,7 +77,7 @@ test_that("R6 KQL status methods preserve ingestion execution credentials", {
     .httr2_perform = function(req, credential, ...) {
       used <<- credential
       kusto_ingestion_test_response(
-        kusto_ingestion_test_status(succeeded = 1L), url = req$url
+        kusto_ingestion_test_status(succeeded = 1L), url = req[["url"]]
       )
     }
   )
@@ -93,7 +93,7 @@ test_that("R6 KQL status methods preserve ingestion execution credentials", {
     }
   }
   expect_identical(kusto_ingestion_credential(ingestion), execution)
-  database$ingestion_status("operation-id", table = target$table)
+  database[["ingestion_status"]]("operation-id", table = target[["table"]])
   expect_identical(used, discovery)
 })
 
@@ -116,8 +116,8 @@ test_that("R6 refresh lifecycle requests preserve execution credentials", {
   refresh <- .pbi_refresh_handle(
     id,
     list(
-      workspace_id = model$workspaceId,
-      dataset_id = model$id,
+      workspace_id = model[["workspaceId"]],
+      dataset_id = model[["id"]],
       my_workspace = FALSE
     ),
     execution,

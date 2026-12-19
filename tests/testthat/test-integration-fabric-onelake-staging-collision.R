@@ -9,22 +9,22 @@ test_that("OneLake upload preserves an existing staging file on collision", {
   destination <- paste0(prefix, "-destination.txt")
   expected <- charToRaw("This file belongs to the other uploader")
   fabric_onelake_upload(
-    manifest$workspace_id,
-    lakehouse$id,
+    manifest[["workspace_id"]],
+    lakehouse[["id"]],
     existing,
     source = expected,
     token = token
   )
   withr::defer(fabric_onelake_delete(
-    manifest$workspace_id,
-    lakehouse$id,
+    manifest[["workspace_id"]],
+    lakehouse[["id"]],
     existing,
     confirm = TRUE,
     token = token
   ))
   staging <- onelake_resolve_target(
-    manifest$workspace_id,
-    lakehouse$id,
+    manifest[["workspace_id"]],
+    lakehouse[["id"]],
     existing
   )
   local_mocked_bindings(onelake_upload_temporary_target = function(target) {
@@ -32,8 +32,8 @@ test_that("OneLake upload preserves an existing staging file on collision", {
   })
   error <- tryCatch(
     fabric_onelake_upload(
-      manifest$workspace_id,
-      lakehouse$id,
+      manifest[["workspace_id"]],
+      lakehouse[["id"]],
       destination,
       source = charToRaw("New upload"),
       token = token
@@ -41,11 +41,11 @@ test_that("OneLake upload preserves an existing staging file on collision", {
     error = identity
   )
   expect_s3_class(error, "fabric_http_error")
-  expect_true(error$status %in% c(409L, 412L))
+  expect_true(error[["status"]] %in% c(409L, 412L))
   expect_identical(
     fabric_onelake_download(
-      manifest$workspace_id,
-      lakehouse$id,
+      manifest[["workspace_id"]],
+      lakehouse[["id"]],
       existing,
       token = token
     ),
@@ -53,13 +53,13 @@ test_that("OneLake upload preserves an existing staging file on collision", {
   )
   missing <- tryCatch(
     fabric_onelake_metadata(
-      manifest$workspace_id,
-      lakehouse$id,
+      manifest[["workspace_id"]],
+      lakehouse[["id"]],
       destination,
       token = token
     ),
     error = identity
   )
   expect_s3_class(missing, "fabric_http_error")
-  expect_identical(missing$status, 404L)
+  expect_identical(missing[["status"]], 404L)
 })

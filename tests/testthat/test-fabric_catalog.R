@@ -7,7 +7,7 @@ test_that("catalog search paginates POST bodies and returns R6 items", {
     } else {
       list(value = list(catalog_test_entry("Archive Lakehouse")))
     }
-    catalog_test_response(body, req$url)
+    catalog_test_response(body, req[["url"]])
   })
 
   result <- fabric_catalog_search(
@@ -19,22 +19,22 @@ test_that("catalog search paginates POST bodies and returns R6 items", {
 
   expect_length(result, 2L)
   expect_s3_class(result[[1L]], "FabricLakehouse")
-  expect_s3_class(result[[1L]]$as_list(), "fabric_catalog_entry")
-  expect_equal(result[[1L]]$workspaceId, catalog_test_workspace_id)
-  expect_equal(result[[1L]]$workspaceDisplayName, "Sales Analytics")
-  expect_equal(result[[2L]]$displayName, "Archive Lakehouse")
+  expect_s3_class(result[[1L]][["as_list"]](), "fabric_catalog_entry")
+  expect_equal(result[[1L]][["workspaceId"]], catalog_test_workspace_id)
+  expect_equal(result[[1L]][["workspaceDisplayName"]], "Sales Analytics")
+  expect_equal(result[[2L]][["displayName"]], "Archive Lakehouse")
   expect_length(requests, 2L)
-  expect_equal(requests[[1L]]$method, "POST")
-  expect_equal(requests[[1L]]$url, paste0(.fabric_api_base, "/catalog/search"))
-  expect_equal(requests[[1L]]$body$data$search, "sales")
-  expect_equal(requests[[1L]]$body$data$pageSize, 25L)
+  expect_equal(requests[[1L]][["method"]], "POST")
+  expect_equal(requests[[1L]][["url"]], paste0(.fabric_api_base, "/catalog/search"))
+  expect_equal(requests[[1L]][["body"]][["data"]][["search"]], "sales")
+  expect_equal(requests[[1L]][["body"]][["data"]][["pageSize"]], 25L)
   expect_equal(
-    requests[[1L]]$body$data$filter,
+    requests[[1L]][["body"]][["data"]][["filter"]],
     "Type eq 'Lakehouse' or Type eq 'Warehouse'"
   )
-  expect_null(requests[[1L]]$body$data$continuationToken)
-  expect_named(requests[[2L]]$body$data, "continuationToken")
-  expect_equal(requests[[2L]]$body$data$continuationToken, "page-2")
+  expect_null(requests[[1L]][["body"]][["data"]][["continuationToken"]])
+  expect_named(requests[[2L]][["body"]][["data"]], "continuationToken")
+  expect_equal(requests[[2L]][["body"]][["data"]][["continuationToken"]], "page-2")
 })
 
 test_that("catalog Lakehouses can start Livy without workload detail requests", {
@@ -45,18 +45,18 @@ test_that("catalog Lakehouses can start Livy without workload detail requests", 
     for (output in c("r6", "list")) {
       urls <- character()
       httr2::local_mocked_responses(function(req) {
-        urls <<- c(urls, req$url)
-        if (endsWith(req$url, "/catalog/search")) {
+        urls <<- c(urls, req[["url"]])
+        if (endsWith(req[["url"]], "/catalog/search")) {
           return(catalog_test_response(
             list(value = list(catalog_test_entry())),
-            req$url
+            req[["url"]]
           ))
         }
         httr2::response(
           201L,
           headers = list("content-type" = "application/json"),
           body = charToRaw('{"id":1,"state":"idle"}'),
-          url = req$url
+          url = req[["url"]]
         )
       })
       lakehouse <- fabric_catalog_search(
@@ -68,17 +68,17 @@ test_that("catalog Lakehouses can start Livy without workload detail requests", 
       endpoint <- paste0(
         api_base,
         "/workspaces/", catalog_test_workspace_id,
-        "/lakehouses/", lakehouse$id,
+        "/lakehouses/", lakehouse[["id"]],
         "/livyapi/versions/2023-12-01/sessions"
       )
 
       session <- if (identical(output, "r6")) {
-        lakehouse$livy_session(verbose = FALSE)
+        lakehouse[["livy_session"]](verbose = FALSE)
       } else {
         fabric_livy_session(lakehouse, token = "test-token", verbose = FALSE)
       }
-      expect_identical(lakehouse$livy_url, endpoint)
-      expect_identical(session$url, paste0(endpoint, "/1"))
+      expect_identical(lakehouse[["livy_url"]], endpoint)
+      expect_identical(session[["url"]], paste0(endpoint, "/1"))
       expect_identical(urls, c(paste0(api_base, "/catalog/search"), endpoint))
     }
   }
@@ -91,7 +91,7 @@ test_that("unfiltered catalog browsing returns workspaces and items from mixed r
     type = "Workspace"
   )
   table <- list(
-    id = paste0(catalog_test_entry()$id, "_table-id"),
+    id = paste0(catalog_test_entry()[["id"]], "_table-id"),
     displayName = "Orders",
     type = "Table",
     catalogEntryType = "Object",
@@ -100,26 +100,26 @@ test_that("unfiltered catalog browsing returns workspaces and items from mixed r
   httr2::local_mocked_responses(function(req) {
     catalog_test_response(
       list(value = list(workspace, table, catalog_test_entry())),
-      req$url
+      req[["url"]]
     )
   })
   result <- fabric_catalog_search(token = "test-token")
   expect_length(result, 2L)
   expect_s3_class(result[[1L]], "FabricWorkspace")
-  expect_identical(result[[1L]]$id, catalog_test_workspace_id)
+  expect_identical(result[[1L]][["id"]], catalog_test_workspace_id)
   expect_s3_class(result[[2L]], "FabricLakehouse")
   records <- fabric_catalog_search(token = "test-token", output = "list")
   expect_length(records, 2L)
   expect_s3_class(records[[1L]], "fabric_workspace")
   expect_s3_class(records[[1L]], "fabric_catalog_entry")
-  expect_identical(records[[2L]]$workspaceId, records[[1L]]$id)
+  expect_identical(records[[2L]][["workspaceId"]], records[[1L]][["id"]])
 })
 
 test_that("catalog search can return plain item records explicitly", {
   httr2::local_mocked_responses(function(req) {
     catalog_test_response(
       list(value = list(catalog_test_entry())),
-      req$url
+      req[["url"]]
     )
   })
 
@@ -128,20 +128,20 @@ test_that("catalog search can return plain item records explicitly", {
   expect_length(result, 1L)
   expect_s3_class(result[[1L]], "fabric_catalog_entry")
   expect_s3_class(result[[1L]], "fabric_item")
-  expect_equal(result[[1L]]$workspaceId, catalog_test_workspace_id)
+  expect_equal(result[[1L]][["workspaceId"]], catalog_test_workspace_id)
 })
 
 test_that("catalog GraphQL records retain their discovery API endpoint", {
   api_base <- "https://workspace.z13.api.fabric.microsoft.com/v1"
   urls <- character()
   httr2::local_mocked_responses(function(req) {
-    urls <<- c(urls, req$url)
-    if (endsWith(req$url, "/catalog/search")) {
+    urls <<- c(urls, req[["url"]])
+    if (endsWith(req[["url"]], "/catalog/search")) {
       entry <- catalog_test_entry()
-      entry$type <- "GraphQLApi"
-      return(catalog_test_response(list(value = list(entry)), req$url))
+      entry[["type"]] <- "GraphQLApi"
+      return(catalog_test_response(list(value = list(entry)), req[["url"]]))
     }
-    graphql_test_response(list(data = list(value = 3L)), url = req$url)
+    graphql_test_response(list(data = list(value = 3L)), url = req[["url"]])
   })
   for (output in c("r6", "list")) {
     api <- fabric_catalog_search(
@@ -164,8 +164,8 @@ test_that("catalog GraphQL records retain their discovery API endpoint", {
 test_that("catalog search forwards the workspace hierarchy filter unchanged", {
   filter <- sprintf("Type eq 'Lakehouse' and Hierarchy/Workspace/Id eq '%s'", catalog_test_workspace_id)
   httr2::local_mocked_responses(function(req) {
-    expect_identical(req$body$data$filter, filter)
-    catalog_test_response(list(value = list(catalog_test_entry())), req$url)
+    expect_identical(req[["body"]][["data"]][["filter"]], filter)
+    catalog_test_response(list(value = list(catalog_test_entry())), req[["url"]])
   })
   expect_length(fabric_catalog_search(filter = filter, token = "test"), 1L)
 })
@@ -174,7 +174,7 @@ test_that("catalog search validates filters before making requests", {
   calls <- 0L
   httr2::local_mocked_responses(function(req) {
     calls <<- calls + 1L
-    catalog_test_response(list(value = list()), req$url)
+    catalog_test_response(list(value = list()), req[["url"]])
   })
 
   invalid_calls <- list(
@@ -215,20 +215,20 @@ test_that("catalog search rejects repeated tokens and malformed records", {
     calls <<- calls + 1L
     catalog_test_response(
       list(value = list(), continuationToken = "repeated"),
-      req$url
+      req[["url"]]
     )
   })
 
   error <- rlang::catch_cnd(fabric_catalog_search(token = "test-token"))
   expect_s3_class(error, "fabric_catalog_protocol_error")
   expect_match(conditionMessage(error), "repeated")
-  expect_equal(error$page_number, 2L)
+  expect_equal(error[["page_number"]], 2L)
   expect_equal(calls, 2L)
 
   bad <- catalog_test_entry()
-  bad$hierarchy$workspace$id <- "not-a-guid"
+  bad[["hierarchy"]][["workspace"]][["id"]] <- "not-a-guid"
   httr2::local_mocked_responses(function(req) {
-    catalog_test_response(list(value = list(bad)), req$url)
+    catalog_test_response(list(value = list(bad)), req[["url"]])
   })
   error <- rlang::catch_cnd(fabric_catalog_search(token = "test-token"))
   expect_s3_class(error, "fabric_catalog_protocol_error")

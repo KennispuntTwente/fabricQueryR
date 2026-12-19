@@ -21,8 +21,8 @@ test_that("tibble collection refuses observed null struct parents before losing 
     withr::defer(nanoarrow::nanoarrow_pointer_release(stream))
     error <- rlang::catch_cnd(.fabric_arrow_exact_tibble(stream))
     expect_s3_class(error, "fabric_arrow_null_struct_error")
-    expect_identical(error$arrow_column, "nested")
-    expect_match(error$message %||% "", 'result = "arrow_stream"', fixed = TRUE)
+    expect_identical(error[["arrow_column"]], "nested")
+    expect_match(error[["message"]] %||% "", 'result = "arrow_stream"', fixed = TRUE)
   }
   # A valid all-null struct remains different from a null parent and is supported.
   valid <- nanoarrow::nanoarrow_array_modify(
@@ -34,12 +34,12 @@ test_that("tibble collection refuses observed null struct parents before losing 
     list(length = 1L, children = list(nested = valid))
   )))
   withr::defer(nanoarrow::nanoarrow_pointer_release(stream))
-  expect_identical(.fabric_arrow_exact_tibble(stream)$nested$value, NA_integer_)
+  expect_identical(.fabric_arrow_exact_tibble(stream)[["nested"]][["value"]], NA_integer_)
 })
 
 test_that("null struct checks follow selected list elements and dictionary entries", {
   skip_if_not_installed("arrow")
-  struct <- nanoarrow::as_nanoarrow_array(arrow::StructArray$create(
+  struct <- nanoarrow::as_nanoarrow_array(arrow::StructArray[["create"]](
     value = c(1L, NA_integer_, NA_integer_, 4L)
   ))
   struct <- nanoarrow::nanoarrow_array_modify(
@@ -53,7 +53,7 @@ test_that("null struct checks follow selected list elements and dictionary entri
     ))
     nanoarrow::nanoarrow_array_modify(
       nanoarrow::nanoarrow_array_init(schema),
-      list(length = array$length, children = list(value = array))
+      list(length = array[["length"]], children = list(value = array))
     )
   }
   collect <- function(array) {
@@ -78,7 +78,7 @@ test_that("null struct checks follow selected list elements and dictionary entri
         length = 3L,
         buffers = list(
           raw(),
-          nanoarrow::as_nanoarrow_array(offsets)$buffers[[2L]]
+          nanoarrow::as_nanoarrow_array(offsets)[["buffers"]][[2L]]
         ),
         children = list(struct)
       )
@@ -89,13 +89,13 @@ test_that("null struct checks follow selected list elements and dictionary entri
       array,
       list(offset = 2L, length = 1L)
     )
-    expect_identical(collect(sliced)$value[[1L]]$value, 4)
+    expect_identical(collect(sliced)[["value"]][[1L]][["value"]], 4)
     # A null list does not expose its backing child structs.
     masked <- nanoarrow::nanoarrow_array_modify(
       array,
-      list(buffers = list(as.raw(5L), array$buffers[[2L]]), null_count = 1L)
+      list(buffers = list(as.raw(5L), array[["buffers"]][[2L]]), null_count = 1L)
     )
-    expect_null(collect(masked)$value[[2L]])
+    expect_null(collect(masked)[["value"]][[2L]])
   }
   fixed <- nanoarrow::nanoarrow_array_modify(
     nanoarrow::nanoarrow_array_init(nanoarrow::na_fixed_size_list(
@@ -112,25 +112,25 @@ test_that("null struct checks follow selected list elements and dictionary entri
     collect(nanoarrow::nanoarrow_array_modify(
       fixed,
       list(offset = 2L, length = 2L)
-    ))$value[[2L]]$value,
+    ))[["value"]][[2L]][["value"]],
     4
   )
 
   dictionary <- arrow::as_arrow_array(struct)
   sliced_dictionary <- nanoarrow::as_nanoarrow_array(
-    arrow::DictionaryArray$create(
-      arrow::Array$create(c(0L, 1L, 2L)),
-      dictionary$Slice(1L, 3L)
-    )$Slice(1L, 2L)
+    arrow::DictionaryArray[["create"]](
+      arrow::Array[["create"]](c(0L, 1L, 2L)),
+      .fabric_arrow_member(dictionary, "Slice")(1L, 3L)
+    )[["Slice"]](1L, 2L)
   )
-  expect_identical(collect(sliced_dictionary)$value$value, c(NA_integer_, 4L))
+  expect_identical(collect(sliced_dictionary)[["value"]][["value"]], c(NA_integer_, 4L))
   for (indices in list(c(0L, 2L, 3L), c(1L), c(NA_integer_, 0L))) {
-    array <- nanoarrow::as_nanoarrow_array(arrow::DictionaryArray$create(
-      arrow::Array$create(indices),
+    array <- nanoarrow::as_nanoarrow_array(arrow::DictionaryArray[["create"]](
+      arrow::Array[["create"]](indices),
       dictionary
     ))
     if (identical(indices, c(0L, 2L, 3L))) {
-      expect_identical(collect(array)$value$value, c(1L, NA_integer_, 4L))
+      expect_identical(collect(array)[["value"]][["value"]], c(1L, NA_integer_, 4L))
     } else {
       expect_s3_class(
         rlang::catch_cnd(collect(array)),
@@ -179,7 +179,7 @@ test_that("null struct checks follow selected list elements and dictionary entri
     map,
     list(offset = 1L, length = 1L)
   )
-  expect_identical(collect(selected)$value[[1L]]$value$value, c(NA_real_, 4))
+  expect_identical(collect(selected)[["value"]][[1L]][["value"]][["value"]], c(NA_real_, 4))
 })
 
 test_that("unhandled struct container layouts fail before tibble conversion", {
@@ -197,7 +197,7 @@ test_that("unhandled struct container layouts fail before tibble conversion", {
   )
   error <- rlang::catch_cnd(.fabric_arrow_validate_struct_collection(array))
   expect_s3_class(error, "fabric_arrow_struct_layout_error")
-  expect_identical(error$arrow_format, "+ud:0")
+  expect_identical(error[["arrow_format"]], "+ud:0")
 })
 
 test_that("OneLake Arrow streams retain struct masks through reorder and multiple-batch writes", {
@@ -217,15 +217,15 @@ test_that("OneLake Arrow streams retain struct masks through reorder and multipl
     }
   )
   values <- c(-0, NA_real_, NA_real_, pi)
-  nested <- nanoarrow::as_nanoarrow_array(arrow::StructArray$create(
-    amount = arrow::Array$create(c(
+  nested <- nanoarrow::as_nanoarrow_array(arrow::StructArray[["create"]](
+    amount = arrow::Array[["create"]](c(
       "9007199254740993",
       NA,
       NA,
       "9223372036854775807"
-    ))$cast(arrow::int64()),
+    ))[["cast"]](arrow::int64()),
     value = values,
-    empty = arrow::Array$create(rep(NA, 4L), type = arrow::null())
+    empty = arrow::Array[["create"]](rep(NA, 4L), type = arrow::null())
   ))
   nested <- nanoarrow::nanoarrow_array_modify(
     nested,
@@ -255,10 +255,10 @@ test_that("OneLake Arrow streams retain struct masks through reorder and multipl
       result = "arrow_stream"
     )
     reader <- arrow::as_record_batch_reader(stream)
-    table <- reader$read_table()
-    reader$Close()
+    table <- reader[["read_table"]]()
+    reader[["Close"]]()
     selected <- c(3L, 1L, 2L, 0L, 7L, 5L, 6L, 4L)
-    reordered <- table$Take(arrow::Array$create(selected))
+    reordered <- .fabric_arrow_member(table, "Take")(arrow::Array[["create"]](selected))
     output <- paste0("Files/struct-reordered.", format)
     fabric_onelake_write_file("workspace", "item", output, reordered)
     stream <- fabric_onelake_read_file(
@@ -270,19 +270,19 @@ test_that("OneLake Arrow streams retain struct masks through reorder and multipl
     reader <- arrow::as_record_batch_reader(stream)
     actual <- do.call(
       arrow::concat_arrays,
-      reader$read_table()$column(0)$chunks
+      reader[["read_table"]]()[[1L]][["chunks"]]
     )
-    reader$Close()
+    reader[["Close"]]()
     expect_identical(
-      vapply(0:7, actual$IsNull, logical(1)),
+      vapply(0:7, .fabric_arrow_member(actual, "IsNull"), logical(1)),
       rep(c(FALSE, TRUE, FALSE, FALSE), 2L)
     )
     expect_identical(
-      writeBin(actual$GetFieldByName("value")$as_vector(), raw(), 8L),
+      writeBin(actual[["value"]][["as_vector"]](), raw(), 8L),
       writeBin(rep(values, 2L)[selected + 1L], raw(), 8L)
     )
     expect_identical(
-      as.character(actual$GetFieldByName("amount")$cast(arrow::utf8())),
+      as.character(actual[["amount"]][["cast"]](arrow::utf8())),
       rep(c("9223372036854775807", NA, NA, "9007199254740993"), 2L)
     )
   }

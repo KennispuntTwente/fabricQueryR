@@ -8,15 +8,15 @@ test_that("Fabric item jobs complete, fail, time out, and cancel", {
   notebook <- fabric_test_manifest_item(manifest, "JobFixtures")
   lakehouse <- fabric_test_manifest_item(manifest, "TestLakehouse")
   item <- list(
-    id = notebook$id,
-    workspaceId = manifest$workspace_id,
-    type = notebook$type,
-    displayName = notebook$display_name
+    id = notebook[["id"]],
+    workspaceId = manifest[["workspace_id"]],
+    type = notebook[["type"]],
+    displayName = notebook[["display_name"]]
   )
   # Do not inherit a high-concurrency session from an earlier test invocation
   session_tag <- paste0(
     "fabricqueryr_job_integration_",
-    substr(notebook$id, 1L, 8L),
+    substr(notebook[["id"]], 1L, 8L),
     "_",
     Sys.getpid(),
     "_",
@@ -25,7 +25,7 @@ test_that("Fabric item jobs complete, fail, time out, and cancel", {
   completed_job <- fabric_job_run(
     item,
     parameters = list(mode = "success", marker = "integration"),
-    default_lakehouse = lakehouse$id,
+    default_lakehouse = lakehouse[["id"]],
     session_tag = session_tag,
     token = token
   )
@@ -37,48 +37,48 @@ test_that("Fabric item jobs complete, fail, time out, and cancel", {
     notebook_details = TRUE
   )
   expect_s3_class(completed, "fabric_job_instance")
-  expect_equal(completed$status, "Completed")
+  expect_equal(completed[["status"]], "Completed")
   expect_equal(
-    completed$exit_value,
+    completed[["exit_value"]],
     "fabricqueryr-job-success:integration"
   )
-  expect_true(nzchar(completed$root_activity_id))
-  expect_s3_class(completed$start_time, "POSIXct")
-  expect_s3_class(completed$end_time, "POSIXct")
+  expect_true(nzchar(completed[["root_activity_id"]]))
+  expect_s3_class(completed[["start_time"]], "POSIXct")
+  expect_s3_class(completed[["end_time"]], "POSIXct")
   stable_status <- fabric_job_status(
     completed_job,
     respect_retry_after = FALSE
   )
   expect_s3_class(stable_status, "fabric_job_instance")
-  expect_equal(stable_status$id, completed$id)
-  expect_equal(stable_status$status, "Completed")
+  expect_equal(stable_status[["id"]], completed[["id"]])
+  expect_equal(stable_status[["status"]], "Completed")
   detailed_status <- fabric_job_status(
     completed_job,
     notebook_details = TRUE,
     respect_retry_after = FALSE
   )
-  expect_equal(detailed_status$id, completed$id)
-  expect_equal(detailed_status$status, "Completed")
+  expect_equal(detailed_status[["id"]], completed[["id"]])
+  expect_equal(detailed_status[["status"]], "Completed")
   expect_equal(
-    detailed_status$exit_value,
+    detailed_status[["exit_value"]],
     "fabricqueryr-job-success:integration"
   )
   recovered_status <- fabric_job_status(
-    job_instance_id = completed$id,
+    job_instance_id = completed[["id"]],
     item = item,
     token = token,
     respect_retry_after = FALSE
   )
   expect_s3_class(recovered_status, "fabric_job_instance")
-  expect_identical(recovered_status$id, completed$id)
-  expect_identical(recovered_status$status, "Completed")
+  expect_identical(recovered_status[["id"]], completed[["id"]])
+  expect_identical(recovered_status[["status"]], "Completed")
   recovered_wait <- fabric_job_wait(
     recovered_status,
     poll_interval = 2,
     timeout = 120
   )
-  expect_identical(recovered_wait$id, completed$id)
-  expect_identical(recovered_wait$status, "Completed")
+  expect_identical(recovered_wait[["id"]], completed[["id"]])
+  expect_identical(recovered_wait[["status"]], "Completed")
 
   # The failure run deliberately avoids high-concurrency mode. Fabric keeps a
   # shared session alive when one of its statements fails, so a high-concurrency
@@ -87,7 +87,7 @@ test_that("Fabric item jobs complete, fail, time out, and cancel", {
   failed_job <- fabric_job_run(
     item,
     parameters = list(mode = "failure"),
-    default_lakehouse = lakehouse$id,
+    default_lakehouse = lakehouse[["id"]],
     token = token
   )
   failed <- tryCatch(
@@ -101,11 +101,11 @@ test_that("Fabric item jobs complete, fail, time out, and cancel", {
   failure_info <- if (inherits(failed, "fabric_job_instance")) {
     paste0(
       "Fabric returned ",
-      failed$status,
+      failed[["status"]],
       "; exit value: ",
-      failed$exit_value %||% "<none>",
+      failed[["exit_value"]] %||% "<none>",
       "; failure reason: ",
-      .fabric_job_failure_text(failed$failure_reason)
+      .fabric_job_failure_text(failed[["failure_reason"]])
     )
   } else {
     NULL
@@ -115,20 +115,20 @@ test_that("Fabric item jobs complete, fail, time out, and cancel", {
     info = failure_info
   )
   if (inherits(failed, "fabric_job_failed")) {
-    expect_equal(failed$job_status$status, "Failed")
-    expect_true(nzchar(failed$job_status$root_activity_id))
-    expect_null(failed$job_status$exit_value)
+    expect_equal(failed[["job_status"]][["status"]], "Failed")
+    expect_true(nzchar(failed[["job_status"]][["root_activity_id"]]))
+    expect_null(failed[["job_status"]][["exit_value"]])
     # Fabric reports the Spark session cancellation, not the notebook's own
     # exception text; that text stays in the run snapshot
     expect_true(nzchar(
-      .fabric_job_failure_text(failed$job_status$failure_reason)
+      .fabric_job_failure_text(failed[["job_status"]][["failure_reason"]])
     ))
   }
 
   slow_job <- fabric_job_run(
     item,
     parameters = list(mode = "slow", delay_seconds = 600L),
-    default_lakehouse = lakehouse$id,
+    default_lakehouse = lakehouse[["id"]],
     session_tag = session_tag,
     token = token
   )
@@ -143,15 +143,15 @@ test_that("Fabric item jobs complete, fail, time out, and cancel", {
   )
   expect_s3_class(timed_out, "fabric_job_timeout")
 
-  slow_job$retry_after <- 2
+  slow_job[["retry_after"]] <- 2
   cancelled <- fabric_job_wait(
     slow_job,
     poll_interval = 2,
     timeout = 600,
     error_on_failure = FALSE
   )
-  expect_equal(cancelled$status, "Cancelled")
-  expect_true(nzchar(cancelled$root_activity_id))
+  expect_equal(cancelled[["status"]], "Cancelled")
+  expect_true(nzchar(cancelled[["root_activity_id"]]))
 })
 
 test_that("a Fabric data pipeline completes", {
@@ -159,15 +159,15 @@ test_that("a Fabric data pipeline completes", {
   token <- fabric_test_token_provider()
   fixture <- fabric_test_manifest_item(manifest, "TestPipeline")
   item <- list(
-    id = fixture$id,
-    workspaceId = manifest$workspace_id,
-    type = fixture$type,
-    displayName = fixture$display_name
+    id = fixture[["id"]],
+    workspaceId = manifest[["workspace_id"]],
+    type = fixture[["type"]],
+    displayName = fixture[["display_name"]]
   )
   job <- fabric_job_run(item, token = token)
   result <- fabric_job_wait(job, timeout = 1200, cancel_on_timeout = TRUE)
 
   expect_s3_class(result, "fabric_job_instance")
-  expect_equal(result$status, "Completed")
-  expect_equal(result$item_id, fixture$id)
+  expect_equal(result[["status"]], "Completed")
+  expect_equal(result[["item_id"]], fixture[["id"]])
 })

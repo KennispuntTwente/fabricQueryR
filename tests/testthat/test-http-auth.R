@@ -4,24 +4,24 @@ test_that("AzureAuth token objects are accepted and refreshed", {
   credential <- fabric_credential(token = token)
 
   expect_equal(
-    fabric_get_token(credential, .fabric_audience$fabric),
+    fabric_get_token(credential, .fabric_audience[["fabric"]]),
     "azure-token"
   )
   expect_equal(
     fabric_get_token(
       credential,
-      .fabric_audience$fabric,
+      .fabric_audience[["fabric"]],
       force_refresh = TRUE
     ),
     "azure-token-refreshed"
   )
-  expect_equal(token$refreshes, 1L)
+  expect_equal(token[["refreshes"]], 1L)
 })
 
 test_that("public functions accept AzureAuth token objects", {
   token <- fake_azure_token()
   httr2::local_mocked_responses(function(req) {
-    json_response(body = list(value = list()), url = req$url)
+    json_response(body = list(value = list()), url = req[["url"]])
   })
 
   result <- fabric_workspaces(
@@ -49,23 +49,23 @@ test_that("token NULL delegates acquisition and caching to AzureAuth", {
   )
 
   expect_equal(
-    fabric_get_token(credential, .fabric_audience$fabric),
+    fabric_get_token(credential, .fabric_audience[["fabric"]]),
     "azure-token"
   )
   expect_equal(
-    fabric_get_token(credential, .fabric_audience$fabric),
+    fabric_get_token(credential, .fabric_audience[["fabric"]]),
     "azure-token"
   )
   expect_length(calls, 1L)
   expect_equal(
-    calls[[1L]]$resource,
-    c(.fabric_audience$fabric, "offline_access")
+    calls[[1L]][["resource"]],
+    c(.fabric_audience[["fabric"]], "offline_access")
   )
-  expect_equal(calls[[1L]]$tenant, "tenant")
-  expect_equal(calls[[1L]]$app, "client")
-  expect_equal(calls[[1L]]$version, 2)
-  expect_equal(calls[[1L]]$auth_type, "device_code")
-  expect_true(calls[[1L]]$use_cache)
+  expect_equal(calls[[1L]][["tenant"]], "tenant")
+  expect_equal(calls[[1L]][["app"]], "client")
+  expect_equal(calls[[1L]][["version"]], 2)
+  expect_equal(calls[[1L]][["auth_type"]], "device_code")
+  expect_true(calls[[1L]][["use_cache"]])
 })
 
 test_that("secondary services require audience-aware credentials", {
@@ -81,7 +81,7 @@ test_that("secondary services require audience-aware credentials", {
 
   expect_s3_class(error, "fabric_multi_audience_auth_error")
   expect_s3_class(error, "fabric_auth_error")
-  expect_identical(error$argument, "storage_token")
+  expect_identical(error[["argument"]], "storage_token")
   expect_match(conditionMessage(error), "audience-aware token provider")
 
   storage <- fabric_service_credential(
@@ -91,7 +91,7 @@ test_that("secondary services require audience-aware credentials", {
     caller = "fabric_lakehouse_tables()"
   )
   expect_identical(
-    fabric_get_token(storage, .fabric_audience$storage),
+    fabric_get_token(storage, .fabric_audience[["storage"]]),
     "storage-token"
   )
 
@@ -110,21 +110,21 @@ test_that("fixed credentials cannot cross OAuth audiences", {
   credential <- fabric_credential(token = "fabric-token")
 
   expect_identical(
-    fabric_get_token(credential, .fabric_audience$fabric),
+    fabric_get_token(credential, .fabric_audience[["fabric"]]),
     "fabric-token"
   )
   expect_identical(
-    fabric_get_token(credential, .fabric_audience$fabric),
+    fabric_get_token(credential, .fabric_audience[["fabric"]]),
     "fabric-token"
   )
 
   error <- rlang::catch_cnd(
-    fabric_get_token(credential, .fabric_audience$storage)
+    fabric_get_token(credential, .fabric_audience[["storage"]])
   )
   expect_s3_class(error, "fabric_multi_audience_auth_error")
   expect_s3_class(error, "fabric_auth_error")
-  expect_identical(error$bound_audience, .fabric_audience$fabric)
-  expect_identical(error$audience, .fabric_audience$storage)
+  expect_identical(error[["bound_audience"]], .fabric_audience[["fabric"]])
+  expect_identical(error[["audience"]], .fabric_audience[["storage"]])
   expect_match(conditionMessage(error), "storage_token or sql_token")
 })
 
@@ -132,11 +132,11 @@ test_that("caller-supplied AzureToken objects cannot cross audiences", {
   credential <- fabric_credential(token = fake_azure_token())
 
   expect_identical(
-    fabric_get_token(credential, .fabric_audience$fabric),
+    fabric_get_token(credential, .fabric_audience[["fabric"]]),
     "azure-token"
   )
   expect_error(
-    fabric_get_token(credential, .fabric_audience$sql),
+    fabric_get_token(credential, .fabric_audience[["sql"]]),
     class = "fabric_multi_audience_auth_error"
   )
 })
@@ -194,10 +194,10 @@ test_that("automatic credentials stay within Microsoft Fabric hosts", {
 
   expect_s3_class(error, "fabric_custom_endpoint_requires_token")
   expect_identical(
-    error$endpoint_host,
+    error[["endpoint_host"]],
     "api.fabric.microsoft.com.attacker.example"
   )
-  expect_identical(error$argument, "api")
+  expect_identical(error[["argument"]], "api")
   expect_match(conditionMessage(error), "supply token explicitly", fixed = TRUE)
 })
 
@@ -209,39 +209,39 @@ test_that("automatic credentials use service-specific Microsoft hosts", {
   trusted <- list(
     list(
       "https://api.fabric.microsoft.com/v1/workspaces",
-      .fabric_audience$fabric
+      .fabric_audience[["fabric"]]
     ),
     list(
       "https://api.powerbi.com/v1.0/myorg/groups",
-      .fabric_audience$power_bi
+      .fabric_audience[["power_bi"]]
     ),
     list(
       "https://wabi-europe.analysis.windows.net/explore/querydata?synchronous=true",
-      .fabric_audience$power_bi
+      .fabric_audience[["power_bi"]]
     ),
     list(
       "https://onelake.dfs.fabric.microsoft.com/workspace/item/Files",
-      .fabric_audience$storage
+      .fabric_audience[["storage"]]
     ),
     list(
       "https://workspace.z12.dfs.fabric.microsoft.com/workspace/item/Files",
-      .fabric_audience$storage
+      .fabric_audience[["storage"]]
     ),
     list(
       "https://westeurope-api.onelake.fabric.microsoft.com/workspace/item/Files",
-      .fabric_audience$storage
+      .fabric_audience[["storage"]]
     ),
     list(
       "https://onelake.table.fabric.microsoft.com/delta/workspaces",
-      .fabric_audience$storage
+      .fabric_audience[["storage"]]
     ),
     list(
       "https://cluster.z1.kusto.fabric.microsoft.com/v2/rest/query",
-      .fabric_audience$kusto
+      .fabric_audience[["kusto"]]
     ),
     list(
       "https://tenant.database.windows.net",
-      .fabric_audience$sql
+      .fabric_audience[["sql"]]
     )
   )
 
@@ -305,7 +305,7 @@ test_that("public HTTP APIs block automatic credentials on custom hosts", {
   httr2::local_mocked_responses(function(req) {
     json_response(
       body = list(data = list()),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -315,7 +315,7 @@ test_that("public HTTP APIs block automatic credentials on custom hosts", {
       error,
       "fabric_custom_endpoint_requires_token"
     )
-    expect_identical(error$endpoint_host, "gateway.example")
+    expect_identical(error[["endpoint_host"]], "gateway.example")
   }
 })
 
@@ -336,24 +336,24 @@ test_that("automatic AzureAuth credentials refresh invalid and forced tokens", {
   )
 
   expect_identical(
-    fabric_get_token(credential, .fabric_audience$fabric),
+    fabric_get_token(credential, .fabric_audience[["fabric"]]),
     "azure-token"
   )
-  acquired$valid <- FALSE
+  acquired[["valid"]] <- FALSE
   expect_identical(
-    fabric_get_token(credential, .fabric_audience$fabric),
+    fabric_get_token(credential, .fabric_audience[["fabric"]]),
     "azure-token-refreshed"
   )
-  expect_identical(acquired$refreshes, 1L)
+  expect_identical(acquired[["refreshes"]], 1L)
   expect_identical(
     fabric_get_token(
       credential,
-      .fabric_audience$fabric,
+      .fabric_audience[["fabric"]],
       force_refresh = TRUE
     ),
     "azure-token-refreshed"
   )
-  expect_identical(acquired$refreshes, 2L)
+  expect_identical(acquired[["refreshes"]], 2L)
   expect_identical(acquisitions, 1L)
 })
 
@@ -371,10 +371,10 @@ test_that("client credentials omit offline_access", {
     client_id = "client",
     auth_args = list(password = "secret")
   )
-  fabric_get_token(credential, .fabric_audience$storage)
+  fabric_get_token(credential, .fabric_audience[["storage"]])
 
-  expect_identical(calls[[1L]]$resource, .fabric_audience$storage)
-  expect_equal(calls[[1L]]$password, "secret")
+  expect_identical(calls[[1L]][["resource"]], .fabric_audience[["storage"]])
+  expect_equal(calls[[1L]][["password"]], "secret")
 })
 
 test_that("AzureAuth requests the SQL resource's trailing-slash scope", {
@@ -392,10 +392,10 @@ test_that("AzureAuth requests the SQL resource's trailing-slash scope", {
     auth_args = list(password = "secret")
   )
 
-  fabric_get_token(credential, .fabric_audience$sql)
+  fabric_get_token(credential, .fabric_audience[["sql"]])
 
   expect_identical(
-    calls[[1L]]$resource,
+    calls[[1L]][["resource"]],
     "https://database.windows.net//.default"
   )
 })
@@ -416,17 +416,17 @@ test_that("AzureAuth caches multi-scope delegated tokens", {
   )
 
   expect_equal(
-    fabric_get_token(credential, .fabric_audience$livy_delegated),
+    fabric_get_token(credential, .fabric_audience[["livy_delegated"]]),
     "azure-token"
   )
   expect_equal(
-    fabric_get_token(credential, .fabric_audience$livy_delegated),
+    fabric_get_token(credential, .fabric_audience[["livy_delegated"]]),
     "azure-token"
   )
   expect_length(calls, 1L)
   expect_identical(
-    calls[[1L]]$resource,
-    c(.fabric_audience$livy_delegated, "offline_access")
+    calls[[1L]][["resource"]],
+    c(.fabric_audience[["livy_delegated"]], "offline_access")
   )
 })
 
@@ -562,15 +562,15 @@ test_that("credential callbacks receive audiences and refresh after 401", {
   result <- .httr2_json(
     httr2::request("https://example.test/items"),
     credential = credential,
-    audience = .fabric_audience$fabric,
+    audience = .fabric_audience[["fabric"]],
     .sleep = function(...) rlang::abort("unexpected sleep")
   )
 
-  expect_true(result$ok)
+  expect_true(result[["ok"]])
   expect_equal(requests, 2L)
   expect_equal(
     vapply(provider_calls, `[[`, character(1), "audience"),
-    rep(.fabric_audience$fabric, 2)
+    rep(.fabric_audience[["fabric"]], 2)
   )
   expect_equal(
     vapply(provider_calls, `[[`, logical(1), "force_refresh"),
@@ -626,7 +626,7 @@ test_that("idempotent HTTP requests retry transport errors", {
       if (calls == 1L) {
         stop(simpleError("connection reset"))
       }
-      json_response(url = req$url)
+      json_response(url = req[["url"]])
     },
     .package = "httr2"
   )
@@ -664,7 +664,7 @@ test_that("non-idempotent HTTP requests raise a safe transport error", {
   )
   expect_s3_class(error, "fabric_http_transport_error")
   expect_identical(
-    error$transport_class,
+    error[["transport_class"]],
     c("simpleError", "error", "condition")
   )
   expect_identical(calls, 1L)
@@ -676,7 +676,7 @@ test_that("transport errors never retain authenticated requests", {
   local_mocked_bindings(
     req_perform = function(req, path = NULL) {
       error <- simpleError("connection closed")
-      error$request <- req
+      error[["request"]] <- req
       stop(error)
     },
     .package = "httr2"
@@ -704,7 +704,7 @@ test_that("transport errors never retain authenticated requests", {
   serialized <- rawToChar(serialize(error, NULL, ascii = TRUE))
 
   expect_s3_class(error, "fabric_http_transport_error")
-  expect_null(error$parent)
+  expect_null(error[["parent"]])
   expect_false("request" %in% names(error))
   expect_false(grepl(body_secret, serialized, fixed = TRUE))
   expect_false(grepl(sas_secret, serialized, fixed = TRUE))
@@ -745,7 +745,7 @@ test_that("streamed downloads retry transport errors using the same path", {
         stop(simpleError("TLS read failed"))
       }
       writeBin(charToRaw("downloaded"), path)
-      json_response(url = req$url)
+      json_response(url = req[["url"]])
     },
     .package = "httr2"
   )
@@ -791,14 +791,14 @@ test_that("transport backoff respects the overall HTTP deadline", {
     class = "fabric_http_deadline_error"
   )
   expect_match(
-    conditionMessage(error$parent),
+    conditionMessage(error[["parent"]]),
     "DNS lookup failed",
     fixed = TRUE
   )
   expect_identical(calls, 1L)
   expect_length(slept, 0L)
-  expect_equal(error$retry_delay, 0.5)
-  expect_equal(error$remaining, 0.25)
+  expect_equal(error[["retry_delay"]], 0.5)
+  expect_equal(error[["remaining"]], 0.25)
   expect_identical(now, as.POSIXct("2026-01-01", tz = "UTC"))
 })
 
@@ -837,7 +837,7 @@ test_that("HTTP retries honor Fabric isRetriable decisions", {
     ),
     class = "fabric_http_error"
   )
-  expect_false(error$isRetriable)
+  expect_false(error[["isRetriable"]])
   expect_identical(calls, 1L)
 })
 
@@ -856,7 +856,7 @@ test_that("strict R settings keep flat, nested and plural error fields distinct"
   plural <- json_response(404L, list(errors = list(nested)))
   expect_null(.httr2_response_is_retriable(plural))
   error <- expect_error(.httr2_stop_http(plural), class = "fabric_http_error")
-  expect_null(error$error_code)
+  expect_null(error[["error_code"]])
 })
 
 test_that("Fabric HTTP errors expose stable structured metadata", {
@@ -882,18 +882,18 @@ test_that("Fabric HTTP errors expose stable structured metadata", {
     .httr2_stop_http(response),
     class = "fabric_http_error"
   )
-  expect_identical(error$status, 400L)
-  expect_identical(error$errorCode, "InvalidRequest")
-  expect_false(error$isRetriable)
-  expect_identical(error$request_id, "header-request-id")
-  expect_identical(error$activity_id, "activity-id")
+  expect_identical(error[["status"]], 400L)
+  expect_identical(error[["errorCode"]], "InvalidRequest")
+  expect_false(error[["isRetriable"]])
+  expect_identical(error[["request_id"]], "header-request-id")
+  expect_identical(error[["activity_id"]], "activity-id")
   expect_identical(
-    error$response_metadata$headers$authorization,
+    error[["response_metadata"]][["headers"]][["authorization"]],
     "<redacted>"
   )
-  expect_identical(error$response_metadata$headers$cookie, "<redacted>")
-  expect_identical(error$response_metadata$headers$`set-cookie`, "<redacted>")
-  expect_identical(error$response_metadata$body$token, "<redacted>")
+  expect_identical(error[["response_metadata"]][["headers"]][["cookie"]], "<redacted>")
+  expect_identical(error[["response_metadata"]][["headers"]][["set-cookie"]], "<redacted>")
+  expect_identical(error[["response_metadata"]][["body"]][["token"]], "<redacted>")
 })
 
 test_that("HTTP retry sequences honor a shared deadline", {
@@ -919,8 +919,8 @@ test_that("HTTP retry sequences honor a shared deadline", {
   )
   expect_identical(calls, 1L)
   expect_length(slept, 0L)
-  expect_equal(error$retry_after, 30)
-  expect_equal(error$remaining, 5)
+  expect_equal(error[["retry_after"]], 30)
+  expect_equal(error[["remaining"]], 5)
 })
 
 test_that("HTTP-date Retry-After parsing is locale independent", {
@@ -983,10 +983,10 @@ test_that("HTTP retries never shorten service Retry-After values", {
 
   expect_identical(calls, 1L)
   expect_length(delays, 0L)
-  expect_equal(error$retry_after, 300)
-  expect_equal(error$max_retry_delay, 120)
+  expect_equal(error[["retry_after"]], 300)
+  expect_equal(error[["max_retry_delay"]], 120)
   expect_false("response" %in% names(error))
-  expect_identical(error$response_metadata$status, 429L)
+  expect_identical(error[["response_metadata"]][["status"]], 429L)
 
   calls <- 0L
   delays <- numeric()
@@ -1030,7 +1030,7 @@ test_that("shared HTTP requests have bounded overridable timeouts", {
   captured <- list()
   httr2::local_mocked_responses(function(req) {
     captured[[length(captured) + 1L]] <<- req
-    json_response(url = req$url)
+    json_response(url = req[["url"]])
   })
 
   .httr2_perform(
@@ -1043,8 +1043,8 @@ test_that("shared HTTP requests have bounded overridable timeouts", {
     request_timeout = 45
   )
 
-  expect_equal(captured[[1L]]$options$timeout_ms, 45000)
-  expect_equal(captured[[2L]]$options$timeout_ms, 12000)
+  expect_equal(captured[[1L]][["options"]][["timeout_ms"]], 45000)
+  expect_equal(captured[[2L]][["options"]][["timeout_ms"]], 12000)
   expect_error(
     .httr2_perform(
       httr2::request("https://example.test/invalid"),
@@ -1098,7 +1098,7 @@ test_that("body-implied POST requests are not retried by default", {
   request <- httr2::request("https://example.test/items") |>
     httr2::req_body_json(list(name = "created-once"))
 
-  expect_null(request$method)
+  expect_null(request[["method"]])
   expect_identical(httr2::req_get_method(request), "POST")
   expect_error(
     .httr2_perform(
@@ -1124,7 +1124,7 @@ test_that("HTTP errors include diagnostics and redact secrets", {
         "x-ms-request-id" = "request-123",
         "x-ms-activity-id" = "activity-456"
       ),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -1240,12 +1240,12 @@ test_that("secret redaction consumes complete quoted and nested values", {
     "<redacted>"
   )))
   expect_true(all(vapply(
-    redacted_object$nested[1:3],
+    redacted_object[["nested"]][1:3],
     identical,
     logical(1),
     "<redacted>"
   )))
-  expect_equal(redacted_object$nested$safe, "visible")
+  expect_equal(redacted_object[["nested"]][["safe"]], "visible")
 })
 
 test_that("shared pagination follows continuation URIs and tokens", {
@@ -1264,7 +1264,7 @@ test_that("shared pagination follows continuation URIs and tokens", {
   )
   local_mocked_bindings(
     .httr2_json = function(req, ...) {
-      urls <<- c(urls, req$url)
+      urls <<- c(urls, req[["url"]])
       pages[[length(urls)]]
     }
   )
@@ -1272,7 +1272,7 @@ test_that("shared pagination follows continuation URIs and tokens", {
   values <- .httr2_collection(
     "https://example.test/items",
     credential,
-    .fabric_audience$fabric
+    .fabric_audience[["fabric"]]
   )
   expect_equal(
     vapply(values, `[[`, character(1), "id"),
@@ -1294,7 +1294,7 @@ test_that("shared pagination does not double-encode official tokens", {
   )
   local_mocked_bindings(
     .httr2_json = function(req, ...) {
-      urls <<- c(urls, req$url)
+      urls <<- c(urls, req[["url"]])
       pages[[length(urls)]]
     }
   )
@@ -1302,7 +1302,7 @@ test_that("shared pagination does not double-encode official tokens", {
   values <- .httr2_collection(
     "https://example.test/items",
     credential,
-    .fabric_audience$fabric
+    .fabric_audience[["fabric"]]
   )
 
   expect_length(values, 2L)
@@ -1328,7 +1328,7 @@ test_that("shared pagination rejects repeated pages and excessive depth", {
     .httr2_collection(
       "https://example.test/items",
       credential,
-      .fabric_audience$fabric
+      .fabric_audience[["fabric"]]
     ),
     "repeated pagination URL",
     fixed = TRUE
@@ -1349,7 +1349,7 @@ test_that("shared pagination rejects repeated pages and excessive depth", {
     .httr2_collection(
       "https://example.test/items",
       credential,
-      .fabric_audience$fabric,
+      .fabric_audience[["fabric"]],
       max_pages = 2L
     ),
     "maximum of 2 pages",
@@ -1370,7 +1370,7 @@ test_that("shared pagination resolves relative links and rejects new origins", {
   )
   local_mocked_bindings(
     .httr2_json = function(req, ...) {
-      urls <<- c(urls, req$url)
+      urls <<- c(urls, req[["url"]])
       pages[[length(urls)]]
     }
   )
@@ -1378,7 +1378,7 @@ test_that("shared pagination resolves relative links and rejects new origins", {
   values <- .httr2_collection(
     "https://example.test/items",
     credential,
-    .fabric_audience$fabric
+    .fabric_audience[["fabric"]]
   )
   expect_equal(length(values), 2L)
   expect_equal(urls[[2L]], "https://example.test/items?page=2")
@@ -1411,7 +1411,7 @@ test_that("shared pagination resolves relative links and rejects new origins", {
     .httr2_collection(
       "https://example.test/items",
       credential,
-      .fabric_audience$fabric
+      .fabric_audience[["fabric"]]
     ),
     "different origin",
     fixed = TRUE
@@ -1460,14 +1460,14 @@ test_that("shared pagination validates every collection envelope", {
       .httr2_collection(
         "https://example.test/items",
         credential,
-        .fabric_audience$fabric
+        .fabric_audience[["fabric"]]
       ),
       classes = "error"
     )
     expect_s3_class(error, "fabric_collection_protocol_error")
     expect_s3_class(error, "fabric_pagination_protocol_error")
-    expect_identical(error$page_number, 1L)
-    expect_true(nzchar(error$field))
+    expect_identical(error[["page_number"]], 1L)
+    expect_true(nzchar(error[["field"]]))
     expect_identical(calls, 1L)
     expect_false(
       grepl("raw-service-secret", conditionMessage(error), fixed = TRUE)
@@ -1493,7 +1493,7 @@ test_that("shared pagination accepts explicit empty arrays and null endings", {
   values <- .httr2_collection(
     "https://example.test/items",
     credential,
-    .fabric_audience$fabric
+    .fabric_audience[["fabric"]]
   )
 
   expect_identical(values, list())
@@ -1509,13 +1509,13 @@ test_that("token accepts strings and validates provider results", {
     list(token = "ok")
   })
   expect_equal(
-    fabric_get_token(credential, .fabric_audience$sql),
+    fabric_get_token(credential, .fabric_audience[["sql"]]),
     "ok"
   )
   expect_error(
     fabric_get_token(
       fabric_credential(token = function() ""),
-      .fabric_audience$sql
+      .fabric_audience[["sql"]]
     ),
     "must return one non-empty bearer token",
     fixed = TRUE
@@ -1547,7 +1547,7 @@ test_that("bearer tokens reject whitespace and control characters", {
 
   valid <- "abc.DEF_ghi~+/-=="
   expect_identical(
-    fabric_get_token(fabric_credential(token = valid), .fabric_audience$fabric),
+    fabric_get_token(fabric_credential(token = valid), .fabric_audience[["fabric"]]),
     valid
   )
 })
@@ -1566,7 +1566,7 @@ test_that("every bearer-token provider is revalidated", {
 
   for (credential in providers) {
     error <- rlang::catch_cnd(
-      fabric_get_token(credential, .fabric_audience$fabric),
+      fabric_get_token(credential, .fabric_audience[["fabric"]]),
       classes = "error"
     )
     expect_match(
@@ -1583,14 +1583,14 @@ test_that("unsafe callback tokens fail before an HTTP request", {
   credential <- fabric_credential(token = function() "unsafe\nvalue")
   httr2::local_mocked_responses(function(req) {
     requests <<- requests + 1L
-    json_response(url = req$url)
+    json_response(url = req[["url"]])
   })
 
   error <- rlang::catch_cnd(
     .httr2_json(
       httr2::request("https://example.test/items"),
       credential = credential,
-      audience = .fabric_audience$fabric
+      audience = .fabric_audience[["fabric"]]
     ),
     classes = "error"
   )

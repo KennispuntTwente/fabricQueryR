@@ -52,15 +52,15 @@ fabric_test_probe_notebook <- function(
     credential,
     result_expected = TRUE
   )
-  item <- fabric_operation_result(operation, timeout = 600)$value
+  item <- fabric_operation_result(operation, timeout = 600)[["value"]]
   withr::defer(
     .httr2_perform(
-      httr2::request(paste0(base, "/items/", item$id)) |>
+      httr2::request(paste0(base, "/items/", item[["id"]])) |>
         httr2::req_method("DELETE"),
       credential = credential,
-      audience = .fabric_audience$fabric
+      audience = .fabric_audience[["fabric"]]
     ),
     envir = envir
   )
-  item$id
+  item[["id"]]
 }

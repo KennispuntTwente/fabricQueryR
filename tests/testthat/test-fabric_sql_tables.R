@@ -44,22 +44,22 @@ test_that("SQL table discovery normalizes objects and detailed columns", {
   )
 
   expect_s3_class(tables, "tbl_df")
-  expect_equal(tables$name, c("customers", "orders"))
-  expect_equal(tables$schema, rep("sales", 2L))
-  expect_equal(tables$full_name, c("sales.customers", "sales.orders"))
-  expect_equal(tables$type, rep("BASE TABLE", 2L))
-  expect_true(all(is.na(tables$definition)))
-  expect_equal(tables$columns[[1L]][[1L]]$data_type, "bigint")
-  expect_equal(tables$columns[[2L]][[2L]]$name, "amount")
-  expect_true(tables$columns[[2L]][[2L]]$nullable)
-  expect_equal(tables$columns[[2L]][[2L]]$numeric_scale, 2)
-  expect_equal(tables$raw[[2L]]$future_metadata, "kept-orders")
+  expect_equal(tables[["name"]], c("customers", "orders"))
+  expect_equal(tables[["schema"]], rep("sales", 2L))
+  expect_equal(tables[["full_name"]], c("sales.customers", "sales.orders"))
+  expect_equal(tables[["type"]], rep("BASE TABLE", 2L))
+  expect_true(all(is.na(tables[["definition"]])))
+  expect_equal(tables[["columns"]][[1L]][[1L]][["data_type"]], "bigint")
+  expect_equal(tables[["columns"]][[2L]][[2L]][["name"]], "amount")
+  expect_true(tables[["columns"]][[2L]][[2L]][["nullable"]])
+  expect_equal(tables[["columns"]][[2L]][[2L]][["numeric_scale"]], 2)
+  expect_equal(tables[["raw"]][[2L]][["future_metadata"]], "kept-orders")
   expect_named(
-    tables$raw[[2L]],
+    tables[["raw"]][[2L]],
     c("schema_name", "object_name", "object_type", "future_metadata")
   )
   expect_named(
-    tables$columns[[2L]][[2L]]$raw,
+    tables[["columns"]][[2L]][[2L]][["raw"]],
     c(
       "schema_name",
       "object_name",
@@ -76,13 +76,13 @@ test_that("SQL table discovery normalizes objects and detailed columns", {
     )
   )
   expect_length(calls, 1L)
-  expect_true(calls[[1L]]$read_only)
-  expect_true(calls[[1L]]$idempotent)
-  expect_identical(calls[[1L]]$params, list("sales"))
-  expect_identical(calls[[1L]]$backend, "adbc")
-  expect_match(calls[[1L]]$sql, "TABLE_TYPE = 'BASE TABLE'", fixed = TRUE)
+  expect_true(calls[[1L]][["read_only"]])
+  expect_true(calls[[1L]][["idempotent"]])
+  expect_identical(calls[[1L]][["params"]], list("sales"))
+  expect_identical(calls[[1L]][["backend"]], "adbc")
+  expect_match(calls[[1L]][["sql"]], "TABLE_TYPE = 'BASE TABLE'", fixed = TRUE)
   expect_match(
-    calls[[1L]]$sql,
+    calls[[1L]][["sql"]],
     "LEFT JOIN INFORMATION_SCHEMA.COLUMNS",
     fixed = TRUE
   )
@@ -117,25 +117,25 @@ test_that("SQL view discovery includes definitions without detail", {
     verbose = FALSE
   )
 
-  expect_equal(views$name, "monthly_sales")
-  expect_equal(views$schema, "reporting")
-  expect_equal(views$type, "VIEW")
-  expect_identical(views$definition, long_definition)
-  expect_gt(nchar(views$definition, type = "chars"), 4000L)
-  expect_length(views$columns[[1L]], 0L)
-  expect_equal(views$raw[[1L]]$check_option, "NONE")
+  expect_equal(views[["name"]], "monthly_sales")
+  expect_equal(views[["schema"]], "reporting")
+  expect_equal(views[["type"]], "VIEW")
+  expect_identical(views[["definition"]], long_definition)
+  expect_gt(nchar(views[["definition"]], type = "chars"), 4000L)
+  expect_length(views[["columns"]][[1L]], 0L)
+  expect_equal(views[["raw"]][[1L]][["check_option"]], "NONE")
   expect_length(calls, 1L)
-  expect_match(calls[[1L]]$sql, "INFORMATION_SCHEMA.VIEWS", fixed = TRUE)
-  expect_match(calls[[1L]]$sql, "sys.views", fixed = TRUE)
-  expect_match(calls[[1L]]$sql, "sys.sql_modules", fixed = TRUE)
-  expect_match(calls[[1L]]$sql, "m.definition", fixed = TRUE)
-  expect_false(grepl("v.VIEW_DEFINITION", calls[[1L]]$sql, fixed = TRUE))
+  expect_match(calls[[1L]][["sql"]], "INFORMATION_SCHEMA.VIEWS", fixed = TRUE)
+  expect_match(calls[[1L]][["sql"]], "sys.views", fixed = TRUE)
+  expect_match(calls[[1L]][["sql"]], "sys.sql_modules", fixed = TRUE)
+  expect_match(calls[[1L]][["sql"]], "m.definition", fixed = TRUE)
+  expect_false(grepl("v.VIEW_DEFINITION", calls[[1L]][["sql"]], fixed = TRUE))
   expect_false(grepl(
     "INFORMATION_SCHEMA.COLUMNS",
-    calls[[1L]]$sql,
+    calls[[1L]][["sql"]],
     fixed = TRUE
   ))
-  expect_null(calls[[1L]]$params)
+  expect_null(calls[[1L]][["params"]])
 })
 
 test_that("detailed SQL views retain definitions and separate schemas", {
@@ -175,21 +175,21 @@ test_that("detailed SQL views retain definitions and separate schemas", {
   )
 
   expect_equal(
-    views$full_name,
+    views[["full_name"]],
     c("archive.orders", "sales.orders", "sales.restricted")
   )
   expect_identical(
-    views$definition,
+    views[["definition"]],
     c(NA_character_, long_definition, NA_character_)
   )
-  expect_equal(lengths(views$columns), c(1L, 2L, 0L))
-  expect_equal(views$columns[[1L]][[1L]]$name, "archived_id")
+  expect_equal(lengths(views[["columns"]]), c(1L, 2L, 0L))
+  expect_equal(views[["columns"]][[1L]][[1L]][["name"]], "archived_id")
   expect_equal(
-    vapply(views$columns[[2L]], `[[`, character(1), "name"),
+    vapply(views[["columns"]][[2L]], `[[`, character(1), "name"),
     c("payload", "id")
   )
-  expect_identical(views$raw[[2L]]$view_definition, long_definition)
-  expect_equal(views$raw[[3L]]$object_name, "restricted")
+  expect_identical(views[["raw"]][[2L]][["view_definition"]], long_definition)
+  expect_equal(views[["raw"]][[3L]][["object_name"]], "restricted")
 })
 
 test_that("detailed SQL discovery uses and closes one connection per attempt", {
@@ -243,7 +243,7 @@ test_that("detailed SQL discovery uses and closes one connection per attempt", {
   }
 
   tables <- discover()
-  expect_equal(tables$columns[[1L]][[1L]]$name, "id")
+  expect_equal(tables[["columns"]][[1L]][[1L]][["name"]], "id")
   expect_identical(events, c("connect", "query", "disconnect"))
 
   events <- character()
@@ -311,26 +311,26 @@ test_that("generic SQL table reads safely quote table records", {
 
   expect_identical(result, stream)
   expect_identical(
-    queried$sql,
+    queried[["sql"]],
     paste0(
       "SELECT TOP (25) [id], [display]]name] ",
       "FROM [sales data].[orders]]archive]"
     )
   )
-  expect_identical(queried$result, "arrow_stream")
-  expect_identical(queried$backend, "adbc")
-  expect_identical(queried$database, "Analytics")
-  expect_identical(queried$timeout, 12)
-  expect_true(queried$read_only)
-  expect_true(queried$idempotent)
+  expect_identical(queried[["result"]], "arrow_stream")
+  expect_identical(queried[["backend"]], "adbc")
+  expect_identical(queried[["database"]], "Analytics")
+  expect_identical(queried[["timeout"]], 12)
+  expect_true(queried[["read_only"]])
+  expect_true(queried[["idempotent"]])
 })
 
 test_that("SQL and Warehouse reads check the owner of listed tables and views", {
   source <- warehouse_write_test_warehouse()
   other <- source
-  other$id <- "abababab-1111-4111-8111-111111111111"
+  other[["id"]] <- "abababab-1111-4111-8111-111111111111"
   elsewhere <- source
-  elsewhere$workspaceId <- "abababab-2222-4222-8222-222222222222"
+  elsewhere[["workspaceId"]] <- "abababab-2222-4222-8222-222222222222"
   reads <- 0L
   local_mocked_bindings(
     fabric_sql_require_backend = function(...) invisible(TRUE),
@@ -345,22 +345,22 @@ test_that("SQL and Warehouse reads check the owner of listed tables and views", 
     }
   )
   row <- .fabric_onelake_table_tibble(list(.fabric_onelake_table_row(
-    list(name = "Orders"), source$workspaceId, source$id, "sales", list(), NULL
+    list(name = "Orders"), source[["workspaceId"]], source[["id"]], "sales", list(), NULL
   )))
   located <- row
-  located$location <- paste0(
-    "abfss://", source$workspaceId, "@onelake.dfs.fabric.microsoft.com/",
-    source$id, "/Tables/sales/Orders"
+  located[["location"]] <- paste0(
+    "abfss://", source[["workspaceId"]], "@onelake.dfs.fabric.microsoft.com/",
+    source[["id"]], "/Tables/sales/Orders"
   )
   sql <- fabric_sql_tables(source, detail = FALSE, token = "test")
   view <- fabric_sql_views(source, detail = FALSE, token = "test")
-  dest <- FabricWarehouse$new(other)
+  dest <- FabricWarehouse[["new"]](other)
   for (table in list(row, located, sql, view)) {
     for (selection in list(table, as.list(table))) {
       before <- reads
-      expect_error(dest$sql_read_table(selection, token = "test"),
+      expect_error(dest[["sql_read_table"]](selection, token = "test"),
                    class = "fabric_onelake_table_target_conflict")
-      expect_error(dest$read_table(selection, token = "test"),
+      expect_error(dest[["read_table"]](selection, token = "test"),
                    class = "fabric_onelake_table_target_conflict")
       expect_error(fabric_sql_read_table(elsewhere, selection, token = "test"),
                    class = "fabric_onelake_table_target_conflict")
@@ -371,7 +371,7 @@ test_that("SQL and Warehouse reads check the owner of listed tables and views", 
       )
     }
   }
-  expect_identical(dest$sql_read_table("Orders", token = "test"), "SELECT * FROM [dbo].[Orders]")
+  expect_identical(dest[["sql_read_table"]]("Orders", token = "test"), "SELECT * FROM [dbo].[Orders]")
 })
 
 test_that("SQL table helpers validate before executing queries", {

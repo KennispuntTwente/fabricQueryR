@@ -41,10 +41,10 @@ fabric_test_require_delta_oracle <- function() {
 fabric_test_delta_oracle_run <- function(arguments) {
   fixture <- fabric_test_require_delta_oracle()
   output <- suppressWarnings(system2(
-    fixture$command,
+    fixture[["command"]],
     c(
       "--directory",
-      shQuote(fixture$root),
+      shQuote(fixture[["root"]]),
       "run",
       "--locked",
       "python",

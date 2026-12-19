@@ -24,7 +24,7 @@ test_that("ingestion configuration uses the documented Kusto contract", {
       )
       httr2::response(
         status_code = 200L,
-        url = req$url,
+        url = req[["url"]],
         headers = list("content-type" = "application/json"),
         body = charToRaw(jsonlite::toJSON(body, auto_unbox = TRUE))
       )
@@ -41,29 +41,29 @@ test_that("ingestion configuration uses the documented Kusto contract", {
     .now = function() as.POSIXct("2026-08-30 12:00:00", tz = "UTC")
   )
 
-  expect_equal(result$lake_folders, kql_write_test_folder)
+  expect_equal(result[["lake_folders"]], kql_write_test_folder)
   expect_equal(
-    result$storage_containers,
+    result[["storage_containers"]],
     "https://storage.test/container?sig=do-not-retain"
   )
-  expect_equal(result$max_data_size, 6442450944)
-  expect_equal(result$max_blobs, 20)
-  expect_equal(result$preferred_upload_method, "Lake")
-  expect_equal(result$refresh_interval, 3600)
+  expect_equal(result[["max_data_size"]], 6442450944)
+  expect_equal(result[["max_blobs"]], 20)
+  expect_equal(result[["preferred_upload_method"]], "Lake")
+  expect_equal(result[["refresh_interval"]], 3600)
   expect_equal(
-    result$retrieved_at,
+    result[["retrieved_at"]],
     as.POSIXct("2026-08-30 12:00:00", tz = "UTC")
   )
   expect_match(
-    captured$request$url,
+    captured[["request"]][["url"]],
     "/v1/rest/ingestion/configuration",
     fixed = TRUE
   )
-  expect_s3_class(captured$credential, "fabric_credential")
-  expect_equal(captured$audience, "https://api.kusto.windows.net/.default")
+  expect_s3_class(captured[["credential"]], "fabric_credential")
+  expect_equal(captured[["audience"]], "https://api.kusto.windows.net/.default")
   expect_false(grepl(
     "do-not-retain",
-    jsonlite::toJSON(result$raw, auto_unbox = TRUE),
+    jsonlite::toJSON(result[["raw"]], auto_unbox = TRUE),
     fixed = TRUE
   ))
 })
@@ -135,20 +135,20 @@ test_that("Eventhouse writer honors preferred Storage container staging", {
 
   expect_length(uploads, 1L)
   expect_identical(configuration_calls, 2L)
-  expect_equal(uploads[[1L]]$rows, 2L)
+  expect_equal(uploads[[1L]][["rows"]], 2L)
   expect_match(
-    uploads[[1L]]$url,
+    uploads[[1L]][["url"]],
     "/ingest/fabricqueryr-staging/storage-fixed/part-00001.parquet?",
     fixed = TRUE
   )
-  expect_match(uploads[[1L]]$url, "sig=fresh-secret", fixed = TRUE)
-  expect_false(grepl("storage-secret", uploads[[1L]]$url, fixed = TRUE))
-  expect_identical(submitted$sources, uploads[[1L]]$url)
-  expect_identical(submitted$delete_after_download, TRUE)
+  expect_match(uploads[[1L]][["url"]], "sig=fresh-secret", fixed = TRUE)
+  expect_false(grepl("storage-secret", uploads[[1L]][["url"]], fixed = TRUE))
+  expect_identical(submitted[["sources"]], uploads[[1L]][["url"]])
+  expect_identical(submitted[["delete_after_download"]], TRUE)
   expect_identical(cleanup_calls, 0L)
-  expect_false(result$staging_retained)
-  expect_false(any(grepl("storage-secret", result$staging_paths, fixed = TRUE)))
-  expect_false(grepl("storage-secret", result$staging_path, fixed = TRUE))
+  expect_false(result[["staging_retained"]])
+  expect_false(any(grepl("storage-secret", result[["staging_paths"]], fixed = TRUE)))
+  expect_false(grepl("storage-secret", result[["staging_path"]], fixed = TRUE))
 })
 
 test_that("KQL ingestion configuration validates refresh intervals", {
@@ -181,8 +181,8 @@ test_that("Eventhouse writer refreshes an expired Storage SAS and retries", {
         ),
         preferred_upload_method = "Storage"
       )
-      configuration$refresh_interval <- 3600
-      configuration$retrieved_at <- now
+      configuration[["refresh_interval"]] <- 3600
+      configuration[["retrieved_at"]] <- now
       configuration
     },
     kusto_storage_upload = function(url, source) {
@@ -214,7 +214,7 @@ test_that("Eventhouse writer refreshes an expired Storage SAS and retries", {
   expect_length(upload_urls, 2L)
   expect_match(upload_urls[[1L]], "sig=expired", fixed = TRUE)
   expect_match(upload_urls[[2L]], "sig=fresh", fixed = TRUE)
-  expect_false(grepl("sig=", result$staging_path, fixed = TRUE))
+  expect_false(grepl("sig=", result[["staging_path"]], fixed = TRUE))
 })
 
 test_that("Storage staging constructs authenticated blob requests safely", {
@@ -244,10 +244,10 @@ test_that("Storage staging constructs authenticated blob requests safely", {
     "https://account.blob.core.windows.net/ingest/safe%20path/part.parquet"
   )
   kusto_storage_upload(url, source)
-  expect_equal(request$method, "PUT")
-  expect_equal(request$headers[["x-ms-blob-type"]], "BlockBlob")
-  expect_equal(request$headers[["x-ms-version"]], "2023-11-03")
-  expect_equal(request$body$content_type, "application/vnd.apache.parquet")
+  expect_equal(request[["method"]], "PUT")
+  expect_equal(request[["headers"]][["x-ms-blob-type"]], "BlockBlob")
+  expect_equal(request[["headers"]][["x-ms-version"]], "2023-11-03")
+  expect_equal(request[["body"]][["content_type"]], "application/vnd.apache.parquet")
 
   expect_error(
     kusto_storage_validate_container("https://storage.example/no-sas"),
@@ -281,28 +281,28 @@ test_that("Storage staging block-uploads files above the Put Blob limit", {
   expect_length(requests, 4L)
   expect_true(all(vapply(
     requests[1:3],
-    function(request) grepl("&comp=block&blockid=", request$url, fixed = TRUE),
+    function(request) grepl("&comp=block&blockid=", request[["url"]], fixed = TRUE),
     logical(1)
   )))
   expect_equal(
     vapply(
       requests[1:3],
-      function(request) length(request$body$data),
+      function(request) length(request[["body"]][["data"]]),
       integer(1)
     ),
     c(3L, 3L, 1L)
   )
   commit <- requests[[4L]]
-  expect_match(commit$url, "&comp=blocklist", fixed = TRUE)
+  expect_match(commit[["url"]], "&comp=blocklist", fixed = TRUE)
   expect_equal(
-    commit$headers[["x-ms-blob-content-type"]],
+    commit[["headers"]][["x-ms-blob-content-type"]],
     "application/vnd.apache.parquet"
   )
-  expect_match(rawToChar(commit$body$data), "<BlockList>", fixed = TRUE)
+  expect_match(rawToChar(commit[["body"]][["data"]]), "<BlockList>", fixed = TRUE)
   expect_equal(
     lengths(regmatches(
-      rawToChar(commit$body$data),
-      gregexpr("<Latest>", rawToChar(commit$body$data), fixed = TRUE)
+      rawToChar(commit[["body"]][["data"]]),
+      gregexpr("<Latest>", rawToChar(commit[["body"]][["data"]]), fixed = TRUE)
     )),
     3L
   )
@@ -332,9 +332,9 @@ test_that("Eventhouse writer stages a data frame, waits, and cleans safely", {
       uploaded <<- list(
         target = target,
         data = as.data.frame(arrow::read_parquet(source)),
-        bytes = file.info(source)$size
+        bytes = file.info(source)[["size"]]
       )
-      tibble::tibble(path = target$path)
+      tibble::tibble(path = target[["path"]])
     },
     fabric_kql_ingest = function(...) {
       submitted <<- list(...)
@@ -355,7 +355,7 @@ test_that("Eventhouse writer stages a data frame, waits, and cleans safely", {
     observed_on = as.Date(c("2026-08-13", "2026-08-14"))
   )
   token <- function(audience) {
-    if (identical(audience, .fabric_audience$storage)) {
+    if (identical(audience, .fabric_audience[["storage"]])) {
       "storage-token"
     } else {
       "kusto-token"
@@ -374,40 +374,40 @@ test_that("Eventhouse writer stages a data frame, waits, and cleans safely", {
   )
 
   expect_s3_class(result, "fabric_kql_write_result")
-  expect_equal(result$rows, 2)
-  expect_equal(result$bytes, uploaded$bytes)
-  expect_equal(result$file_count, 1L)
-  expect_equal(result$columns, names(value))
-  expect_false(result$staging_retained)
+  expect_equal(result[["rows"]], 2)
+  expect_equal(result[["bytes"]], uploaded[["bytes"]])
+  expect_equal(result[["file_count"]], 1L)
+  expect_equal(result[["columns"]], names(value))
+  expect_false(result[["staging_retained"]])
   expect_equal(cleanup_calls, 1L)
-  expect_equal(uploaded$data$label, c("a", "b"))
+  expect_equal(uploaded[["data"]][["label"]], c("a", "b"))
   expect_equal(
-    uploaded$target$path,
+    uploaded[["target"]][["path"]],
     "Files/ingestion/fabricqueryr-staging/write-fixed/part-00001.parquet"
   )
   expect_equal(
-    uploaded$target$dfs_base,
+    uploaded[["target"]][["dfs_base"]],
     "https://switzerlandnorth-api.onelake.fabric.microsoft.com"
   )
   expect_equal(
-    submitted$sources,
+    submitted[["sources"]],
     paste0(
       kql_write_test_folder,
       "/fabricqueryr-staging/write-fixed/part-00001.parquet",
       ";token=storage-token"
     )
   )
-  expect_equal(submitted$format, "parquet")
-  expect_null(submitted$raw_sizes)
-  expect_gt(result$buffer_bytes, 0)
-  expect_equal(result$buffer_bytes, sum(result$part_buffer_bytes))
-  expect_equal(submitted$mapping, "RawParquet")
-  expect_equal(submitted$tags, "r-object")
-  expect_equal(submitted$ingest_if_not_exists, "batch-1")
-  expect_true(submitted$skip_batching)
-  expect_s3_class(submitted$token, "fabric_credential")
-  expect_true(status_args$wait)
-  expect_false(status_args$error_on_failure)
+  expect_equal(submitted[["format"]], "parquet")
+  expect_null(submitted[["raw_sizes"]])
+  expect_gt(result[["buffer_bytes"]], 0)
+  expect_equal(result[["buffer_bytes"]], sum(result[["part_buffer_bytes"]]))
+  expect_equal(submitted[["mapping"]], "RawParquet")
+  expect_equal(submitted[["tags"]], "r-object")
+  expect_equal(submitted[["ingest_if_not_exists"]], "batch-1")
+  expect_true(submitted[["skip_batching"]])
+  expect_s3_class(submitted[["token"]], "fabric_credential")
+  expect_true(status_args[["wait"]])
+  expect_false(status_args[["error_on_failure"]])
 })
 
 test_that("Kusto ingestion handles recover only live credentials", {
@@ -422,13 +422,13 @@ test_that("Kusto ingestion handles recover only live credentials", {
   )
 
   protected <- kusto_ingestion_credential_reference(credential)
-  weak_reference <- protected$reference
+  weak_reference <- protected[["reference"]]
   expect_identical(
     kusto_ingestion_credential(list(credential = weak_reference)),
     credential
   )
 
-  protected$key <- NULL
+  protected[["key"]] <- NULL
   gc()
   error <- rlang::catch_cnd(
     kusto_ingestion_credential(list(credential = weak_reference)),
@@ -484,15 +484,15 @@ test_that("staging cleanup adapters delete only their parent directory", {
   )))
   expect_length(calls, 3L)
   for (call in calls) {
-    expect_identical(call$target$path, "Files/.fabricQueryR/write-id")
-    expect_identical(call$target$workspace, target$workspace)
-    expect_identical(call$target$item, target$item)
-    expect_identical(call$credential, credential)
-    expect_true(call$recursive)
-    expect_true(call$is_directory)
+    expect_identical(call[["target"]][["path"]], "Files/.fabricQueryR/write-id")
+    expect_identical(call[["target"]][["workspace"]], target[["workspace"]])
+    expect_identical(call[["target"]][["item"]], target[["item"]])
+    expect_identical(call[["credential"]], credential)
+    expect_true(call[["recursive"]])
+    expect_true(call[["is_directory"]])
   }
   expect_identical(
-    target$path,
+    target[["path"]],
     "Files/.fabricQueryR/write-id/part.parquet"
   )
 
@@ -615,22 +615,22 @@ test_that("Eventhouse writer creates a missing table before upload", {
     )
   )
   expect_equal(
-    management$target$url,
+    management[["target"]][["url"]],
     "https://cluster.kusto.fabric.microsoft.com/v2/rest/query"
   )
-  expect_equal(management$target$database, "Telemetry")
+  expect_equal(management[["target"]][["database"]], "Telemetry")
   expect_equal(
-    management$command,
+    management[["command"]],
     paste0(
       ".create table ['Raw new'] (['id']:int, ['amount']:real, ",
       "['active']:bool, ['observed_on']:datetime, ['label']:string)"
     )
   )
-  expect_true(management$idempotent)
-  expect_equal(management$operation, "CreateTable")
-  expect_s3_class(management$credential, "fabric_credential")
-  expect_equal(management$deadline, now + 60)
-  expect_true(result$table_creation_requested)
+  expect_true(management[["idempotent"]])
+  expect_equal(management[["operation"]], "CreateTable")
+  expect_s3_class(management[["credential"]], "fabric_credential")
+  expect_equal(management[["deadline"]], now + 60)
+  expect_true(result[["table_creation_requested"]])
 })
 
 test_that("KQL identity writes validate the authoritative table schema", {
@@ -750,8 +750,8 @@ test_that("KQL identity writes reject schema mismatches before staging", {
 
   expect_s3_class(error, "fabric_kql_schema_error")
   expect_match(conditionMessage(error), "Data: id:int; target: ID:int")
-  expect_identical(error$data_schema, c(id = "int"))
-  expect_identical(error$table_schema, c(ID = "int"))
+  expect_identical(error[["data_schema"]], c(id = "int"))
+  expect_identical(error[["table_schema"]], c(ID = "int"))
   expect_identical(configuration_calls, 0L)
   expect_identical(upload_calls, 0L)
 })
@@ -804,9 +804,9 @@ test_that("KQL table creation accepts exact type overrides", {
 test_that("KQL infers decimal for unsigned integers beyond signed int64", {
   skip_if_not_installed("arrow")
   expected <- c("9223372036854775808", "18446744073709551615", NA_character_)
-  column <- arrow::Array$create(expected)$cast(arrow::uint64())
-  data <- arrow::Table$create(value = column)
-  expect_identical(kusto_write_column_types(data$schema, "value"), "decimal")
+  column <- arrow::Array[["create"]](expected)[["cast"]](arrow::uint64())
+  data <- arrow::Table[["create"]](value = column)
+  expect_identical(kusto_write_column_types(.fabric_arrow_member(data, "schema"), "value"), "decimal")
   expect_null(kusto_write_validate_decimal_array(column, "value"))
   path <- withr::local_tempfile(fileext = ".parquet")
   .fabric_parquet_write_stream(
@@ -817,7 +817,7 @@ test_that("KQL infers decimal for unsigned integers beyond signed int64", {
     "fabric_arrow_error"
   )
   stored <- arrow::read_parquet(path, as_data_frame = FALSE)
-  expect_identical(stored$value$cast(arrow::utf8())$as_vector(), expected)
+  expect_identical(stored[["value"]][["cast"]](arrow::utf8())[["as_vector"]](), expected)
 })
 
 test_that("KQL table creation rejects unsupported Parquet temporal mappings", {
@@ -881,7 +881,7 @@ test_that("KQL decimal validation permits exact values in wide schemas", {
     "0.000000000000000",
     NA_character_
   )
-  decimal <- arrow::Array$create(values)$cast(arrow::decimal128(38, 15))
+  decimal <- arrow::Array[["create"]](values)[["cast"]](arrow::decimal128(38, 15))
   expect_null(kusto_write_validate_decimal_array(decimal, "value"))
   expect_identical(
     nanoarrow::convert_array(
@@ -891,32 +891,32 @@ test_that("KQL decimal validation permits exact values in wide schemas", {
     values
   )
 
-  large <- arrow::Array$create(c(
+  large <- arrow::Array[["create"]](c(
     "10000000000000000000000000000000000000",
     "12345678901234567890123456789012340000"
-  ))$cast(arrow::decimal128(38, 0))
-  tiny <- arrow::Array$create(
+  ))[["cast"]](arrow::decimal128(38, 0))
+  tiny <- arrow::Array[["create"]](
     "0.00000000000000000000000000000000000001"
-  )$cast(arrow::decimal128(38, 38))
+  )[["cast"]](arrow::decimal128(38, 38))
   expect_null(kusto_write_validate_decimal_array(large, "large"))
   expect_null(kusto_write_validate_decimal_array(tiny, "tiny"))
 })
 
 test_that("KQL decimal validation checks referenced nested and dictionary values", {
   skip_if_not_installed("arrow")
-  decimal <- arrow::Array$create(c(
+  decimal <- arrow::Array[["create"]](c(
     "12345678901234567890.123456789012345",
     "1234567890123456789.123456789012345",
     NA_character_
-  ))$cast(arrow::decimal128(38, 15))
-  expect_null(kusto_write_validate_decimal_array(decimal$Slice(1L), "sliced"))
+  ))[["cast"]](arrow::decimal128(38, 15))
+  expect_null(kusto_write_validate_decimal_array(decimal[["Slice"]](1L), "sliced"))
 
-  dictionary <- arrow::DictionaryArray$create(
-    arrow::Array$create(c(1L, NA_integer_)),
+  dictionary <- arrow::DictionaryArray[["create"]](
+    arrow::Array[["create"]](c(1L, NA_integer_)),
     decimal
   )
   expect_null(kusto_write_validate_decimal_array(dictionary, "dictionary"))
-  referenced <- arrow::DictionaryArray$create(arrow::Array$create(0L), decimal)
+  referenced <- arrow::DictionaryArray[["create"]](arrow::Array[["create"]](0L), decimal)
   error <- rlang::catch_cnd(kusto_write_validate_decimal_array(
     referenced,
     "dictionary"
@@ -928,14 +928,14 @@ test_that("KQL decimal validation checks referenced nested and dictionary values
     error = TRUE
   )
 
-  struct <- arrow::StructArray$create(value = decimal)
+  struct <- arrow::StructArray[["create"]](value = decimal)
   error <- rlang::catch_cnd(kusto_write_validate_decimal_array(
     struct,
     "payload"
   ))
   expect_s3_class(error, "fabric_kql_decimal_precision_error")
-  expect_identical(error$column, "payload.value")
-  expect_null(kusto_write_validate_decimal_array(struct$Slice(1L), "payload"))
+  expect_identical(error[["column"]], "payload.value")
+  expect_null(kusto_write_validate_decimal_array(.fabric_arrow_member(struct, "Slice")(1L), "payload"))
   masked <- nanoarrow::nanoarrow_array_modify(
     nanoarrow::as_nanoarrow_array(struct),
     list(buffers = list(as.raw(6L)), null_count = 1L)
@@ -945,17 +945,17 @@ test_that("KQL decimal validation checks referenced nested and dictionary values
     "masked"
   ))
 
-  nested <- arrow::Array$create(
+  nested <- arrow::Array[["create"]](
     list("12345678901234567890.123456789012345", NULL),
     type = arrow::list_of(arrow::utf8())
-  )$cast(arrow::list_of(arrow::decimal128(38, 15)))
+  )[["cast"]](arrow::list_of(arrow::decimal128(38, 15)))
   error <- rlang::catch_cnd(kusto_write_validate_decimal_array(
     nested,
     "values"
   ))
   expect_s3_class(error, "fabric_kql_decimal_precision_error")
-  expect_identical(error$column, "values[]")
-  expect_null(kusto_write_validate_decimal_array(nested$Slice(1L), "values"))
+  expect_identical(error[["column"]], "values[]")
+  expect_null(kusto_write_validate_decimal_array(nested[["Slice"]](1L), "values"))
 })
 
 test_that("KQL writer rejects later decimal batches before creation or upload", {
@@ -968,19 +968,19 @@ test_that("KQL writer rejects later decimal batches before creation or upload", 
       "12345678901234567890.123456789012345"
     )[[index]]
     arrow::write_parquet(
-      arrow::Table$create(value = arrow::Array$create(value)$cast(type)),
+      arrow::Table[["create"]](value = arrow::Array[["create"]](value)[["cast"]](type)),
       file.path(directory, paste0(index, ".parquet"))
     )
   }
   requests <- character()
   local_mocked_bindings(.httr2_perform = function(req, ...) {
-    requests <<- c(requests, req$url)
-    if (!endsWith(req$url, "/v1/rest/ingestion/configuration")) {
+    requests <<- c(requests, req[["url"]])
+    if (!endsWith(req[["url"]], "/v1/rest/ingestion/configuration")) {
       stop("No mutation should be submitted")
     }
     httr2::response(
       status_code = 200L,
-      url = req$url,
+      url = req[["url"]],
       headers = list(`content-type` = "application/json"),
       body = charToRaw(jsonlite::toJSON(
         list(
@@ -1020,7 +1020,7 @@ test_that("KQL writer rejects later decimal batches before creation or upload", 
       )
     ))
     expect_s3_class(error, "fabric_kql_decimal_precision_error")
-    expect_identical(error$column, "value")
+    expect_identical(error[["column"]], "value")
   }
   expect_length(requests, 3L)
   expect_identical(
@@ -1041,10 +1041,10 @@ test_that("KQL writer service policy explicitly bypasses the decimal guard", {
       rlang::abort("Creation reached")
     }
   )
-  data <- arrow::Table$create(
-    value = arrow::Array$create(
+  data <- arrow::Table[["create"]](
+    value = arrow::Array[["create"]](
       "12345678901234567890.123456789012345"
-    )$cast(arrow::decimal128(38, 15))
+    )[["cast"]](arrow::decimal128(38, 15))
   )
   error <- rlang::catch_cnd(fabric_kql_write_table(
     "https://ingest-cluster.kusto.fabric.microsoft.com",
@@ -1072,19 +1072,19 @@ test_that("KQL management uses the cluster paired with the ingestion target", {
   }
   beta <- "https://beta.kusto.fabric.microsoft.com"
   expect_error(resolve(beta), class = "fabric_kql_target_conflict")
-  expect_error(resolve(beta, target$url), class = "fabric_kql_target_conflict")
+  expect_error(resolve(beta, target[["url"]]), class = "fabric_kql_target_conflict")
   other <- sales
-  other$id <- "other"
+  other[["id"]] <- "other"
   expect_error(resolve(other), class = "fabric_kql_target_conflict")
   other <- sales
-  other$ingestion_service_uri <- "https://other.example.test"
+  other[["ingestion_service_uri"]] <- "https://other.example.test"
   expect_error(resolve(other), class = "fabric_kql_target_conflict")
-  expect_identical(resolve(paste0(sales$query_service_uri, ":443/v1/rest/query"))$database, "Sales")
-  house <- list(id = "house", type = "Eventhouse", queryServiceUri = sales$query_service_uri)
+  expect_identical(resolve(paste0(sales[["query_service_uri"]], ":443/v1/rest/query"))[["database"]], "Sales")
+  house <- list(id = "house", type = "Eventhouse", queryServiceUri = sales[["query_service_uri"]])
   expect_identical(resolve(house), resolve(NULL))
   custom <- kusto_resolve_ingestion_target("https://custom.test", "Sales", "Orders")
   expect_identical(
-    kusto_write_management_target(custom$url, custom, "https://queries.test")$url,
+    kusto_write_management_target(custom[["url"]], custom, "https://queries.test")[["url"]],
     "https://queries.test/v2/rest/query"
   )
 })
@@ -1132,7 +1132,7 @@ test_that("Eventhouse writer submits bounded Parquet batches", {
     },
     onelake_reserve_staging = function(target, ...) {
       expect_length(uploads, 0L)
-      expect_identical(dirname(target$path), "Files/ingestion/fabricqueryr-staging/multi-file")
+      expect_identical(dirname(target[["path"]]), "Files/ingestion/fabricqueryr-staging/multi-file")
       reservations <<- reservations + 1L
     },
     onelake_upload_target = function(target, source, create_parents, ...) {
@@ -1140,10 +1140,10 @@ test_that("Eventhouse writer submits bounded Parquet batches", {
       expect_identical(reservations, 1L)
       uploads[[length(uploads) + 1L]] <<- list(
         path = onelake_path_url(target),
-        bytes = file.info(source)$size,
+        bytes = file.info(source)[["size"]],
         data = as.data.frame(arrow::read_parquet(source))
       )
-      tibble::tibble(path = target$path)
+      tibble::tibble(path = target[["path"]])
     },
     fabric_kql_ingest = function(...) {
       submitted <<- list(...)
@@ -1163,22 +1163,22 @@ test_that("Eventhouse writer submits bounded Parquet batches", {
     storage_token = "storage-token"
   )
 
-  expect_equal(result$file_count, 3L)
+  expect_equal(result[["file_count"]], 3L)
   expect_equal(length(uploads), 3L)
   expect_equal(
-    vapply(uploads, function(x) nrow(x$data), integer(1)),
+    vapply(uploads, function(x) nrow(x[["data"]]), integer(1)),
     c(2L, 2L, 1L)
   )
-  expect_equal(unlist(lapply(uploads, function(x) x$data$id)), 1:5)
-  expect_null(submitted$raw_sizes)
+  expect_equal(unlist(lapply(uploads, function(x) x[["data"]][["id"]])), 1:5)
+  expect_null(submitted[["raw_sizes"]])
   expect_equal(
-    submitted$sources,
-    paste0(result$staging_paths, ";token=storage-token")
+    submitted[["sources"]],
+    paste0(result[["staging_paths"]], ";token=storage-token")
   )
-  expect_length(submitted$source_ids, 3L)
-  expect_length(unique(submitted$source_ids), 3L)
-  expect_equal(result$bytes, sum(result$part_bytes))
-  expect_equal(result$buffer_bytes, sum(result$part_buffer_bytes))
+  expect_length(submitted[["source_ids"]], 3L)
+  expect_length(unique(submitted[["source_ids"]]), 3L)
+  expect_equal(result[["bytes"]], sum(result[["part_bytes"]]))
+  expect_equal(result[["buffer_bytes"]], sum(result[["part_buffer_bytes"]]))
 })
 
 test_that("invalid KQL staging and column names leave no empty table", {
@@ -1209,7 +1209,7 @@ test_that("invalid KQL staging and column names leave no empty table", {
     write(data.frame(" id " = 1L, check.names = FALSE), storage_token = "storage"),
     class = "fabric_kql_schema_error"
   )
-  configuration$max_data_size <- 1
+  configuration[["max_data_size"]] <- 1
   expect_error(write(storage_token = "storage"), class = "fabric_kql_size_error")
   expect_false(created)
 })
@@ -1270,7 +1270,7 @@ test_that("Eventhouse writer consumes an Arrow reader batch by batch", {
       emitted <<- emitted + 1L
       if (emitted <= length(batches)) batches[[emitted]] else NULL
     },
-    schema = batches[[1L]]$schema
+    schema = .fabric_arrow_member(batches[[1L]], "schema")
   )
   stream <- nanoarrow::as_nanoarrow_array_stream(reader)
   staged <- NULL
@@ -1284,7 +1284,7 @@ test_that("Eventhouse writer consumes an Arrow reader batch by batch", {
     onelake_reserve_staging = function(...) invisible(TRUE),
     onelake_upload_target = function(target, credential, source, ...) {
       staged <<- as.data.frame(arrow::read_parquet(source))
-      tibble::tibble(path = target$path)
+      tibble::tibble(path = target[["path"]])
     },
     fabric_kql_ingest = function(...) kql_write_test_ingestion(),
     fabric_kql_ingestion_status = function(...) kql_write_test_status()
@@ -1299,11 +1299,11 @@ test_that("Eventhouse writer consumes an Arrow reader batch by batch", {
     storage_token = "storage-token"
   )
 
-  expect_equal(result$rows, 5)
-  expect_true(result$staging_retained)
-  expect_equal(staged$id, 1:5)
+  expect_equal(result[["rows"]], 5)
+  expect_true(result[["staging_retained"]])
+  expect_equal(staged[["id"]], 1:5)
   expect_equal(emitted, 3L)
-  expect_null(reader$read_next_batch())
+  expect_null(reader[["read_next_batch"]]())
 })
 
 test_that("Eventhouse writer does not submit Arrow buffers as rawSize", {
@@ -1338,10 +1338,10 @@ test_that("Eventhouse writer does not submit Arrow buffers as rawSize", {
   )
 
   expect_s3_class(result, "fabric_kql_write_result")
-  expect_gt(result$buffer_bytes, 10000)
-  expect_lte(result$bytes, 10000)
+  expect_gt(result[["buffer_bytes"]], 10000)
+  expect_lte(result[["bytes"]], 10000)
   expect_identical(upload_calls, 1L)
-  expect_null(submitted$raw_sizes)
+  expect_null(submitted[["raw_sizes"]])
 })
 
 test_that("Eventhouse writer enforces the advertised total data size", {
@@ -1370,8 +1370,8 @@ test_that("Eventhouse writer enforces the advertised total data size", {
     "maxDataSize of 1 bytes",
     class = "fabric_kql_size_error"
   )
-  expect_gt(error$bytes, error$max_data_size)
-  expect_identical(error$max_data_size, 1)
+  expect_gt(error[["bytes"]], error[["max_data_size"]])
+  expect_identical(error[["max_data_size"]], 1)
   expect_equal(upload_calls, 0L)
 })
 
@@ -1423,8 +1423,8 @@ test_that("KQL writes leave an existing OneLake staging directory alone", {
     onelake_create_parents = function(...) invisible(TRUE),
     .httr2_perform = function(req, ...) {
       calls <<- c(calls, "reserve")
-      expect_identical(req$headers[["If-None-Match"]], "*")
-      expect_match(req$url, "/existing[?]resource=directory$")
+      expect_identical(req[["headers"]][["If-None-Match"]], "*")
+      expect_match(req[["url"]], "/existing[?]resource=directory$")
       stop("Already exists")
     },
     onelake_upload_target = function(...) calls <<- c(calls, "upload"),
@@ -1467,8 +1467,8 @@ test_that("an ambiguous OneLake upload reports its inspectable path", {
     ),
     class = "fabric_kql_upload_error"
   )
-  expect_true(is.na(error$staging_retained))
-  expect_match(error$staging_path, "upload-ambiguous", fixed = TRUE)
+  expect_true(is.na(error[["staging_retained"]]))
+  expect_match(error[["staging_path"]], "upload-ambiguous", fixed = TRUE)
   expect_match(conditionMessage(error), "may exist", fixed = TRUE)
 })
 
@@ -1505,8 +1505,8 @@ test_that("ambiguous submission retains the complete staging file", {
     ),
     class = "fabric_kql_write_ambiguous"
   )
-  expect_true(error$staging_retained)
-  expect_match(error$staging_path, "/Files/ingestion/", fixed = TRUE)
+  expect_true(error[["staging_retained"]])
+  expect_match(error[["staging_path"]], "/Files/ingestion/", fixed = TRUE)
   expect_equal(cleanup_calls, 0L)
 })
 
@@ -1606,7 +1606,7 @@ test_that("invalid KQL status reports retain the staged files for recovery", {
       token = "test-token", storage_token = "storage-token"
     ))
     expect_s3_class(error, "fabric_kql_write_ambiguous")
-    expect_true(error$staging_retained)
+    expect_true(error[["staging_retained"]])
     expect_false(removed)
   }
 })
@@ -1649,9 +1649,9 @@ test_that("Eventhouse writer retains its handle when the deadline is spent", {
 
   expect_s3_class(error, "fabric_kql_write_timeout")
   expect_s3_class(error, "fabric_kql_write_ambiguous")
-  expect_identical(error$ingestion, ingestion)
-  expect_identical(error$operation_id, ingestion$id)
-  expect_true(error$staging_retained)
+  expect_identical(error[["ingestion"]], ingestion)
+  expect_identical(error[["operation_id"]], ingestion[["id"]])
+  expect_true(error[["staging_retained"]])
   expect_identical(submission_calls, 1L)
   expect_identical(status_calls, 0L)
 })
@@ -1697,8 +1697,8 @@ test_that("Eventhouse writer does not submit after its deadline", {
 
   expect_s3_class(error, "fabric_kql_write_timeout")
   expect_false(inherits(error, "fabric_kql_write_ambiguous"))
-  expect_null(error$ingestion)
-  expect_true(error$staging_retained)
+  expect_null(error[["ingestion"]])
+  expect_true(error[["staging_retained"]])
   expect_identical(submission_calls, 0L)
   expect_identical(status_calls, 0L)
 })
@@ -1748,9 +1748,9 @@ test_that("Storage failures report uncertainty when deletion after download is e
       cleanup = cleanup,
       error_on_failure = FALSE
     )
-    expect_identical(submitted$delete_after_download, cleanup)
-    expect_identical(result$status$state, "Failed")
-    expect_identical(result$staging_retained, if (cleanup) NA else TRUE)
+    expect_identical(submitted[["delete_after_download"]], cleanup)
+    expect_identical(result[["status"]][["state"]], "Failed")
+    expect_identical(result[["staging_retained"]], if (cleanup) NA else TRUE)
   }
 })
 
@@ -1784,8 +1784,8 @@ test_that("confirmed failure follows the staging retention policy", {
     token = "test-token",
     storage_token = "storage-token"
   )
-  expect_equal(result$status$state, "Failed")
-  expect_false(result$staging_retained)
+  expect_equal(result[["status"]][["state"]], "Failed")
+  expect_false(result[["staging_retained"]])
   expect_equal(cleanup_calls, 1L)
 
   error <- expect_error(
@@ -1800,8 +1800,8 @@ test_that("confirmed failure follows the staging retention policy", {
     ),
     class = "fabric_kql_write_failure"
   )
-  expect_true(error$staging_retained)
-  expect_equal(error$last_status$state, "Failed")
+  expect_true(error[["staging_retained"]])
+  expect_equal(error[["last_status"]][["state"]], "Failed")
 })
 
 test_that("staging folders honor service paths and constrain overrides", {
@@ -1827,11 +1827,11 @@ test_that("staging folders honor service paths and constrain overrides", {
     item_id,
     "/Ingestion/Queue"
   )
-  configuration$lake_folders <- service_folder
+  configuration[["lake_folders"]] <- service_folder
   target <- kusto_ingestion_staging_folder(configuration)
-  expect_equal(target$workspace, workspace_id)
-  expect_equal(target$item, item_id)
-  expect_equal(target$path, "Ingestion/Queue")
+  expect_equal(target[["workspace"]], workspace_id)
+  expect_equal(target[["item"]], item_id)
+  expect_equal(target[["path"]], "Ingestion/Queue")
 
   expect_error(
     kusto_ingestion_staging_folder(
@@ -1841,7 +1841,7 @@ test_that("staging folders honor service paths and constrain overrides", {
     class = "fabric_kql_staging_configuration_error"
   )
 
-  configuration$lake_folders <- sub(
+  configuration[["lake_folders"]] <- sub(
     "/Ingestion/Queue$",
     "/Tables",
     service_folder
@@ -1897,8 +1897,8 @@ test_that("Storage multipart sources renew all SAS credentials after the last up
           ),
           preferred_upload_method = "Storage"
         )
-        config$retrieved_at <- now
-        config$refresh_interval <- 5
+        config[["retrieved_at"]] <- now
+        config[["refresh_interval"]] <- 5
         config
       },
       kusto_storage_upload = function(url, source) {
@@ -1928,15 +1928,15 @@ test_that("Storage multipart sources renew all SAS credentials after the last up
     if (change_container) {
       expect_s3_class(result, "fabric_kql_upload_error")
       expect_null(submitted)
-      expect_identical(result$staging_retained, TRUE)
+      expect_identical(result[["staging_retained"]], TRUE)
     } else {
       expect_equal(calls, 4L)
       expect_identical(
-        grepl("sig=4", submitted$sources, fixed = TRUE),
+        grepl("sig=4", submitted[["sources"]], fixed = TRUE),
         c(TRUE, TRUE)
       )
       expect_identical(
-        sub("[?].*", "", submitted$sources),
+        sub("[?].*", "", submitted[["sources"]]),
         sub("[?].*", "", uploads)
       )
     }
@@ -1974,7 +1974,7 @@ test_that("Storage ingestion reports unknown disposition after ambiguous or mixe
           )
         }
         status <- kql_write_test_status()
-        status$state <- "Failed"
+        status[["state"]] <- "Failed"
         status
       },
       kusto_remove_staging = function(...) {
@@ -2004,7 +2004,7 @@ test_that("Storage ingestion reports unknown disposition after ambiguous or mixe
     } else {
       expect_output(print(result), "unknown")
     }
-    expect_identical(result$staging_retained, NA)
+    expect_identical(result[["staging_retained"]], NA)
     expect_identical(deleted, 0L)
   }
 })

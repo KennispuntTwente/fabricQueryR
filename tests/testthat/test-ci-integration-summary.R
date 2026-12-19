@@ -58,24 +58,24 @@ test_that("CI runner exit status enforces required execution", {
       error_on_status = FALSE
     )
     expect_identical(
-      result$status,
+      result[["status"]],
       if (scenario %in% c("optional", "pass")) 0L else 1L,
-      info = paste(result$stdout, result$stderr)
+      info = paste(result[["stdout"]], result[["stderr"]])
     )
     if (scenario %in% c("required", "configured")) {
-      expect_match(result$stderr, "executed zero tests", fixed = TRUE)
+      expect_match(result[["stderr"]], "executed zero tests", fixed = TRUE)
     }
     if (scenario == "optional") {
       expect_match(
-        result$stdout,
+        result[["stdout"]],
         "Optional Fabric integration lane unavailable",
         fixed = TRUE
       )
     }
     if (scenario == "redacted") {
-      expect_match(result$stdout, "Fabric error details", fixed = TRUE)
+      expect_match(result[["stdout"]], "Fabric error details", fixed = TRUE)
       expect_match(
-        result$stderr,
+        result[["stderr"]],
         "Fabric integration tests failed",
         fixed = TRUE
       )
@@ -98,28 +98,28 @@ test_that("CI distinguishes skipped integration tests from executed coverage", {
     failed = c(0L, 0L),
     error = c(FALSE, FALSE)
   )
-  summary <- env$fabric_ci_integration_summary(rows, "functions")
-  expect_identical(summary$status, "NOT EXERCISED")
-  expect_contains(summary$markdown, "- Skipped: scalar function")
-  rows$passed[1L] <- 1L
+  summary <- env[["fabric_ci_integration_summary"]](rows, "functions")
+  expect_identical(summary[["status"]], "NOT EXERCISED")
+  expect_contains(summary[["markdown"]], "- Skipped: scalar function")
+  rows[["passed"]][1L] <- 1L
   expect_identical(
-    env$fabric_ci_integration_summary(rows, "functions")$status,
+    env[["fabric_ci_integration_summary"]](rows, "functions")[["status"]],
     "NOT EXERCISED"
   )
-  rows$skipped[1L] <- FALSE
+  rows[["skipped"]][1L] <- FALSE
   expect_identical(
-    env$fabric_ci_integration_summary(rows, "functions")$status,
+    env[["fabric_ci_integration_summary"]](rows, "functions")[["status"]],
     "PARTIALLY EXERCISED"
   )
-  rows$skipped[2L] <- FALSE
-  rows$passed[2L] <- 1L
+  rows[["skipped"]][2L] <- FALSE
+  rows[["passed"]][2L] <- 1L
   expect_identical(
-    env$fabric_ci_integration_summary(rows, "functions")$status,
+    env[["fabric_ci_integration_summary"]](rows, "functions")[["status"]],
     "EXERCISED"
   )
-  rows$error[2L] <- TRUE
+  rows[["error"]][2L] <- TRUE
   expect_identical(
-    env$fabric_ci_integration_summary(rows, "functions")$status,
+    env[["fabric_ci_integration_summary"]](rows, "functions")[["status"]],
     "FAILED"
   )
 })
@@ -139,19 +139,19 @@ test_that("CI credentials renew expired tokens and recover through nested provid
   local_mocked_bindings(
     get_azure_token = function(...) {
       acquisitions <<- acquisitions + 1L
-      expect_identical(list(...)$auth_type, "client_credentials")
+      expect_identical(list(...)[["auth_type"]], "client_credentials")
       acquired
     },
     .package = "AzureAuth"
   )
   withr::local_options(
-    fabricQueryR.integration_token_provider = env$fabric_ci_token_provider()
+    fabricQueryR.integration_token_provider = env[["fabric_ci_token_provider"]]()
   )
   provider <- fabric_test_token_provider()
-  expect_identical(provider(.fabric_audience$fabric), "azure-token")
-  acquired$valid <- FALSE
-  expect_identical(provider(.fabric_audience$fabric), "azure-token-refreshed")
-  expect_identical(acquired$refreshes, 1L)
+  expect_identical(provider(.fabric_audience[["fabric"]]), "azure-token")
+  acquired[["valid"]] <- FALSE
+  expect_identical(provider(.fabric_audience[["fabric"]]), "azure-token-refreshed")
+  expect_identical(acquired[["refreshes"]], 1L)
 
   requests <- 0L
   httr2::local_mocked_responses(function(req) {
@@ -159,11 +159,11 @@ test_that("CI credentials renew expired tokens and recover through nested provid
     json_response(
       status = if (requests == 1L) 401L else 200L,
       body = list(value = list()),
-      url = req$url
+      url = req[["url"]]
     )
   })
   expect_identical(fabric_workspaces(token = provider), list())
   expect_identical(requests, 2L)
-  expect_identical(acquired$refreshes, 2L)
+  expect_identical(acquired[["refreshes"]], 2L)
   expect_identical(acquisitions, 1L)
 })

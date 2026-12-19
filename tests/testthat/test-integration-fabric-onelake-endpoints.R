@@ -7,25 +7,25 @@ test_that("refreshed discovery objects retain their workspace OneLake endpoint",
     prefer_workspace_endpoints = TRUE,
     token = provider
   )
-  workspace <- Filter(function(x) x$id == manifest$workspace_id, workspaces)[[
+  workspace <- Filter(function(x) x[["id"]] == manifest[["workspace_id"]], workspaces)[[
     1L
   ]]
   item <- fabric_item(
     workspace,
-    manifest$items$TestLakehouse$id,
+    manifest[["items"]][["TestLakehouse"]][["id"]],
     token = provider
   )
-  fresh <- item$details()
+  fresh <- item[["details"]]()
   expect_identical(
-    fresh$workspaceOneLakeDfsEndpoint,
-    item$workspaceOneLakeDfsEndpoint
+    fresh[["workspaceOneLakeDfsEndpoint"]],
+    item[["workspaceOneLakeDfsEndpoint"]]
   )
-  expect_identical(fresh$workspaceDisplayName, workspace$displayName)
+  expect_identical(fresh[["workspaceDisplayName"]], workspace[["displayName"]])
   expect_identical(
-    onelake_resolve_target(NULL, fresh)$dfs_base,
-    workspace$oneLakeEndpoints$dfsEndpoint
+    onelake_resolve_target(NULL, fresh)[["dfs_base"]],
+    workspace[["oneLakeEndpoints"]][["dfsEndpoint"]]
   )
-  expect_s3_class(fresh$onelake_list("Files"), "tbl_df")
+  expect_s3_class(fresh[["onelake_list"]]("Files"), "tbl_df")
 })
 
 test_that("Delta reads use global and regional generic OneLake endpoints", {
@@ -37,17 +37,17 @@ test_that("Delta reads use global and regional generic OneLake endpoints", {
     "westeurope-api.onelake.fabric.microsoft.com"
   )) {
     rows <- fabric_onelake_read_delta_table(
-      table_path = lakehouse$tables$basic,
-      workspace_name = manifest$workspace_id,
-      lakehouse_name = lakehouse$id,
-      schema = lakehouse$schema,
+      table_path = lakehouse[["tables"]][["basic"]],
+      workspace_name = manifest[["workspace_id"]],
+      lakehouse_name = lakehouse[["id"]],
+      schema = lakehouse[["schema"]],
       columns = c("id", "name"),
       dfs_base = paste0("https://", host),
       token = fabric_test_token_provider(),
       verbose = FALSE
     )
-    rows <- rows[order(rows$id), ]
-    expect_equal(rows$id, 1:3, info = host)
-    expect_identical(rows$name, c("alpha", "beta", "gamma"), info = host)
+    rows <- rows[order(rows[["id"]]), ]
+    expect_equal(rows[["id"]], 1:3, info = host)
+    expect_identical(rows[["name"]], c("alpha", "beta", "gamma"), info = host)
   }
 })

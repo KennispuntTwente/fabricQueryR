@@ -5,13 +5,13 @@
 livy_test_lakehouse <- function(manifest, lakehouse, auth) {
   # Skip endpoint enrichment so these calls depend on the supplied URL.
   fabric_item(
-    manifest$workspace_id,
-    lakehouse$id,
+    manifest[["workspace_id"]],
+    lakehouse[["id"]],
     type = "Lakehouse",
     detail = FALSE,
-    tenant_id = auth$tenant_id,
-    client_id = auth$client_id,
-    auth_args = auth$auth_args
+    tenant_id = auth[["tenant_id"]],
+    client_id = auth[["client_id"]],
+    auth_args = auth[["auth_args"]]
   )
 }
 
@@ -20,36 +20,36 @@ test_that("Livy SQL timestamps preserve instants in non-UTC sessions", {
   lakehouse <- fabric_test_manifest_item(manifest, "TestLakehouse")
   auth <- fabric_test_azure_auth_config()
   item <- livy_test_lakehouse(manifest, lakehouse, auth)
-  session <- item$livy_session(
-    livy_url = lakehouse$livy_url,
+  session <- item[["livy_session"]](
+    livy_url = lakehouse[["livy_url"]],
     conf = list("spark.sql.session.timeZone" = "Europe/Amsterdam"),
     verbose = FALSE
   )
-  on.exit(try(session$close(), silent = TRUE), add = TRUE)
-  session$wait(timeout = 900, poll_interval = 5)
-  expect_identical(session$reset_timeout(), session)
-  window_statement <- session$submit(
+  on.exit(try(session[["close"]](), silent = TRUE), add = TRUE)
+  session[["wait"]](timeout = 900, poll_interval = 5)
+  expect_identical(session[["reset_timeout"]](), session)
+  window_statement <- session[["submit"]](
     "print('ABCDEFGHIJKLMNOPQRSTUVWXYZ')",
     kind = "pyspark"
   )
-  window_statement$wait(timeout = 300, poll_interval = 2)
+  window_statement[["wait"]](timeout = 300, poll_interval = 2)
   expect_identical(
     paste(
-      window_statement$result(from = 4L, size = 8L)$output$parsed,
+      window_statement[["result"]](from = 4L, size = 8L)[["output"]][["parsed"]],
       collapse = ""
     ),
     "EFGHIJKL"
   )
-  result <- session$run(
+  result <- session[["run"]](
     "SELECT TIMESTAMP '2026-09-07 12:30:00+02:00' AS zoned",
     kind = "sql",
     timeout = 300
   )
   expect_equal(
-    unname(result$output$parsed$zoned),
+    unname(result[["output"]][["parsed"]][["zoned"]]),
     as.POSIXct("2026-09-07 10:30:00", tz = "UTC")
   )
-  binary <- session$run(
+  binary <- session[["run"]](
     paste(
       "SELECT X'00FF80' AS bytes, X'' AS empty_bytes,",
       "CAST(NULL AS BINARY) AS missing_bytes"
@@ -57,36 +57,36 @@ test_that("Livy SQL timestamps preserve instants in non-UTC sessions", {
     kind = "sql",
     timeout = 300
   )
-  expect_identical(binary$output$parsed$bytes, list(as.raw(c(0, 255, 128))))
-  expect_identical(binary$output$parsed$empty_bytes, list(raw()))
-  expect_identical(binary$output$parsed$missing_bytes, list(NULL))
-  count <- session$run(
+  expect_identical(binary[["output"]][["parsed"]][["bytes"]], list(as.raw(c(0, 255, 128))))
+  expect_identical(binary[["output"]][["parsed"]][["empty_bytes"]], list(raw()))
+  expect_identical(binary[["output"]][["parsed"]][["missing_bytes"]], list(NULL))
+  count <- session[["run"]](
     "SELECT COUNT(*) AS n FROM range(1001)",
     kind = "sql",
     timeout = 300
   )
-  expect_equal(as.numeric(count$output$parsed$n), 1001)
+  expect_equal(as.numeric(count[["output"]][["parsed"]][["n"]]), 1001)
   rows <- tryCatch(
-    session$run("SELECT * FROM range(1001)", kind = "sql", timeout = 300),
+    session[["run"]]("SELECT * FROM range(1001)", kind = "sql", timeout = 300),
     error = identity
   )
   if (inherits(rows, "fabric_livy_partial_error")) {
-    expect_gt(nrow(rows$partial_data), 0L)
-    expect_lt(nrow(rows$partial_data), 1001L)
+    expect_gt(nrow(rows[["partial_data"]]), 0L)
+    expect_lt(nrow(rows[["partial_data"]]), 1001L)
   } else {
-    expect_equal(nrow(rows$output$parsed), 1001L)
+    expect_equal(nrow(rows[["output"]][["parsed"]]), 1001L)
   }
 })
 
 test_that("fabric_livy_query executes Spark and returns its output", {
   manifest <- fabric_test_manifest()
-  lakehouse <- manifest$items$TestLakehouse
+  lakehouse <- manifest[["items"]][["TestLakehouse"]]
   environment <- fabric_test_manifest_item(manifest, "TestEnvironment")
   table_name <- fabric_test_spark_table(manifest, lakehouse)
   auth <- fabric_test_azure_auth_config()
 
   result <- expect_no_warning(fabric_livy_query(
-    livy_url = lakehouse$livy_url,
+    livy_url = lakehouse[["livy_url"]],
     code = sprintf(
       paste0(
         'row_count = spark.sql("SELECT COUNT(*) FROM %s").first()[0]\n',
@@ -97,40 +97,40 @@ test_that("fabric_livy_query executes Spark and returns its output", {
       table_name
     ),
     kind = "pyspark",
-    tenant_id = auth$tenant_id,
-    client_id = auth$client_id,
-    auth_args = auth$auth_args,
-    environment_id = environment$id,
+    tenant_id = auth[["tenant_id"]],
+    client_id = auth[["client_id"]],
+    auth_args = auth[["auth_args"]],
+    environment_id = environment[["id"]],
     conf = list("spark.sql.shuffle.partitions" = "2"),
     verbose = FALSE
   ))
 
-  expect_equal(result$state, "available")
-  expect_equal(result$output$status, "ok")
+  expect_equal(result[["state"]], "available")
+  expect_equal(result[["output"]][["status"]], "ok")
   expect_match(
-    paste(result$output$parsed, collapse = "\n"),
+    paste(result[["output"]][["parsed"]], collapse = "\n"),
     "FABRICQUERYR_ROW_COUNT=3",
     fixed = TRUE
   )
   expect_match(
-    paste(result$output$parsed, collapse = "\n"),
+    paste(result[["output"]][["parsed"]], collapse = "\n"),
     "FABRICQUERYR_SHUFFLE_PARTITIONS=2",
     fixed = TRUE
   )
-  expect_true(is.finite(result$duration_sec))
-  expect_gte(result$duration_sec, 0)
-  expect_length(result$id, 1L)
-  expect_true(is.numeric(result$id))
-  expect_gt(result$id, -1L)
-  expect_s3_class(result$started_local, "POSIXct")
-  expect_s3_class(result$completed_local, "POSIXct")
-  expect_gte(result$completed_local, result$started_local)
+  expect_true(is.finite(result[["duration_sec"]]))
+  expect_gte(result[["duration_sec"]], 0)
+  expect_length(result[["id"]], 1L)
+  expect_true(is.numeric(result[["id"]]))
+  expect_gt(result[["id"]], -1L)
+  expect_s3_class(result[["started_local"]], "POSIXct")
+  expect_s3_class(result[["completed_local"]], "POSIXct")
+  expect_gte(result[["completed_local"]], result[["started_local"]])
   expect_match(
-    result$url,
-    sprintf("/statements/%s$", result$id)
+    result[["url"]],
+    sprintf("/statements/%s$", result[["id"]])
   )
-  expect_true("text/plain" %in% names(result$output$data))
-  expect_true(is.numeric(result$output$execution_count))
+  expect_true("text/plain" %in% names(result[["output"]][["data"]]))
+  expect_true(is.numeric(result[["output"]][["execution_count"]]))
 })
 
 test_that("FabricLivySession shares state and preserves statement failures", {
@@ -138,89 +138,89 @@ test_that("FabricLivySession shares state and preserves statement failures", {
   lakehouse <- fabric_test_manifest_item(manifest, "TestLakehouse")
   auth <- fabric_test_azure_auth_config()
   discovered <- fabric_lakehouses(
-    manifest$workspace_id,
-    tenant_id = auth$tenant_id,
-    client_id = auth$client_id,
-    auth_args = auth$auth_args
+    manifest[["workspace_id"]],
+    tenant_id = auth[["tenant_id"]],
+    client_id = auth[["client_id"]],
+    auth_args = auth[["auth_args"]]
   )
   selected <- Filter(
-    function(item) identical(item$id, lakehouse$id),
+    function(item) identical(item[["id"]], lakehouse[["id"]]),
     discovered
   )
   expect_length(selected, 1L)
-  session <- selected[[1L]]$livy_session(
+  session <- selected[[1L]][["livy_session"]](
     name = "fabricqueryr-integration-session",
     tags = list(test = "multiple-statements"),
     conf = list("spark.sql.shuffle.partitions" = "2"),
     verbose = FALSE
   )
-  on.exit(try(session$close(), silent = TRUE), add = TRUE)
-  session$wait(timeout = 900, poll_interval = 5)
+  on.exit(try(session[["close"]](), silent = TRUE), add = TRUE)
+  session[["wait"]](timeout = 900, poll_interval = 5)
 
-  pending <- session$submit(
+  pending <- session[["submit"]](
     "fabricqueryr_shared_value = 40",
     kind = "pyspark"
   )
   # The statement may finish before the session status request arrives.
-  expect_contains(c("busy", "idle"), session$status()$state)
-  pending$wait(timeout = 300, poll_interval = 2)
-  assignment <- pending$result()
-  expect_equal(assignment$output$status, "ok")
-  session$wait(timeout = 300, poll_interval = 2)
-  again <- session$run("print(fabricqueryr_shared_value)", kind = "pyspark")
-  expect_match(paste(again$output$parsed, collapse = "\n"), "40")
+  expect_contains(c("busy", "idle"), session[["status"]]()[["state"]])
+  pending[["wait"]](timeout = 300, poll_interval = 2)
+  assignment <- pending[["result"]]()
+  expect_equal(assignment[["output"]][["status"]], "ok")
+  session[["wait"]](timeout = 300, poll_interval = 2)
+  again <- session[["run"]]("print(fabricqueryr_shared_value)", kind = "pyspark")
+  expect_match(paste(again[["output"]][["parsed"]], collapse = "\n"), "40")
 
   recovered <- fabric_livy_session_attach(
-    lakehouse$livy_url,
-    toupper(session$id),
-    tenant_id = auth$tenant_id,
-    client_id = auth$client_id,
-    auth_args = auth$auth_args,
+    lakehouse[["livy_url"]],
+    toupper(session[["id"]]),
+    tenant_id = auth[["tenant_id"]],
+    client_id = auth[["client_id"]],
+    auth_args = auth[["auth_args"]],
     verbose = FALSE
   )
-  on.exit(try(recovered$close(), silent = TRUE), add = TRUE)
-  expect_identical(recovered$id, session$id)
+  on.exit(try(recovered[["close"]](), silent = TRUE), add = TRUE)
+  expect_identical(recovered[["id"]], session[["id"]])
 
-  reused <- recovered$run(
+  reused <- recovered[["run"]](
     "print('FABRICQUERYR_SHARED_VALUE=' + str(fabricqueryr_shared_value + 2))",
     kind = "pyspark",
     timeout = 300,
     poll_interval = 2
   )
   expect_match(
-    paste(reused$output$parsed, collapse = "\n"),
+    paste(reused[["output"]][["parsed"]], collapse = "\n"),
     "FABRICQUERYR_SHARED_VALUE=42",
     fixed = TRUE
   )
 
-  sql_null <- session$run(
+  sql_null <- session[["run"]](
     "SELECT 'value' AS present, CAST(NULL AS STRING) AS missing",
     kind = "sql",
     timeout = 300,
     poll_interval = 2
   )
-  expect_contains(names(sql_null$output$data), "application/json")
-  expect_identical(sql_null$output$parsed$present, "value")
-  expect_identical(sql_null$output$parsed$missing, NA_character_)
+  expect_contains(names(sql_null[["output"]][["data"]]), "application/json")
+  expect_identical(sql_null[["output"]][["parsed"]][["present"]], "value")
+  expect_identical(sql_null[["output"]][["parsed"]][["missing"]], NA_character_)
   expect_null(
-    sql_null$output$data[["application/json"]]$data[[1L]][[2L]]
+    sql_null[["output"]][["data"]][["application/json"]][["data"]][[1L]][[2L]]
   )
   for (query in c(
     "SELECT 1 AS id, 2 AS id",
     "SELECT * FROM (SELECT 1 AS id) a CROSS JOIN (SELECT 2 AS id) b"
   )) {
-    duplicate <- session$run(
+    duplicate <- session[["run"]](
       query,
       kind = "sql",
       timeout = 300,
       poll_interval = 2
     )
-    expect_identical(names(duplicate$output$parsed), c("id", "id...1"))
-    expect_identical(duplicate$output$parsed[[1L]], 1L)
-    expect_identical(duplicate$output$parsed[[2L]], 2L)
+    expect_identical(names(duplicate[["output"]][["parsed"]]), c("id", "id...1"))
+    expect_identical(duplicate[["output"]][["parsed"]][[1L]], 1L)
+    expect_identical(duplicate[["output"]][["parsed"]][[2L]], 2L)
     expect_identical(
       vapply(
-        attr(duplicate$output$parsed, "spark_schema"),
+        attr(duplicate[["output"]][["parsed"]], "spark_schema"),
         `[[`,
         character(1),
         "name"
@@ -229,7 +229,7 @@ test_that("FabricLivySession shares state and preserves statement failures", {
     )
   }
 
-  exact_numbers <- session$run(
+  exact_numbers <- session[["run"]](
     paste(
       "SELECT CAST(1000000000000001 AS BIGINT) AS id,",
       "CAST(1.2345678901234567 AS DOUBLE) AS ratio"
@@ -238,10 +238,10 @@ test_that("FabricLivySession shares state and preserves statement failures", {
     timeout = 300,
     poll_interval = 2
   )
-  expect_identical(exact_numbers$output$parsed$id, "1000000000000001")
-  expect_identical(exact_numbers$output$parsed$ratio, 1.2345678901234567)
+  expect_identical(exact_numbers[["output"]][["parsed"]][["id"]], "1000000000000001")
+  expect_identical(exact_numbers[["output"]][["parsed"]][["ratio"]], 1.2345678901234567)
 
-  generic_numbers <- session$run(
+  generic_numbers <- session[["run"]](
     paste(
       "import math, sys",
       "fabricqueryr_precise_values = [",
@@ -258,27 +258,27 @@ test_that("FabricLivySession shares state and preserves statement failures", {
     timeout = 300,
     poll_interval = 2
   )
-  expect_identical(generic_numbers$output$status, "ok")
-  expect_contains(names(generic_numbers$output$data), "application/json")
+  expect_identical(generic_numbers[["output"]][["status"]], "ok")
+  expect_contains(names(generic_numbers[["output"]][["data"]]), "application/json")
   expect_identical(
-    generic_numbers$output$parsed,
+    generic_numbers[["output"]][["parsed"]],
     c(
       pi,
       1 / 3,
-      1 - .Machine$double.eps / 2,
-      1 + .Machine$double.eps,
+      1 - .Machine[["double.eps"]] / 2,
+      1 + .Machine[["double.eps"]],
       2^53 - 1,
       2^53 + 2,
       1.2345678901234567e-100,
       1.2345678901234567e100,
-      .Machine$double.xmin,
-      .Machine$double.xmin * (1 - .Machine$double.eps),
-      .Machine$double.xmin * .Machine$double.eps,
-      .Machine$double.xmax
+      .Machine[["double.xmin"]],
+      .Machine[["double.xmin"]] * (1 - .Machine[["double.eps"]]),
+      .Machine[["double.xmin"]] * .Machine[["double.eps"]],
+      .Machine[["double.xmax"]]
     )
   )
 
-  nested_decimal <- session$run(
+  nested_decimal <- session[["run"]](
     paste(
       "SELECT array(d, CAST(NULL AS DECIMAL(38,15))) AS a,",
       "map('value', d) AS m, named_struct('value', d) AS s",
@@ -290,75 +290,75 @@ test_that("FabricLivySession shares state and preserves statement failures", {
   )
   expected_decimal <- "123456.125"
   expect_identical(
-    nested_decimal$output$parsed$a[[1]],
+    nested_decimal[["output"]][["parsed"]][["a"]][[1]],
     list(expected_decimal, NULL)
   )
-  expect_identical(nested_decimal$output$parsed$m[[1]]$value, expected_decimal)
+  expect_identical(nested_decimal[["output"]][["parsed"]][["m"]][[1]][["value"]], expected_decimal)
   expect_identical(
-    nested_decimal$output$parsed$s[[1]]$values[[1]],
+    nested_decimal[["output"]][["parsed"]][["s"]][[1]][["values"]][[1]],
     expected_decimal
   )
 
-  scala <- session$run(
+  scala <- session[["run"]](
     "println(\"FABRICQUERYR_SCALA_OK\")",
     kind = "spark",
     timeout = 300,
     poll_interval = 2
   )
-  expect_equal(scala$output$status, "ok")
+  expect_equal(scala[["output"]][["status"]], "ok")
   expect_match(
-    paste(scala$output$parsed, collapse = "\n"),
+    paste(scala[["output"]][["parsed"]], collapse = "\n"),
     "FABRICQUERYR_SCALA_OK",
     fixed = TRUE
   )
 
-  sparkr <- session$run(
+  sparkr <- session[["run"]](
     "cat(\"FABRICQUERYR_SPARKR_OK\\n\")",
     kind = "sparkr",
     timeout = 300,
     poll_interval = 2
   )
-  expect_equal(sparkr$output$status, "ok")
+  expect_equal(sparkr[["output"]][["status"]], "ok")
   expect_match(
-    paste(sparkr$output$parsed, collapse = "\n"),
+    paste(sparkr[["output"]][["parsed"]], collapse = "\n"),
     "FABRICQUERYR_SPARKR_OK",
     fixed = TRUE
   )
 
-  sql <- session$run(
+  sql <- session[["run"]](
     "SELECT 42 AS fabricqueryr_sql_value",
     kind = "sql",
     timeout = 300,
     poll_interval = 2
   )
-  expect_equal(sql$output$status, "ok")
-  expect_gt(length(sql$output$data), 0L)
-  expect_s3_class(sql$output$parsed, "tbl_df")
-  expect_equal(nrow(sql$output$parsed), 1L)
-  expect_equal(as.character(sql$output$parsed[[1L]][[1L]]), "42")
+  expect_equal(sql[["output"]][["status"]], "ok")
+  expect_gt(length(sql[["output"]][["data"]]), 0L)
+  expect_s3_class(sql[["output"]][["parsed"]], "tbl_df")
+  expect_equal(nrow(sql[["output"]][["parsed"]]), 1L)
+  expect_equal(as.character(sql[["output"]][["parsed"]][[1L]][[1L]]), "42")
   expect_match(
-    jsonlite::toJSON(sql$output$data, auto_unbox = TRUE),
+    jsonlite::toJSON(sql[["output"]][["data"]], auto_unbox = TRUE),
     "fabricqueryr_sql_value",
     fixed = TRUE
   )
   expect_match(
-    jsonlite::toJSON(sql$output$data, auto_unbox = TRUE),
+    jsonlite::toJSON(sql[["output"]][["data"]], auto_unbox = TRUE),
     "42",
     fixed = TRUE
   )
 
-  bigint <- session$run(
+  bigint <- session[["run"]](
     "SELECT CAST(9007199254740993 AS BIGINT) AS fabricqueryr_bigint",
     kind = "sql",
     timeout = 300,
     poll_interval = 2
   )
   expect_identical(
-    bigint$output$parsed$fabricqueryr_bigint,
+    bigint[["output"]][["parsed"]][["fabricqueryr_bigint"]],
     "9007199254740993"
   )
 
-  integer_boundaries <- session$run(
+  integer_boundaries <- session[["run"]](
     paste0(
       "SELECT stack(3, CAST(-2147483648 AS INT), ",
       "CAST(2147483647 AS INT), CAST(NULL AS INT)) ",
@@ -369,11 +369,11 @@ test_that("FabricLivySession shares state and preserves statement failures", {
     poll_interval = 2
   )
   expect_identical(
-    integer_boundaries$output$parsed$fabricqueryr_int,
+    integer_boundaries[["output"]][["parsed"]][["fabricqueryr_int"]],
     c(-2147483648, 2147483647, NA_real_)
   )
 
-  special_values <- session$run(
+  special_values <- session[["run"]](
     paste0(
       "SELECT CAST('NaN' AS DOUBLE) AS nan_value, ",
       "TIMESTAMP_NTZ '2026-08-10 12:30:01.125' AS local_at"
@@ -384,55 +384,55 @@ test_that("FabricLivySession shares state and preserves statement failures", {
   )
   # Fabric serializes non-finite SQL doubles as JSON null. Preserve the typed
   # missing value instead of guessing whether the source was NaN or SQL NULL
-  wire_values <- special_values$output$data[["application/json"]]$data
+  wire_values <- special_values[["output"]][["data"]][["application/json"]][["data"]]
   expect_null(wire_values[[1L]][[1L]])
-  expect_identical(special_values$output$parsed$nan_value, NA_real_)
+  expect_identical(special_values[["output"]][["parsed"]][["nan_value"]], NA_real_)
   expect_identical(
-    special_values$output$parsed$local_at,
+    special_values[["output"]][["parsed"]][["local_at"]],
     "2026-08-10 12:30:01.125"
   )
 
-  statements <- session$statements()
+  statements <- session[["statements"]]()
   expect_identical(
-    statements$total_statements,
-    length(statements$statements)
+    statements[["total_statements"]],
+    length(statements[["statements"]])
   )
   statement_ids <- vapply(
-    statements$statements,
+    statements[["statements"]],
     `[[`,
     integer(1),
     "id"
   )
-  expect_true(all(c(assignment$id, reused$id, sql$id) %in% statement_ids))
+  expect_true(all(c(assignment[["id"]], reused[["id"]], sql[["id"]]) %in% statement_ids))
 
-  failed <- session$submit(
+  failed <- session[["submit"]](
     "raise RuntimeError('FABRICQUERYR_INTENTIONAL_STATEMENT_FAILURE')",
     kind = "pyspark"
   )
   error <- expect_error(
-    failed$wait(timeout = 300, poll_interval = 2),
+    failed[["wait"]](timeout = 300, poll_interval = 2),
     class = "fabric_livy_statement_error"
   )
   expect_match(
     paste(
       conditionMessage(error),
-      error$output$evalue %||% "",
-      error$traceback,
+      error[["output"]][["evalue"]] %||% "",
+      error[["traceback"]],
       collapse = "\n"
     ),
     "FABRICQUERYR_INTENTIONAL_STATEMENT_FAILURE",
     fixed = TRUE
   )
-  raw_failure <- failed$result(
+  raw_failure <- failed[["result"]](
     refresh = FALSE,
     error_on_failure = FALSE
   )
-  expect_equal(raw_failure$output$status, "error")
-  expect_gt(length(raw_failure$output$traceback), 0L)
+  expect_equal(raw_failure[["output"]][["status"]], "error")
+  expect_gt(length(raw_failure[["output"]][["traceback"]]), 0L)
 
-  expect_true(session$close())
-  expect_true(session$closed)
-  expect_false(session$close())
+  expect_true(session[["close"]]())
+  expect_true(session[["closed"]])
+  expect_false(session[["close"]]())
 })
 
 test_that("generic Livy JSON preserves mixed scalar values", {
@@ -440,16 +440,16 @@ test_that("generic Livy JSON preserves mixed scalar values", {
   lakehouse <- fabric_test_manifest_item(manifest, "TestLakehouse")
   auth <- fabric_test_azure_auth_config()
   session <- fabric_livy_session(
-    lakehouse$livy_url,
+    lakehouse[["livy_url"]],
     name = "fabricqueryr-numeric-mixed-regression",
-    tenant_id = auth$tenant_id,
-    client_id = auth$client_id,
-    auth_args = auth$auth_args,
+    tenant_id = auth[["tenant_id"]],
+    client_id = auth[["client_id"]],
+    auth_args = auth[["auth_args"]],
     verbose = FALSE
   )
-  on.exit(try(session$close(), silent = TRUE), add = TRUE)
-  session$wait(timeout = 900, poll_interval = 5)
-  result <- session$run(
+  on.exit(try(session[["close"]](), silent = TRUE), add = TRUE)
+  session[["wait"]](timeout = 900, poll_interval = 5)
+  result <- session[["run"]](
     paste(
       "import math, sys",
       "fabricqueryr_mixed_values = {",
@@ -466,26 +466,26 @@ test_that("generic Livy JSON preserves mixed scalar values", {
     timeout = 300,
     poll_interval = 2
   )
-  expect_identical(result$output$status, "ok")
-  out <- result$output$parsed
+  expect_identical(result[["output"]][["status"]], "ok")
+  out <- result[["output"]][["parsed"]]
   expect_identical(
-    out$mixed[1:5],
-    list(pi, "text", NULL, TRUE, .Machine$double.xmax)
+    out[["mixed"]][1:5],
+    list(pi, "text", NULL, TRUE, .Machine[["double.xmax"]])
   )
-  expect_identical(1 / out$mixed[[6L]], -Inf)
-  expect_identical(out$numbers, c(1, 1 + .Machine$double.eps, NA_real_))
-  expect_identical(out$bigints, list("9007199254740993", pi, NULL))
+  expect_identical(1 / out[["mixed"]][[6L]], -Inf)
+  expect_identical(out[["numbers"]], c(1, 1 + .Machine[["double.eps"]], NA_real_))
+  expect_identical(out[["bigints"]], list("9007199254740993", pi, NULL))
   expect_identical(
-    out$nested,
-    list(list(pi, "text"), list(.Machine$double.xmax, "large"))
+    out[["nested"]],
+    list(list(pi, "text"), list(.Machine[["double.xmax"]], "large"))
   )
-  expect_s3_class(out$rows, "tbl_df")
-  expect_identical(out$rows$value, list(pi, "text", NULL))
+  expect_s3_class(out[["rows"]], "tbl_df")
+  expect_identical(out[["rows"]][["value"]], list(pi, "text", NULL))
   expect_identical(
-    out$decimal,
+    out[["decimal"]],
     list("12345678901234567890.123456789012345678", pi)
   )
-  expect_identical(session$close(), TRUE)
+  expect_identical(session[["close"]](), TRUE)
 })
 
 test_that("Livy batches cover success, failure, and cancellation", {
@@ -496,10 +496,10 @@ test_that("Livy batches cover success, failure, and cancellation", {
   run_id <- kusto_ingestion_source_id()
   marker <- function() {
     fabric_onelake_read_delta_table(
-      table_path = lakehouse$tables$livy_batch_result,
-      workspace_name = manifest$workspace_id,
-      lakehouse_name = lakehouse$id,
-      schema = lakehouse$schema,
+      table_path = lakehouse[["tables"]][["livy_batch_result"]],
+      workspace_name = manifest[["workspace_id"]],
+      lakehouse_name = lakehouse[["id"]],
+      schema = lakehouse[["schema"]],
       token = storage_token,
       verbose = FALSE
     )
@@ -511,8 +511,8 @@ test_that("Livy batches cover success, failure, and cancellation", {
       if (
         !inherits(value, "try-error") &&
           nrow(value) == 1L &&
-          identical(value$mode[[1L]], expected_mode) &&
-          identical(value$run_id[[1L]], run_id)
+          identical(value[["mode"]][[1L]], expected_mode) &&
+          identical(value[["run_id"]][[1L]], run_id)
       ) {
         return(value)
       }
@@ -528,70 +528,70 @@ test_that("Livy batches cover success, failure, and cancellation", {
   }
 
   item <- livy_test_lakehouse(manifest, lakehouse, auth)
-  success <- item$livy_batch_submit(
-    livy_url = lakehouse$livy_url,
-    file = lakehouse$livy_batch_file,
+  success <- item[["livy_batch_submit"]](
+    livy_url = lakehouse[["livy_url"]],
+    file = lakehouse[["livy_batch_file"]],
     name = "fabricqueryr-batch-success",
     args = c("success", run_id),
-    target_lakehouse_id = lakehouse$id,
+    target_lakehouse_id = lakehouse[["id"]],
     verbose = FALSE
   )
-  on.exit(try(success$cancel(), silent = TRUE), add = TRUE)
+  on.exit(try(success[["cancel"]](), silent = TRUE), add = TRUE)
   recovered_success <- fabric_livy_batch_attach(
-    lakehouse$livy_url,
-    toupper(success$id),
-    tenant_id = auth$tenant_id,
-    client_id = auth$client_id,
-    auth_args = auth$auth_args,
+    lakehouse[["livy_url"]],
+    toupper(success[["id"]]),
+    tenant_id = auth[["tenant_id"]],
+    client_id = auth[["client_id"]],
+    auth_args = auth[["auth_args"]],
     verbose = FALSE
   )
-  on.exit(try(recovered_success$cancel(), silent = TRUE), add = TRUE)
-  expect_identical(recovered_success$id, success$id)
-  recovered_success$wait(timeout = 1200, poll_interval = 5)
-  success_result <- recovered_success$result(refresh = FALSE)
+  on.exit(try(recovered_success[["cancel"]](), silent = TRUE), add = TRUE)
+  expect_identical(recovered_success[["id"]], success[["id"]])
+  recovered_success[["wait"]](timeout = 1200, poll_interval = 5)
+  success_result <- recovered_success[["result"]](refresh = FALSE)
   expect_s3_class(success_result, "fabric_livy_batch_result")
-  expect_identical(success_result$id, success$id)
-  expect_equal(tolower(success_result$state), "success")
+  expect_identical(success_result[["id"]], success[["id"]])
+  expect_equal(tolower(success_result[["state"]]), "success")
   success_marker <- wait_for_marker("success")
-  expect_equal(success_marker$mode, "success")
-  expect_equal(as.numeric(success_marker$row_count), 3)
+  expect_equal(success_marker[["mode"]], "success")
+  expect_equal(as.numeric(success_marker[["row_count"]]), 3)
 
   failure <- fabric_livy_batch_submit(
-    lakehouse$livy_url,
-    file = lakehouse$livy_batch_file,
+    lakehouse[["livy_url"]],
+    file = lakehouse[["livy_batch_file"]],
     name = "fabricqueryr-batch-failure",
     args = c("failure", run_id),
-    target_lakehouse_id = lakehouse$id,
-    tenant_id = auth$tenant_id,
-    client_id = auth$client_id,
-    auth_args = auth$auth_args,
+    target_lakehouse_id = lakehouse[["id"]],
+    tenant_id = auth[["tenant_id"]],
+    client_id = auth[["client_id"]],
+    auth_args = auth[["auth_args"]],
     verbose = FALSE
   )
   failure_error <- expect_error(
-    failure$wait(timeout = 1200, poll_interval = 5),
+    failure[["wait"]](timeout = 1200, poll_interval = 5),
     class = "fabric_livy_batch_error"
   )
-  expect_equal(tolower(failure_error$batch$state), "dead")
+  expect_equal(tolower(failure_error[["batch"]][["state"]]), "dead")
   failure_marker <- wait_for_marker("failure")
-  expect_equal(failure_marker$mode, "failure")
-  expect_equal(as.numeric(failure_marker$row_count), -1)
+  expect_equal(failure_marker[["mode"]], "failure")
+  expect_equal(as.numeric(failure_marker[["row_count"]]), -1)
 
   slow <- fabric_livy_batch_submit(
-    lakehouse$livy_url,
-    file = lakehouse$livy_batch_file,
+    lakehouse[["livy_url"]],
+    file = lakehouse[["livy_batch_file"]],
     name = "fabricqueryr-batch-cancel",
     args = c("slow", run_id),
-    target_lakehouse_id = lakehouse$id,
-    tenant_id = auth$tenant_id,
-    client_id = auth$client_id,
-    auth_args = auth$auth_args,
+    target_lakehouse_id = lakehouse[["id"]],
+    tenant_id = auth[["tenant_id"]],
+    client_id = auth[["client_id"]],
+    auth_args = auth[["auth_args"]],
     verbose = FALSE
   )
-  on.exit(try(slow$cancel(), silent = TRUE), add = TRUE)
+  on.exit(try(slow[["cancel"]](), silent = TRUE), add = TRUE)
   deadline <- Sys.time() + 900
   repeat {
-    slow_status <- slow$status()
-    if (tolower(slow_status$state %||% "") == "running") {
+    slow_status <- slow[["status"]]()
+    if (tolower(slow_status[["state"]] %||% "") == "running") {
       break
     }
     if (Sys.time() >= deadline) {
@@ -600,39 +600,39 @@ test_that("Livy batches cover success, failure, and cancellation", {
     Sys.sleep(5)
   }
   slow_marker <- wait_for_marker("slow")
-  expect_equal(slow_marker$mode, "slow")
-  expect_equal(as.numeric(slow_marker$row_count), -1)
+  expect_equal(slow_marker[["mode"]], "slow")
+  expect_equal(as.numeric(slow_marker[["row_count"]]), -1)
 
   timeout_error <- expect_error(
-    slow$wait(
+    slow[["wait"]](
       timeout = 0,
       poll_interval = 0,
       cancel_on_timeout = TRUE
     ),
     class = "fabric_livy_timeout_error"
   )
-  expect_s3_class(timeout_error$batch, "fabric_livy_batch_metadata")
-  expect_identical(timeout_error$batch$id, slow$id)
-  expect_identical(timeout_error$batch$url, slow$url)
-  expect_identical(timeout_error$batch$state, slow$state)
-  expect_true(timeout_error$batch$cancel_requested)
-  expect_identical(timeout_error$handle, slow)
-  expect_true(timeout_error$cancel_accepted)
-  expect_null(timeout_error$cancel_error)
-  expect_true(slow$cancel_requested)
-  slow$wait(
+  expect_s3_class(timeout_error[["batch"]], "fabric_livy_batch_metadata")
+  expect_identical(timeout_error[["batch"]][["id"]], slow[["id"]])
+  expect_identical(timeout_error[["batch"]][["url"]], slow[["url"]])
+  expect_identical(timeout_error[["batch"]][["state"]], slow[["state"]])
+  expect_true(timeout_error[["batch"]][["cancel_requested"]])
+  expect_identical(timeout_error[["handle"]], slow)
+  expect_true(timeout_error[["cancel_accepted"]])
+  expect_null(timeout_error[["cancel_error"]])
+  expect_true(slow[["cancel_requested"]])
+  slow[["wait"]](
     timeout = 600,
     poll_interval = 5,
     error_on_failure = FALSE
   )
-  cancelled <- slow$result(
+  cancelled <- slow[["result"]](
     refresh = FALSE,
     error_on_failure = FALSE
   )
   terminal <- tolower(c(
-    cancelled$state,
-    cancelled$result %||% "",
-    cancelled$raw$fabricBatchStateInfo$state %||% ""
+    cancelled[["state"]],
+    cancelled[["result"]] %||% "",
+    cancelled[["raw"]][["fabricBatchStateInfo"]][["state"]] %||% ""
   ))
   expect_true(any(
     terminal %in%

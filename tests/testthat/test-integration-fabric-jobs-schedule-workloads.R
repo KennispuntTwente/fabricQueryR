@@ -31,8 +31,8 @@ for (route in c(
       route_type <- types[[name]]
       token <- fabric_test_token_provider()
       item <- list(
-        id = fixture$id,
-        workspaceId = fixture$workspace,
+        id = fixture[["id"]],
+        workspaceId = fixture[["workspace"]],
         type = route_type[[1L]]
       )
       job_type <- if (name %in% c("dataflow-publish", "lakehouse-mlv")) {
@@ -52,7 +52,7 @@ for (route in c(
         daily,
         job_type = job_type,
         enabled = FALSE,
-        execution_data = fixture$execution_data,
+        execution_data = fixture[["execution_data"]],
         token = token
       )
       withr::defer(try(
@@ -65,11 +65,11 @@ for (route in c(
         ),
         silent = TRUE
       ))
-      expect_identical(schedule$job_type, route_type[[2L]])
-      expect_false(schedule$enabled)
+      expect_identical(schedule[["job_type"]], route_type[[2L]])
+      expect_false(schedule[["enabled"]])
       listed <- fabric_job_schedules(item, job_type = job_type, token = token)
-      expect_true(schedule$id %in% vapply(listed, `[[`, character(1), "id"))
-      daily$times <- "13:00"
+      expect_true(schedule[["id"]] %in% vapply(listed, `[[`, character(1), "id"))
+      daily[["times"]] <- "13:00"
       changed <- fabric_job_schedule_update(
         item,
         schedule,
@@ -78,7 +78,7 @@ for (route in c(
         enabled = FALSE,
         token = token
       )
-      expect_identical(unlist(changed$configuration$times), "13:00")
+      expect_identical(unlist(changed[["configuration"]][["times"]]), "13:00")
       expect_true(fabric_job_schedule_delete(
         item,
         schedule,

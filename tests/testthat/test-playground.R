@@ -87,23 +87,23 @@ test_that("playground discovery and refresh execute with R6 sandbox objects", {
   )) {
     environment[[name]] <- function(...) list()
   }
-  result <- environment$demo_discovery(sandbox)
+  result <- environment[["demo_discovery"]](sandbox)
   expect_identical(
-    result$workspace,
-    workspace$as_list()[c("displayName", "id", "description")]
+    result[["workspace"]],
+    workspace[["as_list"]]()[c("displayName", "id", "description")]
   )
   principal <- NULL
-  environment$fabric_pbi_refresh <- function(model, token, principal_type) {
-    expect_identical(model$id, "import-model")
+  environment[["fabric_pbi_refresh"]] <- function(model, token, principal_type) {
+    expect_identical(model[["id"]], "import-model")
     principal <<- principal_type
     list(state = "Completed")
   }
-  environment$fabric_pbi_refresh_wait <- function(refresh, ...) refresh
-  environment$fabric_pbi_refresh_history <- function(...) list()
+  environment[["fabric_pbi_refresh_wait"]] <- function(refresh, ...) refresh
+  environment[["fabric_pbi_refresh_history"]] <- function(...) list()
   for (type in c("delegated", "service_principal")) {
-    sandbox$principal_type <- type
+    sandbox[["principal_type"]] <- type
     expect_identical(
-      environment$demo_power_bi_refresh(sandbox)$completed$state,
+      environment[["demo_power_bi_refresh"]](sandbox)[["completed"]][["state"]],
       "Completed"
     )
     expect_identical(principal, type)
@@ -125,7 +125,7 @@ test_that("playground targets allow names shared by different item types", {
   target_names <- c(lakehouse = "SharedLake", kql_database = "Telemetry")
   target_types <- c(lakehouse = "Lakehouse", kql_database = "KQLDatabase")
 
-  targets <- environment$playground_resolve_targets(
+  targets <- environment[["playground_resolve_targets"]](
     items,
     target_names,
     target_types
@@ -137,14 +137,14 @@ test_that("playground targets allow names shared by different item types", {
       kql_database = "kql"
     )
   )
-  optional <- environment$playground_resolve_targets(
+  optional <- environment[["playground_resolve_targets"]](
     items,
     c(target_names, sql_database = "TestSQLDatabase"),
     c(target_types, sql_database = "SQLDatabase"),
     optional = "sql_database"
   )
   expect_named(optional, c(names(targets), "sql_database"))
-  expect_null(optional$sql_database)
+  expect_null(optional[["sql_database"]])
   expect_identical(optional[names(targets)], targets)
 
   ambiguous <- c(
@@ -154,7 +154,7 @@ test_that("playground targets allow names shared by different item types", {
     )
   )
   expect_error(
-    environment$playground_resolve_targets(
+    environment[["playground_resolve_targets"]](
       ambiguous,
       target_names,
       target_types
@@ -194,22 +194,22 @@ test_that("playground SQL skips absent targets and forwards precision choices", 
     class = "fabricqueryr_playground_sandbox"
   )
   calls <- 0L
-  environment$fabric_sql_tables <- function(server, ...) {
-    expect_identical(server$id, "warehouse")
+  environment[["fabric_sql_tables"]] <- function(server, ...) {
+    expect_identical(server[["id"]], "warehouse")
     data.frame(name = "fabricqueryr_sql_types", schema = "dbo")
   }
   read <- function(server, backend, numeric_policy, ...) {
-    expect_identical(server$id, "warehouse")
+    expect_identical(server[["id"]], "warehouse")
     expect_identical(backend, "adbc")
     expect_identical(numeric_policy, "exact")
     calls <<- calls + 1L
     data.frame(amount = "10.50")
   }
-  environment$fabric_sql_read_table <- read
-  environment$fabric_sql_query <- read
-  environment$fabric_sql_connection_info <- function(server) list()
+  environment[["fabric_sql_read_table"]] <- read
+  environment[["fabric_sql_query"]] <- read
+  environment[["fabric_sql_connection_info"]] <- function(server) list()
   expect_message(
-    result <- environment$demo_sql(
+    result <- environment[["demo_sql"]](
       sandbox,
       backend = "adbc",
       targets = c("warehouse", "sql_database"),
@@ -219,10 +219,10 @@ test_that("playground SQL skips absent targets and forwards precision choices", 
   )
   expect_named(result, "warehouse")
   expect_identical(calls, 2L)
-  expect_identical(result$warehouse$rows$amount, "10.50")
+  expect_identical(result[["warehouse"]][["rows"]][["amount"]], "10.50")
 
   error <- tryCatch(
-    environment$open_playground_sql_connection(
+    environment[["open_playground_sql_connection"]](
       sandbox,
       target = "sql_database"
     ),
@@ -256,10 +256,10 @@ test_that("playground batch demo processes and releases a real Arrow stream", {
     ),
     class = "fabricqueryr_playground_sandbox"
   )
-  result <- environment$demo_arrow_batches(sandbox, backend = "adbc")
-  expect_identical(result$rows, 3)
-  expect_identical(result$amount_sum, 30.5)
-  expect_gte(result$batches, 1L)
+  result <- environment[["demo_arrow_batches"]](sandbox, backend = "adbc")
+  expect_identical(result[["rows"]], 3)
+  expect_identical(result[["amount_sum"]], 30.5)
+  expect_gte(result[["batches"]], 1L)
   expect_identical(nanoarrow::nanoarrow_pointer_is_valid(stream), FALSE)
 })
 test_that("playground GraphQL objects retain application authentication", {
@@ -273,7 +273,7 @@ test_that("playground GraphQL objects retain application authentication", {
     }
     "test-token"
   }
-  credential <- environment$playground_discovery_credential(
+  credential <- environment[["playground_discovery_credential"]](
     provider,
     list(auth_type = "client_credentials")
   )
@@ -287,11 +287,11 @@ test_that("playground GraphQL objects retain application authentication", {
     credential = credential
   )
   httr2::local_mocked_responses(function(req) {
-    graphql_test_response(list(data = list(typename = "Query")), url = req$url)
+    graphql_test_response(list(data = list(typename = "Query")), url = req[["url"]])
   })
-  result <- api$query("{ typename: __typename }")
-  expect_identical(result$data$typename, "Query")
+  result <- api[["query"]]("{ typename: __typename }")
+  expect_identical(result[["data"]][["typename"]], "Query")
   expect_identical(audiences, "https://api.fabric.microsoft.com/.default")
-  delegated <- environment$playground_discovery_credential(provider, list())
-  expect_identical(delegated$client_credentials, FALSE)
+  delegated <- environment[["playground_discovery_credential"]](provider, list())
+  expect_identical(delegated[["client_credentials"]], FALSE)
 })

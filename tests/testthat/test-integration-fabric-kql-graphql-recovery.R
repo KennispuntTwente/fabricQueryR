@@ -27,16 +27,16 @@ test_that("live KQL ingestion reports independent successful and failed sources"
   ))
   folder <- paste0("Files/", table)
   fabric_onelake_upload(
-    manifest$workspace_id,
-    lake$id,
+    manifest[["workspace_id"]],
+    lake[["id"]],
     paste0(folder, "/valid.csv"),
     source = charToRaw("73\n"),
     token = token
   )
   withr::defer(try(
     fabric_onelake_delete(
-      manifest$workspace_id,
-      lake$id,
+      manifest[["workspace_id"]],
+      lake[["id"]],
       folder,
       recursive = TRUE,
       confirm = TRUE,
@@ -46,9 +46,9 @@ test_that("live KQL ingestion reports independent successful and failed sources"
   ))
   base <- paste0(
     "https://onelake.dfs.fabric.microsoft.com/",
-    manifest$workspace_id,
+    manifest[["workspace_id"]],
     "/",
-    lake$id,
+    lake[["id"]],
     "/",
     folder,
     "/"
@@ -61,7 +61,7 @@ test_that("live KQL ingestion reports independent successful and failed sources"
       base,
       c("valid.csv", "missing.csv"),
       ";token=",
-      token(.fabric_audience$storage)
+      token(.fabric_audience[["storage"]])
     ),
     source_ids = ids,
     raw_sizes = c(3, 3),
@@ -76,12 +76,12 @@ test_that("live KQL ingestion reports independent successful and failed sources"
     poll_interval = 2,
     error_on_failure = FALSE
   )
-  expect_identical(status$state, "PartiallySucceeded")
-  expect_true(status$complete)
-  expect_equal(status$succeeded, 1)
-  expect_equal(status$failed, 1)
+  expect_identical(status[["state"]], "PartiallySucceeded")
+  expect_true(status[["complete"]])
+  expect_equal(status[["succeeded"]], 1)
+  expect_equal(status[["failed"]], 1)
   expect_identical(
-    status$details$status[match(ids, status$details$source_id)],
+    status[["details"]][["status"]][match(ids, status[["details"]][["source_id"]])],
     c("Succeeded", "Failed")
   )
   rows <- fabric_kql_query(
@@ -89,7 +89,7 @@ test_that("live KQL ingestion reports independent successful and failed sources"
     paste(table, "| project id"),
     token = token
   )
-  expect_identical(as.numeric(rows$id), 73)
+  expect_identical(as.numeric(rows[["id"]]), 73)
 })
 
 test_that("live KQL writes retain staging after an injected cleanup failure and recover", {
@@ -139,24 +139,24 @@ test_that("live KQL writes retain staging after an injected cleanup failure and 
       token = token,
       staging_folder = paste0(
         "https://onelake.dfs.fabric.microsoft.com/",
-        manifest$workspace_id,
+        manifest[["workspace_id"]],
         "/",
-        lake$id,
+        lake[["id"]],
         "/Files/fabricqueryr_recovery"
       )
     ),
     "Staging cleanup failed",
     fixed = TRUE
   )
-  expect_identical(result$status$state, "Succeeded")
-  expect_true(result$staging_retained)
+  expect_identical(result[["status"]][["state"]], "Succeeded")
+  expect_true(result[["staging_retained"]])
   expect_false(is.null(cleanup_args))
   rows <- fabric_kql_query(
     database,
     paste(table, "| project id"),
     token = token
   )
-  expect_identical(as.numeric(rows$id), 73)
+  expect_identical(as.numeric(rows[["id"]]), 73)
   expect_true(do.call(original, cleanup_args))
   cleanup_args <- NULL
 })
@@ -179,8 +179,8 @@ test_that("a service-canceled KQL ingestion retains per-source cancellation deta
     token = fabric_test_token_provider(),
     error_on_failure = FALSE
   )
-  expect_contains(c("Canceled", "PartiallyCanceled"), status$state)
-  expect_true(status$complete)
-  expect_gt(status$canceled, 0)
-  expect_true(any(status$details$status == "Canceled"))
+  expect_contains(c("Canceled", "PartiallyCanceled"), status[["state"]])
+  expect_true(status[["complete"]])
+  expect_gt(status[["canceled"]], 0)
+  expect_true(any(status[["details"]][["status"]] == "Canceled"))
 })

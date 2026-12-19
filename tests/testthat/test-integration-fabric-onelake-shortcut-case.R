@@ -4,7 +4,7 @@ test_that("bulk shortcuts preserve case-distinct parent paths in OneLake", {
   manifest <- fabric_test_manifest()
   lakehouse <- fabric_test_manifest_item(manifest, "TestLakehouse")
   token <- fabric_test_token_provider()
-  item <- fabric_item(manifest$workspace_id, lakehouse$id, token = token)
+  item <- fabric_item(manifest[["workspace_id"]], lakehouse[["id"]], token = token)
   root <- paste0("Files/fabricqueryr_case_", .fabric_lakehouse_staging_id())
   parents <- paste0(root, c("/A", "/a"))
   on.exit(
@@ -23,7 +23,7 @@ test_that("bulk shortcuts preserve case-distinct parent paths in OneLake", {
       }
       try(
         fabric_onelake_delete(
-          manifest$workspace_id,
+          manifest[["workspace_id"]],
           item,
           root,
           recursive = TRUE,
@@ -37,7 +37,7 @@ test_that("bulk shortcuts preserve case-distinct parent paths in OneLake", {
   )
   for (parent in parents) {
     fabric_onelake_upload(
-      manifest$workspace_id,
+      manifest[["workspace_id"]],
       item,
       paste0(parent, "/marker.txt"),
       source = charToRaw(parent),
@@ -57,7 +57,7 @@ test_that("bulk shortcuts preserve case-distinct parent paths in OneLake", {
     }),
     token = token
   )
-  responses <- fabric_operation_result(operation, timeout = 300)$value$value
+  responses <- fabric_operation_result(operation, timeout = 300)[["value"]][["value"]]
   expect_identical(
     vapply(responses, `[[`, character(1), "status"),
     rep("Succeeded", 2L)
@@ -69,7 +69,7 @@ test_that("bulk shortcuts preserve case-distinct parent paths in OneLake", {
       "orders",
       token = token
     )
-    expect_identical(shortcut$path, parent)
-    expect_identical(shortcut$name, "orders")
+    expect_identical(shortcut[["path"]], parent)
+    expect_identical(shortcut[["name"]], "orders")
   }
 })

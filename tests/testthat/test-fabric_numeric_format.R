@@ -11,13 +11,13 @@ test_that("numeric text recovers finite binary64 values across their range", {
   values <- c(
     values[is.finite(values)],
     as.numeric(c("-0.0", "0.0")),
-    .Machine$double.xmin * .Machine$double.eps,
-    -.Machine$double.xmin * .Machine$double.eps,
-    .Machine$double.xmin,
-    .Machine$double.xmax,
-    -.Machine$double.xmax,
-    1 - .Machine$double.eps / 2,
-    1 + .Machine$double.eps,
+    .Machine[["double.xmin"]] * .Machine[["double.eps"]],
+    -.Machine[["double.xmin"]] * .Machine[["double.eps"]],
+    .Machine[["double.xmin"]],
+    .Machine[["double.xmax"]],
+    -.Machine[["double.xmax"]],
+    1 - .Machine[["double.eps"]] / 2,
+    1 + .Machine[["double.eps"]],
     pi,
     2^53 + 2
   )
@@ -51,9 +51,9 @@ test_that("fixed numeric text expands exponents without changing values", {
     1e20,
     -1e20,
     as.numeric("0x1.a4a3bd7d8804dp+709"),
-    .Machine$double.xmin * .Machine$double.eps,
-    -.Machine$double.xmin * .Machine$double.eps,
-    .Machine$double.xmax
+    .Machine[["double.xmin"]] * .Machine[["double.eps"]],
+    -.Machine[["double.xmin"]] * .Machine[["double.eps"]],
+    .Machine[["double.xmax"]]
   )
 
   encoded <- vapply(values, fabric_format_number_fixed, character(1))

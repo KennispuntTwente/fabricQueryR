@@ -13,13 +13,13 @@ test_that("OneLake object writer serializes supported Arrow formats", {
       captured[[path]] <<- list(
         value = value,
         content_type = content_type,
-        bytes = file.info(source)$size
+        bytes = file.info(source)[["size"]]
       )
       tibble::tibble(
         path = path,
         name = basename(path),
         is_directory = FALSE,
-        content_length = file.info(source)$size,
+        content_length = file.info(source)[["size"]],
         content_type = content_type,
         etag = '"etag"',
         last_modified = NA_character_,
@@ -39,22 +39,22 @@ test_that("OneLake object writer serializes supported Arrow formats", {
       token = "token"
     )
     expect_s3_class(result, "fabric_onelake_file_write_result")
-    expect_identical(result$format, format)
-    expect_identical(result$columns[[1L]], c("id", "label"))
-    expect_gt(captured[[path]]$bytes, 0)
-    expect_equal(captured[[path]]$value$id, 1:3)
-    expect_equal(captured[[path]]$value$label, c("a", "b", NA))
+    expect_identical(result[["format"]], format)
+    expect_identical(result[["columns"]][[1L]], c("id", "label"))
+    expect_gt(captured[[path]][["bytes"]], 0)
+    expect_equal(captured[[path]][["value"]][["id"]], 1:3)
+    expect_equal(captured[[path]][["value"]][["label"]], c("a", "b", NA))
   }
   expect_equal(
-    captured[["Files/data.parquet"]]$content_type,
+    captured[["Files/data.parquet"]][["content_type"]],
     "application/vnd.apache.parquet"
   )
   expect_equal(
-    captured[["Files/data.csv"]]$content_type,
+    captured[["Files/data.csv"]][["content_type"]],
     "text/csv; charset=utf-8"
   )
   expect_equal(
-    captured[["Files/data.arrow"]]$content_type,
+    captured[["Files/data.arrow"]][["content_type"]],
     "application/vnd.apache.arrow.stream"
   )
 })
@@ -80,8 +80,8 @@ test_that("OneLake object writer consumes lazy Arrow streams", {
     token = "token"
   )
 
-  expect_equal(uploaded$id, 1:4)
-  expect_equal(result$rows, 4)
+  expect_equal(uploaded[["id"]], 1:4)
+  expect_equal(result[["rows"]], 4)
 })
 
 test_that("OneLake object reader returns tibbles and lazy streams", {
@@ -89,15 +89,15 @@ test_that("OneLake object reader returns tibbles and lazy streams", {
   skip_if_not_installed("nanoarrow")
   data <- data.frame(id = 1:3, label = c("a", "b", "c"))
   fixtures <- list()
-  fixtures$parquet <- tempfile(fileext = ".parquet")
-  fixtures$csv <- tempfile(fileext = ".csv")
-  fixtures$arrow <- tempfile(fileext = ".arrow")
-  fixtures$ipc <- tempfile(fileext = ".ipc")
+  fixtures[["parquet"]] <- tempfile(fileext = ".parquet")
+  fixtures[["csv"]] <- tempfile(fileext = ".csv")
+  fixtures[["arrow"]] <- tempfile(fileext = ".arrow")
+  fixtures[["ipc"]] <- tempfile(fileext = ".ipc")
   on.exit(unlink(unlist(fixtures), force = TRUE), add = TRUE)
-  arrow::write_parquet(data, fixtures$parquet)
-  arrow::write_csv_arrow(data, fixtures$csv)
-  arrow::write_ipc_stream(data, fixtures$arrow)
-  arrow::write_ipc_file(data, fixtures$ipc)
+  arrow::write_parquet(data, fixtures[["parquet"]])
+  arrow::write_csv_arrow(data, fixtures[["csv"]])
+  arrow::write_ipc_stream(data, fixtures[["arrow"]])
+  arrow::write_ipc_file(data, fixtures[["ipc"]])
   local_mocked_bindings(
     fabric_onelake_download = function(path, dest, ...) {
       extension <- tools::file_ext(path)
@@ -114,8 +114,8 @@ test_that("OneLake object reader returns tibbles and lazy streams", {
       token = "token"
     )
     expect_s3_class(value, "tbl_df")
-    expect_equal(value$id, 1:3)
-    expect_equal(value$label, c("a", "b", "c"))
+    expect_equal(value[["id"]], 1:3)
+    expect_equal(value[["label"]], c("a", "b", "c"))
   }
 
   for (format in names(fixtures)) {
@@ -143,15 +143,15 @@ test_that("OneLake object reader returns tibbles and lazy streams", {
     expect_s3_class(stream, "nanoarrow_array_stream")
     expect_true(file.exists(local_path))
     if (identical(format, "arrow")) {
-      input <- attr(stream, "fabric_onelake_file_owner")$input
+      input <- attr(stream, "fabric_onelake_file_owner")[["input"]]
       # Exported buffers must not pin a Windows file mapping after close.
-      expect_identical(input$supports_zero_copy(), FALSE)
+      expect_identical(input[["supports_zero_copy"]](), FALSE)
     }
     reader <- arrow::as_record_batch_reader(stream)
-    table <- reader$read_table()
+    table <- reader[["read_table"]]()
     streamed <- as.data.frame(table)
     expect_equal(streamed, data)
-    reader$Close()
+    reader[["Close"]]()
     expect_false(file.exists(local_path))
     expect_equal(as.data.frame(table), data)
   }
@@ -166,8 +166,8 @@ test_that("OneLake IPC and Parquet reads retain Null children in non-null struct
   )
   on.exit(unlink(unlist(fixtures), force = TRUE), add = TRUE)
 
-  nested <- nanoarrow::as_nanoarrow_array(arrow::StructArray$create(
-    always_null = arrow::Array$create(rep(NA, 3L), type = arrow::null()),
+  nested <- nanoarrow::as_nanoarrow_array(arrow::StructArray[["create"]](
+    always_null = arrow::Array[["create"]](rep(NA, 3L), type = arrow::null()),
     value = c(10L, 20L, 30L)
   ))
   schema <- nanoarrow::na_struct(list(
@@ -179,9 +179,9 @@ test_that("OneLake IPC and Parquet reads retain Null children in non-null struct
   )
   source <- nanoarrow::basic_array_stream(list(batch), schema = schema)
   withr::defer(nanoarrow::nanoarrow_pointer_release(source))
-  nanoarrow::write_nanoarrow(source, fixtures$arrow)
-  table <- arrow::read_ipc_stream(fixtures$arrow, as_data_frame = FALSE)
-  arrow::write_parquet(table, fixtures$parquet)
+  nanoarrow::write_nanoarrow(source, fixtures[["arrow"]])
+  table <- arrow::read_ipc_stream(fixtures[["arrow"]], as_data_frame = FALSE)
+  arrow::write_parquet(table, fixtures[["parquet"]])
 
   local_mocked_bindings(
     fabric_onelake_download = function(path, dest, ...) {
@@ -197,9 +197,9 @@ test_that("OneLake IPC and Parquet reads retain Null children in non-null struct
       paste0("Files/nested-null.", format),
       token = "token"
     )
-    expect_s3_class(result$nested$always_null, "vctrs_unspecified")
-    expect_true(all(is.na(result$nested$always_null)))
-    expect_identical(result$nested$value, c(10L, 20L, 30L))
+    expect_s3_class(result[["nested"]][["always_null"]], "vctrs_unspecified")
+    expect_true(all(is.na(result[["nested"]][["always_null"]])))
+    expect_identical(result[["nested"]][["value"]], c(10L, 20L, 30L))
   }
 })
 
@@ -249,10 +249,10 @@ test_that("OneLake CSV defaults retain exact decimal and oversized numeric text"
       withr::defer(nanoarrow::nanoarrow_pointer_release(stream))
       result <- .fabric_arrow_exact_tibble(stream)
     }
-    expect_identical(result$decimal, decimals)
-    expect_identical(result$unsigned, unsigned)
-    expect_identical(result$extreme, extremes)
-    expect_identical(as.character(result$id), integers)
+    expect_identical(result[["decimal"]], decimals)
+    expect_identical(result[["unsigned"]], unsigned)
+    expect_identical(result[["extreme"]], extremes)
+    expect_identical(as.character(result[["id"]]), integers)
   }
 })
 
@@ -288,21 +288,21 @@ test_that("OneLake CSV column schemas retain exact decimals and uint64 values", 
     if (output == "arrow_stream") {
       stream <- result
       withr::defer(nanoarrow::nanoarrow_pointer_release(stream))
-      expect_identical(stream$get_schema()$children$amount$format, "d:38,15")
-      expect_identical(stream$get_schema()$children$id$format, "L")
+      expect_identical(stream[["get_schema"]]()[["children"]][["amount"]][["format"]], "d:38,15")
+      expect_identical(stream[["get_schema"]]()[["children"]][["id"]][["format"]], "L")
       result <- .fabric_arrow_exact_tibble(stream)
     }
     expect_identical(
-      result$amount,
+      result[["amount"]],
       c("12345678901234567890.123456789012345", "-0.000000000000001")
     )
     expect_identical(
-      result$id,
+      result[["id"]],
       c("18446744073709551615", "9223372036854775808")
     )
     expect_identical(
-      result$ratio,
-      c(pi, .Machine$double.xmin * .Machine$double.eps)
+      result[["ratio"]],
+      c(pi, .Machine[["double.xmin"]] * .Machine[["double.eps"]])
     )
   }
 })
@@ -343,9 +343,9 @@ test_that("explicit CSV schemas handle values beyond the inference block", {
     }
     rows <- read(arrow::schema(id = arrow::utf8(), label = arrow::utf8()))
     expect_equal(nrow(rows), length(prefix) + 1L)
-    expect_identical(tail(rows$id, 1L), "18446744073709551615")
-    expect_identical(tail(rows$label, 1L), "late text")
-    expect_identical(sum(is.na(rows$label)), length(prefix))
+    expect_identical(tail(rows[["id"]], 1L), "18446744073709551615")
+    expect_identical(tail(rows[["label"]], 1L), "late text")
+    expect_identical(sum(is.na(rows[["label"]])), length(prefix))
   }
 })
 
@@ -387,11 +387,11 @@ test_that("OneLake CSV inference and partial schemas are explicit", {
       explicit <- .fabric_arrow_exact_tibble(explicit_stream)
       inferred <- .fabric_arrow_exact_tibble(inferred_stream)
     }
-    expect_identical(explicit$id, "00123")
-    expect_identical(explicit$ratio, pi)
-    expect_identical(explicit$amount, "0.123456789012345678901234567890")
-    expect_identical(inferred$ratio, pi)
-    expect_identical(inferred$amount, as.numeric("0x1.f9add3746f65fp-4"))
+    expect_identical(explicit[["id"]], "00123")
+    expect_identical(explicit[["ratio"]], pi)
+    expect_identical(explicit[["amount"]], "0.123456789012345678901234567890")
+    expect_identical(inferred[["ratio"]], pi)
+    expect_identical(inferred[["amount"]], as.numeric("0x1.f9add3746f65fp-4"))
   }
 })
 
@@ -453,10 +453,10 @@ test_that("OneLake Parquet and IPC reads preserve the full uint64 range", {
     "18446744073709551615",
     NA
   )
-  unsigned <- arrow::Array$create(values)$cast(arrow::uint64())
-  data <- arrow::Table$create(
+  unsigned <- arrow::Array[["create"]](values)[["cast"]](arrow::uint64())
+  data <- arrow::Table[["create"]](
     value = unsigned,
-    nested = arrow::StructArray$create(value = unsigned)
+    nested = arrow::StructArray[["create"]](value = unsigned)
   )
   directory <- withr::local_tempdir()
   arrow::write_parquet(data, file.path(directory, "numbers.parquet"))
@@ -475,8 +475,8 @@ test_that("OneLake Parquet and IPC reads preserve the full uint64 range", {
       paste0("Files/numbers.", extension),
       token = "synthetic"
     )
-    expect_identical(result$value, values)
-    expect_identical(result$nested$value, values)
+    expect_identical(result[["value"]], values)
+    expect_identical(result[["nested"]][["value"]], values)
   }
 })
 
@@ -519,7 +519,7 @@ test_that("OneLake object wrappers retain discovered DFS endpoints", {
         item_type,
         dfs_base
       )
-      endpoints$read <<- target$dfs_base
+      endpoints[["read"]] <<- target[["dfs_base"]]
       file.copy(fixture, dest)
       invisible(dest)
     },
@@ -539,7 +539,7 @@ test_that("OneLake object wrappers retain discovered DFS endpoints", {
         item_type,
         dfs_base
       )
-      endpoints$write <<- target$dfs_base
+      endpoints[["write"]] <<- target[["dfs_base"]]
       tibble::tibble(path = path)
     }
   )
@@ -558,10 +558,10 @@ test_that("OneLake object wrappers retain discovered DFS endpoints", {
     token = "token"
   )
 
-  expect_equal(read$id, 1L)
-  expect_equal(write$path, "Files/output.parquet")
-  expect_identical(endpoints$read, private_dfs)
-  expect_identical(endpoints$write, private_dfs)
+  expect_equal(read[["id"]], 1L)
+  expect_equal(write[["path"]], "Files/output.parquet")
+  expect_identical(endpoints[["read"]], private_dfs)
+  expect_identical(endpoints[["write"]], private_dfs)
 })
 
 test_that("OneLake object file formats are explicit and validated", {
@@ -607,7 +607,7 @@ test_that("OneLake rejects conflicting or unverifiable workspace names", {
     onelake_delete_target = function(...) stop("Unexpected deletion")
   )
   for (name in list("Production", NULL)) {
-    item$workspaceDisplayName <- name
+    item[["workspaceDisplayName"]] <- name
     for (operation in list(
       function() {
         fabric_onelake_upload(
@@ -634,10 +634,10 @@ test_that("OneLake rejects conflicting or unverifiable workspace names", {
       )
     }
   }
-  item$workspaceDisplayName <- "Production"
+  item[["workspaceDisplayName"]] <- "Production"
   expect_identical(
-    onelake_resolve_target("Production", item, "Files/data.csv")$workspace,
-    item$workspaceId
+    onelake_resolve_target("Production", item, "Files/data.csv")[["workspace"]],
+    item[["workspaceId"]]
   )
 })
 
@@ -651,8 +651,8 @@ test_that("OneLake targets support IDs, discovery records, and complete paths", 
     "Files/café 数据.csv",
     "Lakehouse"
   )
-  expect_equal(named$workspace, "Analytics")
-  expect_equal(named$item, "Curated.Lakehouse")
+  expect_equal(named[["workspace"]], "Analytics")
+  expect_equal(named[["item"]], "Curated.Lakehouse")
   expect_match(onelake_path_url(named), "caf%C3%A9%20%E6%95%B0%E6%8D%AE.csv")
   reserved <- onelake_resolve_target(
     "Analytics",
@@ -665,7 +665,7 @@ test_that("OneLake targets support IDs, discovery records, and complete paths", 
       "Analytics",
       "Curated.v2",
       item_type = "Lakehouse"
-    )$item,
+    )[["item"]],
     "Curated.v2.Lakehouse"
   )
 
@@ -674,7 +674,7 @@ test_that("OneLake targets support IDs, discovery records, and complete paths", 
     list(id = item_id, workspaceId = workspace_id, type = "Lakehouse"),
     "Files/nested/file.csv"
   )
-  expect_equal(discovered$workspace, workspace_id)
+  expect_equal(discovered[["workspace"]], workspace_id)
 
   complete_reserved <- onelake_resolve_target(paste0(
     "https://onelake.dfs.fabric.microsoft.com/",
@@ -683,7 +683,7 @@ test_that("OneLake targets support IDs, discovery records, and complete paths", 
     item_id,
     "/Files/a%3Fb%23c.csv"
   ))
-  expect_equal(complete_reserved$path, "Files/a?b#c.csv")
+  expect_equal(complete_reserved[["path"]], "Files/a?b#c.csv")
   expect_match(
     onelake_path_url(complete_reserved),
     "Files/a%3Fb%23c.csv",
@@ -709,7 +709,7 @@ test_that("OneLake targets support IDs, discovery records, and complete paths", 
     "default port",
     fixed = TRUE
   )
-  expect_equal(discovered$item, item_id)
+  expect_equal(discovered[["item"]], item_id)
 
   private_dfs <- paste0(
     "https://",
@@ -724,7 +724,7 @@ test_that("OneLake targets support IDs, discovery records, and complete paths", 
     list(id = item_id, workspaceId = workspace_id, type = "Lakehouse"),
     "Files/nested/file.csv"
   )
-  expect_equal(discovered_endpoint$dfs_base, private_dfs)
+  expect_equal(discovered_endpoint[["dfs_base"]], private_dfs)
   expect_equal(
     onelake_resolve_target(
       list(
@@ -733,7 +733,7 @@ test_that("OneLake targets support IDs, discovery records, and complete paths", 
       ),
       list(id = item_id, workspaceId = workspace_id, type = "Lakehouse"),
       dfs_base = "https://westeurope-onelake.dfs.fabric.microsoft.com"
-    )$dfs_base,
+    )[["dfs_base"]],
     "https://westeurope-onelake.dfs.fabric.microsoft.com"
   )
 
@@ -816,14 +816,14 @@ test_that("OneLake targets support IDs, discovery records, and complete paths", 
     "https://westeurope-api.onelake.fabric.microsoft.com/Analytics/Curated.Lakehouse/Files/x"
   )
   expect_equal(
-    regional$dfs_base,
+    regional[["dfs_base"]],
     "https://westeurope-api.onelake.fabric.microsoft.com"
   )
   regional_dfs <- onelake_resolve_target(
     "https://westeurope-onelake.dfs.fabric.microsoft.com/Analytics/Curated.Lakehouse/Files/x"
   )
   expect_equal(
-    regional_dfs$dfs_base,
+    regional_dfs[["dfs_base"]],
     "https://westeurope-onelake.dfs.fabric.microsoft.com"
   )
   private_workspace <- onelake_resolve_target(paste0(
@@ -836,7 +836,7 @@ test_that("OneLake targets support IDs, discovery records, and complete paths", 
     "/Files/x"
   ))
   expect_equal(
-    private_workspace$dfs_base,
+    private_workspace[["dfs_base"]],
     paste0("https://", workspace_id, ".z12.dfs.fabric.microsoft.com")
   )
 
@@ -852,10 +852,10 @@ test_that("OneLake targets support IDs, discovery records, and complete paths", 
     item_id,
     "/Ingestion/Queue"
   ))
-  expect_equal(item_scoped$workspace, workspace_id)
-  expect_equal(item_scoped$item, item_id)
-  expect_equal(item_scoped$path, "Ingestion/Queue")
-  expect_equal(item_scoped$dfs_base, workspace_dfs)
+  expect_equal(item_scoped[["workspace"]], workspace_id)
+  expect_equal(item_scoped[["item"]], item_id)
+  expect_equal(item_scoped[["path"]], "Ingestion/Queue")
+  expect_equal(item_scoped[["dfs_base"]], workspace_dfs)
 
   blob_scoped <- onelake_resolve_target(paste0(
     "https://",
@@ -864,8 +864,8 @@ test_that("OneLake targets support IDs, discovery records, and complete paths", 
     item_id,
     "/Files/x"
   ))
-  expect_equal(blob_scoped$workspace, workspace_id)
-  expect_equal(blob_scoped$dfs_base, workspace_dfs)
+  expect_equal(blob_scoped[["workspace"]], workspace_id)
+  expect_equal(blob_scoped[["dfs_base"]], workspace_dfs)
 })
 
 test_that("OneLake listing follows header continuation and preserves hierarchy", {
@@ -928,17 +928,17 @@ test_that("OneLake listing follows header continuation and preserves hierarchy",
 
   expect_s3_class(files, "tbl_df")
   expect_equal(nrow(files), 4L)
-  expect_equal(sum(files$name == "duplicate.txt"), 2L)
+  expect_equal(sum(files[["name"]] == "duplicate.txt"), 2L)
   expect_equal(
-    files$path[files$name == "duplicate.txt"],
+    files[["path"]][files[["name"]] == "duplicate.txt"],
     c("Files/a/duplicate.txt", "Files/b/duplicate.txt")
   )
-  expect_true(any(files$path == "Files/unicode/café-数据.txt"))
-  expect_true(files$is_directory[files$path == "Files/b"])
-  expect_equal(audiences, rep(.fabric_audience$storage, 2L))
-  expect_match(calls[[1L]]$url, "recursive=true")
-  expect_match(calls[[1L]]$url, "maxResults=2")
-  expect_match(calls[[2L]]$url, "continuation=opaque%2B%2F%3D%20token")
+  expect_true(any(files[["path"]] == "Files/unicode/café-数据.txt"))
+  expect_true(files[["is_directory"]][files[["path"]] == "Files/b"])
+  expect_equal(audiences, rep(.fabric_audience[["storage"]], 2L))
+  expect_match(calls[[1L]][["url"]], "recursive=true")
+  expect_match(calls[[1L]][["url"]], "maxResults=2")
+  expect_match(calls[[2L]][["url"]], "continuation=opaque%2B%2F%3D%20token")
 })
 
 test_that("OneLake listings compare GUIDs without changing file path case", {
@@ -960,8 +960,8 @@ test_that("OneLake listings compare GUIDs without changing file path case", {
       requested,
       token = "storage-token"
     )
-    expect_identical(listed$path, c("", "Files/MixedCase.txt"))
-    expect_identical(listed$name, c("", "MixedCase.txt"))
+    expect_identical(listed[["path"]], c("", "Files/MixedCase.txt"))
+    expect_identical(listed[["name"]], c("", "MixedCase.txt"))
   }
   for (pair in list(
     c(item, workspace),
@@ -981,11 +981,11 @@ test_that("OneLake listings compare GUIDs without changing file path case", {
 
 test_that("OneLake requests use the documented storage API version", {
   request <- onelake_request("https://onelake.dfs.fabric.microsoft.com")
-  expect_identical(request$headers[["x-ms-version"]], "2021-06-08")
+  expect_identical(request[["headers"]][["x-ms-version"]], "2021-06-08")
 
   withr::local_options(fabricqueryr.onelake.api_version = "2024-11-04")
   request <- onelake_request("https://onelake.dfs.fabric.microsoft.com")
-  expect_identical(request$headers[["x-ms-version"]], "2024-11-04")
+  expect_identical(request[["headers"]][["x-ms-version"]], "2024-11-04")
 
   for (version in list("latest", c("2021-06-08", "2023-08-03"), NA)) {
     withr::local_options(fabricqueryr.onelake.api_version = version)
@@ -1049,7 +1049,7 @@ test_that("OneLake listing rejects malformed JSON envelopes", {
   ))
   expect_s3_class(error, "fabric_onelake_protocol_error")
   expect_match(conditionMessage(error), "invalid directory-list JSON")
-  expect_equal(error$page_number, 1L)
+  expect_equal(error[["page_number"]], 1L)
 })
 
 test_that("OneLake listing validates every returned path record", {
@@ -1088,17 +1088,17 @@ test_that("OneLake listing validates every returned path record", {
   for (record in invalid) {
     error <- rlang::catch_cnd(onelake_list_tibble(list(record), target))
     expect_s3_class(error, "fabric_onelake_protocol_error")
-    expect_equal(error$record_number, 1L)
+    expect_equal(error[["record_number"]], 1L)
   }
 
-  valid$isDirectory <- NULL
+  valid[["isDirectory"]] <- NULL
   result <- onelake_list_tibble(list(valid), target)
-  expect_false(result$is_directory)
+  expect_false(result[["is_directory"]])
 
-  valid$contentLength <- NULL
+  valid[["contentLength"]] <- NULL
   result <- onelake_list_tibble(list(valid), target)
-  expect_true(is.na(result$content_length))
-  expect_false(result$is_directory)
+  expect_true(is.na(result[["content_length"]]))
+  expect_false(result[["is_directory"]])
 })
 
 test_that("OneLake listing enforces page and total-time limits", {
@@ -1115,7 +1115,7 @@ test_that("OneLake listing enforces page and total-time limits", {
       onelake_test_response(
         body = list(paths = list()),
         headers = list("x-ms-continuation" = paste0("page-", calls)),
-        url = req$url
+        url = req[["url"]]
       )
     }
   )
@@ -1129,7 +1129,7 @@ test_that("OneLake listing enforces page and total-time limits", {
     ),
     class = "fabric_onelake_pagination_error"
   )
-  expect_identical(page_error$max_pages, 2L)
+  expect_identical(page_error[["max_pages"]], 2L)
   expect_identical(calls, 2L)
 
   started <- as.POSIXct("2026-08-26 12:00:00", tz = "UTC")
@@ -1151,7 +1151,7 @@ test_that("OneLake listing enforces page and total-time limits", {
     class = "fabric_onelake_pagination_error"
   )
   expect_match(conditionMessage(time_error), "total time limit", fixed = TRUE)
-  expect_s3_class(time_error$deadline, "POSIXct")
+  expect_s3_class(time_error[["deadline"]], "POSIXct")
   expect_identical(calls, 1L)
 })
 
@@ -1169,7 +1169,7 @@ test_that("OneLake listing can begin from a lexicographic path", {
     begin_from = "00000000000000000100"
   )
 
-  expect_match(captured$url, "beginFrom=00000000000000000100")
+  expect_match(captured[["url"]], "beginFrom=00000000000000000100")
   expect_error(
     fabric_onelake_list(
       "Analytics",
@@ -1208,7 +1208,7 @@ test_that("OneLake metadata exposes properties and ETags", {
         "x-ms-resource-type" = "file",
         "x-ms-request-id" = "storage-request"
       ),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -1219,20 +1219,20 @@ test_that("OneLake metadata exposes properties and ETags", {
     token = "token"
   )
 
-  expect_equal(captured$method, "HEAD")
-  expect_match(captured$url, "caf%C3%A9.txt")
-  expect_equal(metadata$content_length, 17)
-  expect_equal(metadata$content_type, "text/plain")
-  expect_equal(metadata$etag, "\"etag-value\"")
-  expect_false(metadata$is_directory)
-  expect_equal(metadata$request_id, "storage-request")
+  expect_equal(captured[["method"]], "HEAD")
+  expect_match(captured[["url"]], "caf%C3%A9.txt")
+  expect_equal(metadata[["content_length"]], 17)
+  expect_equal(metadata[["content_type"]], "text/plain")
+  expect_equal(metadata[["etag"]], "\"etag-value\"")
+  expect_false(metadata[["is_directory"]])
+  expect_equal(metadata[["request_id"]], "storage-request")
 })
 
 test_that("OneLake download supports ranges, ETags, and staged destinations", {
   captured <- list()
   httr2::local_mocked_responses(function(req) {
     captured[[length(captured) + 1L]] <<- req
-    ranged <- !is.null(req$headers$Range)
+    ranged <- !is.null(req[["headers"]][["Range"]])
     onelake_test_response(
       status = if (ranged) 206L else 200L,
       headers = if (ranged) {
@@ -1241,7 +1241,7 @@ test_that("OneLake download supports ranges, ETags, and staged destinations", {
         list()
       },
       body = charToRaw(if (ranged) "lph" else "alpha"),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -1254,8 +1254,8 @@ test_that("OneLake download supports ranges, ETags, and staged destinations", {
     token = "token"
   )
   expect_identical(rawToChar(value), "lph")
-  expect_equal(captured[[1L]]$headers$Range, "bytes=1-3")
-  expect_equal(captured[[1L]]$headers[["If-Match"]], "\"etag\"")
+  expect_equal(captured[[1L]][["headers"]][["Range"]], "bytes=1-3")
+  expect_equal(captured[[1L]][["headers"]][["If-Match"]], "\"etag\"")
   expect_equal(onelake_if_match("0x8DA58EE365"), "\"0x8DA58EE365\"")
 
   dest <- tempfile("onelake-destination-")
@@ -1263,7 +1263,7 @@ test_that("OneLake download supports ranges, ETags, and staged destinations", {
   local_mocked_bindings(
     .httr2_perform = function(req, download_path = NULL, ...) {
       writeBin(charToRaw("alpha"), download_path)
-      onelake_test_response(body = charToRaw("alpha"), url = req$url)
+      onelake_test_response(body = charToRaw("alpha"), url = req[["url"]])
     }
   )
   result <- fabric_onelake_download(
@@ -1308,7 +1308,7 @@ test_that("incomplete OneLake downloads preserve the previous file", {
   local_mocked_bindings(
     .httr2_perform = function(req, download_path = NULL, ...) {
       if (!is.null(download_path)) {
-        writeBin(response$body, download_path)
+        writeBin(response[["body"]], download_path)
       }
       response
     }
@@ -1376,9 +1376,9 @@ test_that("OneLake ranged downloads reject invalid partial responses", {
   for (error in errors) {
     expect_s3_class(error, "fabric_onelake_range_response_error")
   }
-  expect_identical(errors[[1L]]$status_code, 200L)
-  expect_null(errors[[2L]]$response_start)
-  expect_identical(errors[[3L]]$response_start, 0)
+  expect_identical(errors[[1L]][["status_code"]], 200L)
+  expect_null(errors[[2L]][["response_start"]])
+  expect_identical(errors[[3L]][["response_start"]], 0)
 
   dest <- tempfile("onelake-invalid-range-")
   on.exit(unlink(dest), add = TRUE)
@@ -1406,7 +1406,7 @@ test_that("OneLake ranged downloads verify the received byte count", {
         status = 206L,
         headers = list(`Content-Range` = "bytes 1-3/5"),
         body = payload,
-        url = req$url
+        url = req[["url"]]
       )
     }
   )
@@ -1421,8 +1421,8 @@ test_that("OneLake ranged downloads verify the received byte count", {
       token = "token"
     ))
     expect_s3_class(memory_error, "fabric_onelake_range_response_error")
-    expect_equal(memory_error$expected_length, 3)
-    expect_equal(memory_error$observed_length, length(received))
+    expect_equal(memory_error[["expected_length"]], 3)
+    expect_equal(memory_error[["observed_length"]], length(received))
 
     dest <- tempfile("onelake-invalid-range-length-")
     on.exit(unlink(dest, force = TRUE), add = TRUE)
@@ -1435,8 +1435,8 @@ test_that("OneLake ranged downloads verify the received byte count", {
       token = "token"
     ))
     expect_s3_class(disk_error, "fabric_onelake_range_response_error")
-    expect_equal(disk_error$expected_length, 3)
-    expect_equal(disk_error$observed_length, length(received))
+    expect_equal(disk_error[["expected_length"]], 3)
+    expect_equal(disk_error[["observed_length"]], length(received))
     expect_false(file.exists(dest))
   }
 })
@@ -1447,7 +1447,7 @@ test_that("OneLake open-ended ranges require the remaining file interval", {
       status = 206L,
       headers = list(`Content-Range` = "bytes 2-4/5"),
       body = charToRaw("pha"),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -1473,7 +1473,7 @@ test_that("failed atomic replacement leaves the original destination intact", {
     .httr2_perform = function(req, download_path = NULL, ...) {
       staged <<- download_path
       writeBin(charToRaw("replacement"), download_path)
-      onelake_test_response(body = charToRaw("replacement"), url = req$url)
+      onelake_test_response(body = charToRaw("replacement"), url = req[["url"]])
     },
     .onelake_file_rename = function(from, to) {
       rename_calls <<- rename_calls + 1L
@@ -1635,7 +1635,7 @@ test_that("OneLake download returns raw zero bytes for an empty file", {
     onelake_test_response(
       body = raw(),
       headers = list(`content-length` = "0"),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -1657,12 +1657,12 @@ test_that("OneLake staging reservation exclusively creates the containing direct
   )
   parents <- NULL
   local_mocked_bindings(onelake_create_parents = function(target, credential) {
-    parents <<- target$path
+    parents <<- target[["path"]]
   })
   requests <- list()
   httr2::local_mocked_responses(function(req) {
     requests[[length(requests) + 1L]] <<- req
-    onelake_test_response(status = 201L, url = req$url)
+    onelake_test_response(status = 201L, url = req[["url"]])
   })
   expect_identical(
     onelake_reserve_staging(target, fabric_credential(token = "token")),
@@ -1670,13 +1670,13 @@ test_that("OneLake staging reservation exclusively creates the containing direct
   )
   expect_identical(parents, "Files/staging/load")
   expect_length(requests, 1L)
-  expect_identical(requests[[1L]]$method, "PUT")
+  expect_identical(requests[[1L]][["method"]], "PUT")
   expect_match(
-    requests[[1L]]$url,
+    requests[[1L]][["url"]],
     "/Files/staging/load?resource=directory",
     fixed = TRUE
   )
-  expect_identical(requests[[1L]]$headers[["If-None-Match"]], "*")
+  expect_identical(requests[[1L]][["headers"]][["If-None-Match"]], "*")
 })
 
 test_that("OneLake upload chunks to a temporary path and renames atomically", {
@@ -1684,12 +1684,12 @@ test_that("OneLake upload chunks to a temporary path and renames atomically", {
   httr2::local_mocked_responses(function(req) {
     captured[[length(captured) + 1L]] <<- req
     onelake_test_response(
-      status = if (identical(req$method, "PUT")) 201L else 200L,
+      status = if (identical(req[["method"]], "PUT")) 201L else 200L,
       headers = list(
         etag = "\"uploaded\"",
         "last-modified" = "Fri, 24 Jul 2026 10:00:00 GMT"
       ),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -1703,37 +1703,37 @@ test_that("OneLake upload chunks to a temporary path and renames atomically", {
   )
 
   expect_equal(
-    vapply(captured, function(req) req$method, character(1)),
+    vapply(captured, function(req) req[["method"]], character(1)),
     c("PUT", "PATCH", "PATCH", "PUT")
   )
-  expect_match(captured[[1L]]$url, "resource=file")
-  expect_match(captured[[1L]]$url, "fabricqueryr-upload")
-  expect_equal(captured[[1L]]$headers[["If-None-Match"]], "*")
+  expect_match(captured[[1L]][["url"]], "resource=file")
+  expect_match(captured[[1L]][["url"]], "fabricqueryr-upload")
+  expect_equal(captured[[1L]][["headers"]][["If-None-Match"]], "*")
   expect_equal(
-    captured[[1L]]$headers[["x-ms-content-type"]],
+    captured[[1L]][["headers"]][["x-ms-content-type"]],
     "text/plain; charset=utf-8"
   )
-  expect_match(captured[[2L]]$url, "action=append")
-  expect_match(captured[[2L]]$url, "position=0")
-  expect_identical(captured[[2L]]$body$data, charToRaw("hello"))
-  expect_match(captured[[3L]]$url, "action=flush")
-  expect_match(captured[[3L]]$url, "position=5")
+  expect_match(captured[[2L]][["url"]], "action=append")
+  expect_match(captured[[2L]][["url"]], "position=0")
+  expect_identical(captured[[2L]][["body"]][["data"]], charToRaw("hello"))
+  expect_match(captured[[3L]][["url"]], "action=flush")
+  expect_match(captured[[3L]][["url"]], "position=5")
   expect_equal(
-    captured[[3L]]$headers[["x-ms-content-type"]],
+    captured[[3L]][["headers"]][["x-ms-content-type"]],
     "text/plain; charset=utf-8"
   )
-  expect_match(captured[[4L]]$url, "Files/file.txt\\?mode=posix")
+  expect_match(captured[[4L]][["url"]], "Files/file.txt\\?mode=posix")
   expect_match(
-    captured[[4L]]$headers[["x-ms-rename-source"]],
+    captured[[4L]][["headers"]][["x-ms-rename-source"]],
     "^/Analytics/Curated.Lakehouse/Files/\\.fabricqueryr-upload-"
   )
   expect_equal(
-    captured[[4L]]$headers[["x-ms-content-type"]],
+    captured[[4L]][["headers"]][["x-ms-content-type"]],
     "text/plain; charset=utf-8"
   )
-  expect_equal(captured[[4L]]$headers[["If-None-Match"]], "*")
-  expect_equal(uploaded$content_length, 5)
-  expect_equal(uploaded$etag, "\"uploaded\"")
+  expect_equal(captured[[4L]][["headers"]][["If-None-Match"]], "*")
+  expect_equal(uploaded[["content_length"]], 5)
+  expect_equal(uploaded[["etag"]], "\"uploaded\"")
 
   captured <- list()
   fabric_onelake_upload(
@@ -1746,10 +1746,10 @@ test_that("OneLake upload chunks to a temporary path and renames atomically", {
     token = "token"
   )
   expect_equal(length(captured), 3L)
-  expect_equal(captured[[1L]]$headers[["If-None-Match"]], "*")
-  expect_match(captured[[2L]]$url, "position=0")
-  expect_equal(captured[[3L]]$headers[["If-Match"]], "\"old\"")
-  expect_null(captured[[3L]]$headers[["If-None-Match"]])
+  expect_equal(captured[[1L]][["headers"]][["If-None-Match"]], "*")
+  expect_match(captured[[2L]][["url"]], "position=0")
+  expect_equal(captured[[3L]][["headers"]][["If-Match"]], "\"old\"")
+  expect_null(captured[[3L]][["headers"]][["If-None-Match"]])
 })
 
 test_that("OneLake upload streams local files in configured chunks", {
@@ -1757,8 +1757,8 @@ test_that("OneLake upload streams local files in configured chunks", {
   httr2::local_mocked_responses(function(req) {
     captured[[length(captured) + 1L]] <<- req
     onelake_test_response(
-      status = if (identical(req$method, "PUT")) 201L else 200L,
-      url = req$url
+      status = if (identical(req[["method"]], "PUT")) 201L else 200L,
+      url = req[["url"]]
     )
   })
   source <- tempfile("onelake-upload-")
@@ -1776,19 +1776,19 @@ test_that("OneLake upload streams local files in configured chunks", {
 
   appends <- captured[vapply(
     captured,
-    function(req) grepl("action=append", req$url, fixed = TRUE),
+    function(req) grepl("action=append", req[["url"]], fixed = TRUE),
     logical(1)
   )]
   expect_length(appends, 3L)
-  expect_match(appends[[1L]]$url, "position=0")
-  expect_match(appends[[2L]]$url, "position=3")
-  expect_match(appends[[3L]]$url, "position=6")
+  expect_match(appends[[1L]][["url"]], "position=0")
+  expect_match(appends[[2L]][["url"]], "position=3")
+  expect_match(appends[[3L]][["url"]], "position=6")
   expect_identical(
-    lapply(appends, function(req) rawToChar(req$body$data)),
+    lapply(appends, function(req) rawToChar(req[["body"]][["data"]])),
     list("abc", "def", "gh")
   )
-  expect_match(captured[[5L]]$url, "position=8")
-  expect_equal(captured[[6L]]$method, "PUT")
+  expect_match(captured[[5L]][["url"]], "position=8")
+  expect_equal(captured[[6L]][["method"]], "PUT")
 })
 
 test_that("OneLake upload removes temporary files after transfer failure", {
@@ -1796,12 +1796,12 @@ test_that("OneLake upload removes temporary files after transfer failure", {
   local_mocked_bindings(
     .httr2_perform = function(req, ...) {
       calls[[length(calls) + 1L]] <<- req
-      if (grepl("action=append", req$url, fixed = TRUE)) {
+      if (grepl("action=append", req[["url"]], fixed = TRUE)) {
         rlang::abort("simulated append failure")
       }
       onelake_test_response(
-        status = if (identical(req$method, "PUT")) 201L else 200L,
-        url = req$url
+        status = if (identical(req[["method"]], "PUT")) 201L else 200L,
+        url = req[["url"]]
       )
     }
   )
@@ -1820,11 +1820,11 @@ test_that("OneLake upload removes temporary files after transfer failure", {
   )
 
   expect_equal(
-    vapply(calls, function(req) req$method, character(1)),
+    vapply(calls, function(req) req[["method"]], character(1)),
     c("PUT", "PATCH", "DELETE")
   )
-  expect_match(calls[[3L]]$url, "fabricqueryr-upload")
-  expect_false(grepl("recursive=", calls[[3L]]$url, fixed = TRUE))
+  expect_match(calls[[3L]][["url"]], "fabricqueryr-upload")
+  expect_false(grepl("recursive=", calls[[3L]][["url"]], fixed = TRUE))
   expect_false(any(grepl(
     "Files/failure.txt\\?mode=posix",
     vapply(
@@ -1857,10 +1857,10 @@ test_that("OneLake upload never deletes a staging path after a rejected create",
       token = "token"
     ))
     expect_s3_class(error, "fabric_http_error")
-    expect_identical(error$status, status)
+    expect_identical(error[["status"]], status)
     expect_length(calls, 1L)
-    expect_identical(calls[[1L]]$method, "PUT")
-    expect_identical(calls[[1L]]$headers[["If-None-Match"]], "*")
+    expect_identical(calls[[1L]][["method"]], "PUT")
+    expect_identical(calls[[1L]][["headers"]][["If-None-Match"]], "*")
   }
 })
 
@@ -1872,7 +1872,7 @@ test_that("OneLake upload cleans up an ambiguously failed temporary create", {
       if (length(calls) == 1L) {
         rlang::abort("connection closed after the create was sent")
       }
-      onelake_test_response(status = 200L, url = req$url)
+      onelake_test_response(status = 200L, url = req[["url"]])
     }
   )
 
@@ -1889,16 +1889,16 @@ test_that("OneLake upload cleans up an ambiguously failed temporary create", {
   )
 
   expect_equal(
-    vapply(calls, function(req) req$method, character(1)),
+    vapply(calls, function(req) req[["method"]], character(1)),
     c("PUT", "DELETE")
   )
-  expect_match(calls[[1L]]$url, "fabricqueryr-upload", fixed = TRUE)
-  expect_match(calls[[2L]]$url, "fabricqueryr-upload", fixed = TRUE)
+  expect_match(calls[[1L]][["url"]], "fabricqueryr-upload", fixed = TRUE)
+  expect_match(calls[[2L]][["url"]], "fabricqueryr-upload", fixed = TRUE)
   expect_equal(
-    sub("\\?.*$", "", calls[[1L]]$url),
-    sub("\\?.*$", "", calls[[2L]]$url)
+    sub("\\?.*$", "", calls[[1L]][["url"]]),
+    sub("\\?.*$", "", calls[[2L]][["url"]])
   )
-  expect_false(grepl("recursive=", calls[[2L]]$url, fixed = TRUE))
+  expect_false(grepl("recursive=", calls[[2L]][["url"]], fixed = TRUE))
 })
 
 test_that("OneLake upload rejects an existing file as a parent", {
@@ -1908,7 +1908,7 @@ test_that("OneLake upload rejects an existing file as a parent", {
       calls[[length(calls) + 1L]] <<- req
       onelake_test_response(
         headers = list(`x-ms-resource-type` = "file"),
-        url = req$url
+        url = req[["url"]]
       )
     }
   )
@@ -1922,10 +1922,10 @@ test_that("OneLake upload rejects an existing file as a parent", {
   ))
 
   expect_s3_class(error, "fabric_onelake_parent_conflict")
-  expect_identical(error$parent_path, "Files/not-a-directory")
+  expect_identical(error[["parent_path"]], "Files/not-a-directory")
   expect_length(calls, 1L)
-  expect_identical(calls[[1L]]$method, "HEAD")
-  expect_false(grepl("fabricqueryr-upload", calls[[1L]]$url, fixed = TRUE))
+  expect_identical(calls[[1L]][["method"]], "HEAD")
+  expect_false(grepl("fabricqueryr-upload", calls[[1L]][["url"]], fixed = TRUE))
 })
 
 test_that("OneLake parent creation validates concurrent winners", {
@@ -1943,10 +1943,10 @@ test_that("OneLake parent creation validates concurrent winners", {
       )
       index <- length(calls)
       if (index == 1L) {
-        return(onelake_test_response(404L, url = req$url))
+        return(onelake_test_response(404L, url = req[["url"]]))
       }
       if (index == 2L) {
-        return(onelake_test_response(412L, url = req$url))
+        return(onelake_test_response(412L, url = req[["url"]]))
       }
       headers <- if (identical(winner, "missing")) {
         list()
@@ -1956,7 +1956,7 @@ test_that("OneLake parent creation validates concurrent winners", {
       onelake_test_response(
         status = if (identical(winner, "missing")) 404L else 200L,
         headers = headers,
-        url = req$url
+        url = req[["url"]]
       )
     }
   )
@@ -1969,18 +1969,18 @@ test_that("OneLake parent creation validates concurrent winners", {
 
   expect_invisible(onelake_create_parents(target, credential))
   expect_identical(
-    vapply(calls, function(call) call$req$method, character(1)),
+    vapply(calls, function(call) call[["req"]][["method"]], character(1)),
     c("HEAD", "PUT", "HEAD")
   )
-  expect_identical(calls[[2L]]$req$headers[["If-None-Match"]], "*")
-  expect_identical(calls[[2L]]$accepted_status, c(409L, 412L))
+  expect_identical(calls[[2L]][["req"]][["headers"]][["If-None-Match"]], "*")
+  expect_identical(calls[[2L]][["accepted_status"]], c(409L, 412L))
 
   for (winner_value in c("file", "missing")) {
     calls <- list()
     winner <- winner_value
     error <- rlang::catch_cnd(onelake_create_parents(target, credential))
     expect_s3_class(error, "fabric_onelake_parent_conflict")
-    expect_identical(error$parent_path, "Files/nested")
+    expect_identical(error[["parent_path"]], "Files/nested")
     expect_length(calls, 3L)
   }
 })
@@ -1991,7 +1991,7 @@ test_that("ambiguous OneLake upload renames report unknown staging state", {
     local_mocked_bindings(
       .httr2_perform = function(req, ...) {
         calls[[length(calls) + 1L]] <<- req
-        rename <- !is.null(req$headers[["x-ms-rename-source"]])
+        rename <- !is.null(req[["headers"]][["x-ms-rename-source"]])
         if (rename && identical(failure, "transport")) {
           .fabric_abort(
             "connection reset after request transmission",
@@ -2010,8 +2010,8 @@ test_that("ambiguous OneLake upload renames report unknown staging state", {
           )
         }
         onelake_test_response(
-          status = if (identical(req$method, "PUT")) 201L else 200L,
-          url = req$url
+          status = if (identical(req[["method"]], "PUT")) 201L else 200L,
+          url = req[["url"]]
         )
       }
     )
@@ -2025,38 +2025,38 @@ test_that("ambiguous OneLake upload renames report unknown staging state", {
     ))
 
     expect_s3_class(error, "fabric_onelake_commit_ambiguous")
-    expect_identical(error$target_path, "Files/ambiguous.txt")
+    expect_identical(error[["target_path"]], "Files/ambiguous.txt")
     expect_match(
-      error$staging_path,
+      error[["staging_path"]],
       "Files/.fabricqueryr-upload-",
       fixed = TRUE
     )
-    expect_identical(error$precondition, "if-none-match")
-    expect_identical(error$content_length, 7L)
-    expect_identical(error$workspace, "Analytics")
-    expect_identical(error$item, "Curated.Lakehouse")
+    expect_identical(error[["precondition"]], "if-none-match")
+    expect_identical(error[["content_length"]], 7L)
+    expect_identical(error[["workspace"]], "Analytics")
+    expect_identical(error[["item"]], "Curated.Lakehouse")
     expect_identical(
-      error$target_url,
+      error[["target_url"]],
       paste0(
         "https://onelake.dfs.fabric.microsoft.com/Analytics/",
         "Curated.Lakehouse/",
-        error$target_path
+        error[["target_path"]]
       )
     )
     expect_identical(
-      error$staging_url,
+      error[["staging_url"]],
       paste0(
         "https://onelake.dfs.fabric.microsoft.com/Analytics/",
         "Curated.Lakehouse/",
-        error$staging_path
+        error[["staging_path"]]
       )
     )
-    expect_true(is.na(error$staging_retained))
-    expect_true(error$staging_may_exist)
-    expect_match(error$commit_error$message, "connection reset|internal error")
+    expect_true(is.na(error[["staging_retained"]]))
+    expect_true(error[["staging_may_exist"]])
+    expect_match(error[["commit_error"]][["message"]], "connection reset|internal error")
     expect_false(any(vapply(
       calls,
-      function(req) identical(req$method, "DELETE"),
+      function(req) identical(req[["method"]], "DELETE"),
       logical(1)
     )))
     diagnostic <- paste(capture.output(str(error)), collapse = "\n")
@@ -2068,20 +2068,20 @@ test_that("OneLake upload preserves conflict errors and creates nested parents",
   calls <- list()
   httr2::local_mocked_responses(function(req) {
     calls[[length(calls) + 1L]] <<- req
-    if (identical(req$method, "HEAD")) {
-      return(onelake_test_response(404L, url = req$url))
+    if (identical(req[["method"]], "HEAD")) {
+      return(onelake_test_response(404L, url = req[["url"]]))
     }
     if (
-      identical(req$method, "PUT") &&
-        !is.null(req$headers[["x-ms-rename-source"]])
+      identical(req[["method"]], "PUT") &&
+        !is.null(req[["headers"]][["x-ms-rename-source"]])
     ) {
       return(onelake_test_response(
         412L,
         body = list(error = list(code = "PathAlreadyExists")),
-        url = req$url
+        url = req[["url"]]
       ))
     }
-    onelake_test_response(201L, url = req$url)
+    onelake_test_response(201L, url = req[["url"]])
   })
 
   error <- expect_error(
@@ -2097,20 +2097,20 @@ test_that("OneLake upload preserves conflict errors and creates nested parents",
   )
   expect_match(conditionMessage(error), "PathAlreadyExists")
   expect_equal(
-    vapply(calls[1:4], function(req) req$method, character(1)),
+    vapply(calls[1:4], function(req) req[["method"]], character(1)),
     c("HEAD", "PUT", "HEAD", "PUT")
   )
-  expect_match(calls[[2L]]$url, "Files/nested\\?resource=directory")
-  expect_match(calls[[4L]]$url, "Files/nested/deeper\\?resource=directory")
-  expect_identical(calls[[2L]]$headers[["If-None-Match"]], "*")
-  expect_identical(calls[[4L]]$headers[["If-None-Match"]], "*")
+  expect_match(calls[[2L]][["url"]], "Files/nested\\?resource=directory")
+  expect_match(calls[[4L]][["url"]], "Files/nested/deeper\\?resource=directory")
+  expect_identical(calls[[2L]][["headers"]][["If-None-Match"]], "*")
+  expect_identical(calls[[4L]][["headers"]][["If-None-Match"]], "*")
   deletes <- calls[vapply(
     calls,
-    function(req) identical(req$method, "DELETE"),
+    function(req) identical(req[["method"]], "DELETE"),
     logical(1)
   )]
   expect_length(deletes, 1L)
-  expect_match(deletes[[1L]]$url, "fabricqueryr-upload", fixed = TRUE)
+  expect_match(deletes[[1L]][["url"]], "fabricqueryr-upload", fixed = TRUE)
 })
 
 test_that("OneLake deletion is explicit, safe, conditional, and resumable", {
@@ -2139,10 +2139,10 @@ test_that("OneLake deletion is explicit, safe, conditional, and resumable", {
   calls <- list()
   httr2::local_mocked_responses(function(req) {
     calls[[length(calls) + 1L]] <<- req
-    if (identical(req$method, "HEAD")) {
+    if (identical(req[["method"]], "HEAD")) {
       return(onelake_test_response(
         headers = list("x-ms-resource-type" = "directory"),
-        url = req$url
+        url = req[["url"]]
       ))
     }
     onelake_test_response(
@@ -2152,7 +2152,7 @@ test_that("OneLake deletion is explicit, safe, conditional, and resumable", {
       } else {
         list()
       },
-      url = req$url
+      url = req[["url"]]
     )
   })
   expect_true(fabric_onelake_delete(
@@ -2165,21 +2165,21 @@ test_that("OneLake deletion is explicit, safe, conditional, and resumable", {
     token = "token"
   ))
   expect_equal(length(calls), 3L)
-  expect_equal(calls[[1L]]$method, "HEAD")
+  expect_equal(calls[[1L]][["method"]], "HEAD")
   expect_true(all(
-    vapply(calls[-1L], function(req) req$method, character(1)) == "DELETE"
+    vapply(calls[-1L], function(req) req[["method"]], character(1)) == "DELETE"
   ))
-  expect_match(calls[[2L]]$url, "recursive=true")
-  expect_match(calls[[3L]]$url, "continuation=delete-token")
+  expect_match(calls[[2L]][["url"]], "recursive=true")
+  expect_match(calls[[3L]][["url"]], "continuation=delete-token")
   expect_identical(
     grepl(
       "paginated=",
-      vapply(calls[-1L], function(req) req$url, character(1)),
+      vapply(calls[-1L], function(req) req[["url"]], character(1)),
       fixed = TRUE
     ),
     c(FALSE, FALSE)
   )
-  expect_equal(calls[[2L]]$headers[["If-Match"]], "\"etag\"")
+  expect_equal(calls[[2L]][["headers"]][["If-Match"]], "\"etag\"")
 })
 
 test_that("OneLake deletion omits directory parameters for files", {
@@ -2187,12 +2187,12 @@ test_that("OneLake deletion omits directory parameters for files", {
   httr2::local_mocked_responses(function(req) {
     calls[[length(calls) + 1L]] <<- req
     onelake_test_response(
-      headers = if (identical(req$method, "HEAD")) {
+      headers = if (identical(req[["method"]], "HEAD")) {
         list("x-ms-resource-type" = "file")
       } else {
         list()
       },
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -2205,20 +2205,20 @@ test_that("OneLake deletion omits directory parameters for files", {
     token = "token"
   ))
   expect_equal(
-    vapply(calls, function(req) req$method, character(1)),
+    vapply(calls, function(req) req[["method"]], character(1)),
     c("HEAD", "DELETE")
   )
-  expect_false(grepl("recursive=", calls[[2L]]$url, fixed = TRUE))
-  expect_false(grepl("paginated=", calls[[2L]]$url, fixed = TRUE))
+  expect_false(grepl("recursive=", calls[[2L]][["url"]], fixed = TRUE))
+  expect_false(grepl("paginated=", calls[[2L]][["url"]], fixed = TRUE))
 })
 
 test_that("OneLake deletion never repeats a DELETE after a lost reply", {
   deletes <- 0L
   httr2::local_mocked_responses(function(req) {
-    if (identical(req$method, "HEAD")) {
+    if (identical(req[["method"]], "HEAD")) {
       return(onelake_test_response(
         headers = list("x-ms-resource-type" = "file"),
-        url = req$url
+        url = req[["url"]]
       ))
     }
     deletes <<- deletes + 1L
@@ -2244,7 +2244,7 @@ test_that("OneLake deletion accepts an already absent path", {
       accepted_status = integer()
     ) {
       accepted <<- accepted_status
-      onelake_test_response(status = 404L, url = req$url)
+      onelake_test_response(status = 404L, url = req[["url"]])
     }
   )
   target <- onelake_resolve_target(
@@ -2265,16 +2265,16 @@ test_that("OneLake deletion rejects repeated continuation tokens", {
   calls <- 0L
   httr2::local_mocked_responses(function(req) {
     calls <<- calls + 1L
-    if (identical(req$method, "HEAD")) {
+    if (identical(req[["method"]], "HEAD")) {
       return(onelake_test_response(
         headers = list("x-ms-resource-type" = "directory"),
-        url = req$url
+        url = req[["url"]]
       ))
     }
     onelake_test_response(
       status = 200L,
       headers = list("x-ms-continuation" = "repeated-token"),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -2310,10 +2310,10 @@ test_that("OneLake validates ranges and protected paths before I/O", {
     Inf,
     "10",
     c(1, 2),
-    .Machine$integer.max + 1,
+    .Machine[["integer.max"]] + 1,
     1e10,
-    -.Machine$double.xmax,
-    .Machine$double.xmax
+    -.Machine[["double.xmax"]],
+    .Machine[["double.xmax"]]
   )) {
     expect_warning(
       expect_error(
@@ -2441,23 +2441,23 @@ test_that("OneLake DFS bases must be canonical HTTPS origins", {
   )
 
   target <- resolve(paste0("https://", host, ":443"))
-  expect_equal(target$dfs_base, paste0("https://", host, ":443"))
+  expect_equal(target[["dfs_base"]], paste0("https://", host, ":443"))
 
   blob_target <- resolve("https://onelake.blob.fabric.microsoft.com/")
   expect_equal(
-    blob_target$dfs_base,
+    blob_target[["dfs_base"]],
     "https://onelake.dfs.fabric.microsoft.com"
   )
   request <- onelake_request(onelake_path_url(blob_target))
   expect_match(
-    request$url,
+    request[["url"]],
     "^https://onelake[.]dfs[.]fabric[.]microsoft[.]com/",
     perl = TRUE
   )
 
   private_blob <- "https://workspace.z12.blob.fabric.microsoft.com"
   expect_equal(
-    resolve(private_blob)$dfs_base,
+    resolve(private_blob)[["dfs_base"]],
     "https://workspace.z12.dfs.fabric.microsoft.com"
   )
 })
@@ -2470,7 +2470,7 @@ test_that("OneLake distinguishes literal percent filenames from URI escapes", {
   )
   uri <- "https://onelake.dfs.fabric.microsoft.com/ws/lh.Lakehouse/%54ables/orders/part.parquet"
   target <- onelake_parse_uri(uri)
-  expect_identical(target$path, "Tables/orders/part.parquet")
+  expect_identical(target[["path"]], "Tables/orders/part.parquet")
   error <- tryCatch(
     onelake_require_mutable_path(target, "delete", FALSE),
     error = identity
@@ -2480,7 +2480,7 @@ test_that("OneLake distinguishes literal percent filenames from URI escapes", {
   target <- onelake_parse_uri(
     "https://onelake.dfs.fabric.microsoft.com/ws/lh.Lakehouse/Files/a%252Fb.txt"
   )
-  expect_identical(target$path, "Files/a%2Fb.txt")
+  expect_identical(target[["path"]], "Files/a%2Fb.txt")
   expect_match(onelake_path_url(target), "/Files/a%252Fb.txt$", fixed = FALSE)
 })
 test_that("large CSV round trips preserve quoted embedded newlines", {
@@ -2542,9 +2542,9 @@ test_that("CSV round trips retain leading trailing consecutive and all missing r
     )
     if (output == "arrow_stream") {
       on.exit(nanoarrow::nanoarrow_pointer_release(result))
-      .fabric_arrow_exact_tibble(result)$value
+      .fabric_arrow_exact_tibble(result)[["value"]]
     } else {
-      result$value
+      result[["value"]]
     }
   }
 
@@ -2587,9 +2587,9 @@ test_that("CSV readers retain legacy empty records under an explicit NA policy",
     )
     if (output == "arrow_stream") {
       on.exit(nanoarrow::nanoarrow_pointer_release(result))
-      .fabric_arrow_exact_tibble(result)$value
+      .fabric_arrow_exact_tibble(result)[["value"]]
     } else {
-      result$value
+      result[["value"]]
     }
   }
 
@@ -2671,9 +2671,9 @@ test_that("CSV missing markers remain distinct from empty strings", {
     )
     if (output == "arrow_stream") {
       on.exit(nanoarrow::nanoarrow_pointer_release(result))
-      .fabric_arrow_exact_tibble(result)$value
+      .fabric_arrow_exact_tibble(result)[["value"]]
     } else {
-      result$value
+      result[["value"]]
     }
   }
 
@@ -2696,7 +2696,7 @@ test_that("CSV missing markers remain distinct from empty strings", {
       withr::defer(nanoarrow::nanoarrow_pointer_release(stream))
       result <- .fabric_arrow_exact_tibble(stream)
     }
-    expect_identical(result$value, values)
+    expect_identical(result[["value"]], values)
   }
   custom <- c("", NA_character_, "NA", "text", "")
   fabric_onelake_write_file(
@@ -2735,9 +2735,9 @@ test_that("CSV reads preserve headerless rows and custom missing values", {
     if (result == "arrow_stream") {
       reader <- arrow::as_record_batch_reader(value)
       value <- as.data.frame(reader)
-      reader$Close()
+      reader[["Close"]]()
     }
-    expect_equal(value$id, c(1L, NA_integer_, 3L))
+    expect_equal(value[["id"]], c(1L, NA_integer_, 3L))
   }
 })
 test_that("encoded managed-table URIs are rejected before mutation transport", {
@@ -2786,8 +2786,8 @@ test_that("OneLake Parquet and IPC tibbles preserve exact numeric boundaries", {
       paste0("Files/exact.", format),
       token = "test"
     )
-    expect_identical(value$amount, c("12345678901234567890.1234", NA))
-    expect_identical(value$i32, c(-2147483648, NA))
-    expect_identical(value$i64, c("-9223372036854775808", NA))
+    expect_identical(value[["amount"]], c("12345678901234567890.1234", NA))
+    expect_identical(value[["i32"]], c(-2147483648, NA))
+    expect_identical(value[["i64"]], c("-9223372036854775808", NA))
   }
 })

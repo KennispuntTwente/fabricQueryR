@@ -6,8 +6,8 @@ test_that("Lakehouse schema discovery follows OneLake metadata pages", {
     "storage-token"
   }
   httr2::local_mocked_responses(function(req) {
-    calls <<- c(calls, req$url)
-    second <- grepl("page_token=next-schema", req$url, fixed = TRUE)
+    calls <<- c(calls, req[["url"]])
+    second <- grepl("page_token=next-schema", req[["url"]], fixed = TRUE)
     body <- if (second) {
       list(
         schemas = list(list(
@@ -31,7 +31,7 @@ test_that("Lakehouse schema discovery follows OneLake metadata pages", {
         next_page_token = "next-schema"
       )
     }
-    lakehouse_table_test_response(body, url = req$url)
+    lakehouse_table_test_response(body, url = req[["url"]])
   })
 
   schemas <- fabric_lakehouse_schemas(
@@ -41,19 +41,19 @@ test_that("Lakehouse schema discovery follows OneLake metadata pages", {
   )
 
   expect_s3_class(schemas, "tbl_df")
-  expect_equal(schemas$name, c("dbo", "sales"))
-  expect_equal(schemas$catalog, rep(lakehouse_table_test_id, 2L))
+  expect_equal(schemas[["name"]], c("dbo", "sales"))
+  expect_equal(schemas[["catalog"]], rep(lakehouse_table_test_id, 2L))
   expect_equal(
-    schemas$full_name,
+    schemas[["full_name"]],
     paste(lakehouse_table_test_id, c("dbo", "sales"), sep = ".")
   )
-  expect_equal(schemas$comment[[1L]], "Default schema")
-  expect_equal(schemas$owner[[2L]], "data-team")
-  expect_s3_class(schemas$created_at, "POSIXct")
-  expect_equal(schemas$raw[[1L]]$future_schema, "kept")
+  expect_equal(schemas[["comment"]][[1L]], "Default schema")
+  expect_equal(schemas[["owner"]][[2L]], "data-team")
+  expect_s3_class(schemas[["created_at"]], "POSIXct")
+  expect_equal(schemas[["raw"]][[1L]][["future_schema"]], "kept")
   expect_length(calls, 2L)
   expect_true(all(grepl("max_results=1", calls, fixed = TRUE)))
-  expect_equal(audiences, rep(.fabric_audience$storage, 2L))
+  expect_equal(audiences, rep(.fabric_audience[["storage"]], 2L))
 })
 
 test_that("Lakehouse metadata encodes percent sequences literally", {
@@ -64,19 +64,19 @@ test_that("Lakehouse metadata encodes percent sequences literally", {
     columns = list()
   )
   httr2::local_mocked_responses(function(req) {
-    urls <<- c(urls, req$url)
-    body <- if (grepl("api.fabric.microsoft.com", req$url, fixed = TRUE)) {
-      list(data = list(list(name = record$name, format = "Delta")))
-    } else if (grepl("/tables?", req$url, fixed = TRUE)) {
+    urls <<- c(urls, req[["url"]])
+    body <- if (grepl("api.fabric.microsoft.com", req[["url"]], fixed = TRUE)) {
+      list(data = list(list(name = record[["name"]], format = "Delta")))
+    } else if (grepl("/tables?", req[["url"]], fixed = TRUE)) {
       list(tables = list(record))
     } else {
       record
     }
-    lakehouse_table_test_response(body, url = req$url)
+    lakehouse_table_test_response(body, url = req[["url"]])
   })
   singular <- fabric_lakehouse_table(
     lakehouse_table_test_item(),
-    record$name,
+    record[["name"]],
     schema = "dbo",
     token = "test-token"
   )
@@ -85,8 +85,8 @@ test_that("Lakehouse metadata encodes percent sequences literally", {
     schema = "dbo",
     token = function(...) "test-token"
   )
-  expect_identical(singular$name, record$name)
-  expect_identical(plural$name, record$name)
+  expect_identical(singular[["name"]], record[["name"]])
+  expect_identical(plural[["name"]], record[["name"]])
   details <- urls[grepl("/tables/", urls, fixed = TRUE)]
   expect_length(details, 2L)
   expect_identical(
@@ -103,8 +103,8 @@ test_that("Lakehouse singular discovery merges Fabric and OneLake metadata", {
     "audience-token"
   }
   httr2::local_mocked_responses(function(req) {
-    calls <<- c(calls, req$url)
-    if (grepl("api.fabric.microsoft.com", req$url, fixed = TRUE)) {
+    calls <<- c(calls, req[["url"]])
+    if (grepl("api.fabric.microsoft.com", req[["url"]], fixed = TRUE)) {
       return(lakehouse_table_test_response(
         list(
           data = list(list(
@@ -119,7 +119,7 @@ test_that("Lakehouse singular discovery merges Fabric and OneLake metadata", {
           )),
           continuationToken = NULL
         ),
-        url = req$url
+        url = req[["url"]]
       ))
     }
     lakehouse_table_test_response(
@@ -134,7 +134,7 @@ test_that("Lakehouse singular discovery merges Fabric and OneLake metadata", {
         ),
         future_detail = "kept"
       ),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -145,33 +145,33 @@ test_that("Lakehouse singular discovery merges Fabric and OneLake metadata", {
     enrich_fabric = TRUE
   )
 
-  expect_equal(table$name, "\u00e9xport_\u6570\u636e")
-  expect_equal(table$schema, "sales")
-  expect_equal(table$full_name, "sales.\u00e9xport_\u6570\u636e")
-  expect_equal(table$type, "External")
-  expect_equal(table$format, "Delta")
-  expect_equal(table$columns[[1L]][[1L]]$name, "id")
-  expect_equal(table$schema_metadata[[1L]]$name, "sales")
-  expect_equal(table$raw[[1L]]$future_detail, "kept")
-  expect_equal(table$fabric_raw[[1L]]$future_fabric, "kept")
+  expect_equal(table[["name"]], "\u00e9xport_\u6570\u636e")
+  expect_equal(table[["schema"]], "sales")
+  expect_equal(table[["full_name"]], "sales.\u00e9xport_\u6570\u636e")
+  expect_equal(table[["type"]], "External")
+  expect_equal(table[["format"]], "Delta")
+  expect_equal(table[["columns"]][[1L]][[1L]][["name"]], "id")
+  expect_equal(table[["schema_metadata"]][[1L]][["name"]], "sales")
+  expect_equal(table[["raw"]][[1L]][["future_detail"]], "kept")
+  expect_equal(table[["fabric_raw"]][[1L]][["future_fabric"]], "kept")
   expect_length(calls, 2L)
   expect_match(
     calls[[2L]],
     "%C3%A9xport_%E6%95%B0%E6%8D%AE",
     ignore.case = TRUE
   )
-  expect_equal(audiences, c(.fabric_audience$fabric, .fabric_audience$storage))
+  expect_equal(audiences, c(.fabric_audience[["fabric"]], .fabric_audience[["storage"]]))
 })
 
 test_that("singular Lakehouse metadata only needs a fixed Storage token", {
   credential <- fabric_credential(token = "synthetic-storage-token")
-  fabric_get_token(credential, .fabric_audience$storage)
+  fabric_get_token(credential, .fabric_audience[["storage"]])
   urls <- character()
   httr2::local_mocked_responses(function(req) {
-    urls <<- c(urls, req$url)
+    urls <<- c(urls, req[["url"]])
     lakehouse_table_test_response(
       list(name = "orders", schema_name = "dbo", columns = list()),
-      url = req$url
+      url = req[["url"]]
     )
   })
   table <- fabric_lakehouse_table(
@@ -179,10 +179,10 @@ test_that("singular Lakehouse metadata only needs a fixed Storage token", {
     "orders",
     token = credential
   )
-  expect_identical(table$name, "orders")
+  expect_identical(table[["name"]], "orders")
   expect_length(urls, 1L)
   expect_match(urls, "onelake", fixed = TRUE)
-  expect_length(table$fabric_raw[[1L]], 0L)
+  expect_length(table[["fabric_raw"]][[1L]], 0L)
 })
 
 test_that("OneLake table targets accept named-list aliases and schema overrides", {
@@ -223,19 +223,19 @@ test_that("Lakehouse reader resolves discovered item and table records", {
     token = "storage-token"
   )
 
-  expect_equal(result$id, 1L)
-  expect_identical(captured$table_path, "orders")
-  expect_identical(captured$workspace_name, item$workspaceId)
-  expect_identical(captured$lakehouse_name, item)
-  expect_identical(captured$schema, "curated")
-  expect_identical(captured$item_type, "Lakehouse")
-  expect_identical(captured$columns, "id")
-  expect_identical(captured$limit, 1)
-  expect_identical(captured$version, 4)
-  expect_identical(captured$result, "tibble")
-  expect_false(captured$verbose)
-  expect_identical(captured$token, "storage-token")
-  expect_null(captured$dfs_base)
+  expect_equal(result[["id"]], 1L)
+  expect_identical(captured[["table_path"]], "orders")
+  expect_identical(captured[["workspace_name"]], item[["workspaceId"]])
+  expect_identical(captured[["lakehouse_name"]], item)
+  expect_identical(captured[["schema"]], "curated")
+  expect_identical(captured[["item_type"]], "Lakehouse")
+  expect_identical(captured[["columns"]], "id")
+  expect_identical(captured[["limit"]], 1)
+  expect_identical(captured[["version"]], 4)
+  expect_identical(captured[["result"]], "tibble")
+  expect_false(captured[["verbose"]])
+  expect_identical(captured[["token"]], "storage-token")
+  expect_null(captured[["dfs_base"]])
 
   fabric_lakehouse_read_table(
     item,
@@ -243,7 +243,7 @@ test_that("Lakehouse reader resolves discovered item and table records", {
     schema = "explicit",
     token = "storage-token"
   )
-  expect_identical(captured$schema, "explicit")
+  expect_identical(captured[["schema"]], "explicit")
 })
 
 test_that("Lakehouse reads reject table rows owned by a different item or workspace", {
@@ -257,7 +257,7 @@ test_that("Lakehouse reads reject table rows owned by a different item or worksp
   table <- tibble::tibble(
     name = "orders", schema = "sales",
     location = paste0(
-      "abfss://", item$workspaceId, "@onelake.dfs.fabric.microsoft.com/",
+      "abfss://", item[["workspaceId"]], "@onelake.dfs.fabric.microsoft.com/",
       other, "/Tables/source/other_orders"
     )
   )
@@ -266,14 +266,14 @@ test_that("Lakehouse reads reject table rows owned by a different item or worksp
     fabric_lakehouse_read_table(other, table, workspace = list(id = other), schema = "explicit"),
     "different Lakehouse or workspace"
   )
-  table$location <- "https://onelake.dfs.fabric.microsoft.com/Team/Sales.Lakehouse/Tables/orders"
+  table[["location"]] <- "https://onelake.dfs.fabric.microsoft.com/Team/Sales.Lakehouse/Tables/orders"
   expect_error(
     fabric_lakehouse_read_table("Other", table, workspace = "Team"),
     class = "fabric_lakehouse_read_error"
   )
   expect_identical(calls, 0L)
   expect_identical(
-    fabric_lakehouse_read_table("Sales.Lakehouse", table, workspace = "Team")$schema,
+    fabric_lakehouse_read_table("Sales.Lakehouse", table, workspace = "Team")[["schema"]],
     ""
   )
 })
@@ -286,7 +286,7 @@ test_that("discovery preserves the owner and local name of an external table", {
       list(
         name = "orders", schema_name = "sales", table_type = "External",
         storage_location = paste0(
-          "https://onelake.dfs.fabric.microsoft.com/", item$workspaceId, "/",
+          "https://onelake.dfs.fabric.microsoft.com/", item[["workspaceId"]], "/",
           other, "/Tables/source/other_orders"
         )
       )
@@ -295,12 +295,12 @@ test_that("discovery preserves the owner and local name of an external table", {
   )
   table <- fabric_lakehouse_table(item, "orders", schema = "sales", token = "test")
   expect_error(
-    fabric_lakehouse_read_table(other, table, workspace = item$workspaceId),
+    fabric_lakehouse_read_table(other, table, workspace = item[["workspaceId"]]),
     class = "fabric_lakehouse_read_error"
   )
   read <- fabric_lakehouse_read_table(item, table)
-  expect_identical(read$table_path, "orders")
-  expect_identical(read$schema, "sales")
+  expect_identical(read[["table_path"]], "orders")
+  expect_identical(read[["schema"]], "sales")
 })
 
 test_that("a local table cannot claim a shortcut through its source path", {
@@ -308,14 +308,14 @@ test_that("a local table cannot claim a shortcut through its source path", {
   source <- list(
     name = "orders_link", schema_name = "dbo", table_type = "External",
     storage_location = paste0(
-      "https://onelake.dfs.fabric.microsoft.com/", item$workspaceId, "/",
+      "https://onelake.dfs.fabric.microsoft.com/", item[["workspaceId"]], "/",
       lakehouse_table_test_operation, "/Tables/orders"
     )
   )
   local_table <- function(name, type) {
     list(name = name, type = type, location = paste0(
-      "abfss://", item$workspaceId, "@onelake.dfs.fabric.microsoft.com/",
-      item$id, "/Tables/", name
+      "abfss://", item[["workspaceId"]], "@onelake.dfs.fabric.microsoft.com/",
+      item[["id"]], "/Tables/", name
     ))
   }
   orders <- local_table("orders", "Managed")
@@ -328,13 +328,13 @@ test_that("a local table cannot claim a shortcut through its source path", {
   row <- fabric_lakehouse_tables(
     item, schema = "dbo", detail = FALSE, token = function(...) "test"
   )
-  expect_identical(row$fabric_raw[[1L]], link)
-  expect_identical(fabric_lakehouse_read_table(item, row)$table_path, "orders_link")
+  expect_identical(row[["fabric_raw"]][[1L]], link)
+  expect_identical(fabric_lakehouse_read_table(item, row)[["table_path"]], "orders_link")
   expect_length(.fabric_lakehouse_match_fabric_table(source, "dbo", list(orders)), 0L)
 
   # Equal names and table paths still need a matching item.
-  source$name <- "orders"
-  remote <- list(name = "orders", location = source$storage_location)
+  source[["name"]] <- "orders"
+  remote <- list(name = "orders", location = source[["storage_location"]])
   expect_identical(
     .fabric_lakehouse_match_fabric_table(source, "dbo", list(orders, remote)), remote
   )
@@ -359,20 +359,20 @@ test_that("Lakehouse reader accepts names and explicit schema", {
   )
 
   expect_s3_class(result, "nanoarrow_array_stream")
-  expect_identical(captured$workspace_name, "Analytics")
-  expect_identical(captured$lakehouse_name, "Curated")
-  expect_identical(captured$schema, "dbo")
-  expect_identical(captured$result, "arrow_stream")
+  expect_identical(captured[["workspace_name"]], "Analytics")
+  expect_identical(captured[["lakehouse_name"]], "Curated")
+  expect_identical(captured[["schema"]], "dbo")
+  expect_identical(captured[["result"]], "arrow_stream")
 })
 
 test_that("Lakehouse reader honors a schema-disabled table location", {
   captured <- NULL
   item <- lakehouse_table_test_item(default_schema = "dbo")
-  item$workspaceId <- "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-  item$id <- "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-  item$workspaceOneLakeDfsEndpoint <- paste0(
+  item[["workspaceId"]] <- "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+  item[["id"]] <- "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+  item[["workspaceOneLakeDfsEndpoint"]] <- paste0(
     "https://",
-    item$workspaceId,
+    item[["workspaceId"]],
     ".z12.dfs.fabric.microsoft.com"
   )
   table <- tibble::tibble(
@@ -380,9 +380,9 @@ test_that("Lakehouse reader honors a schema-disabled table location", {
     schema = "dbo",
     location = paste0(
       "https://onelake.dfs.fabric.microsoft.com/",
-      item$workspaceId,
+      item[["workspaceId"]],
       "/",
-      item$id,
+      item[["id"]],
       "/",
       "Tables/orders"
     )
@@ -396,26 +396,26 @@ test_that("Lakehouse reader honors a schema-disabled table location", {
 
   fabric_lakehouse_read_table(item, table, token = "storage-token")
 
-  expect_identical(captured$table_path, "orders")
-  expect_identical(captured$schema, "")
-  expect_identical(captured$lakehouse_name$id, item$id)
-  expect_identical(captured$lakehouse_name, item)
+  expect_identical(captured[["table_path"]], "orders")
+  expect_identical(captured[["schema"]], "")
+  expect_identical(captured[["lakehouse_name"]][["id"]], item[["id"]])
+  expect_identical(captured[["lakehouse_name"]], item)
   expect_identical(
-    onelake_record_dfs_endpoint(captured$lakehouse_name),
-    item$workspaceOneLakeDfsEndpoint
+    onelake_record_dfs_endpoint(captured[["lakehouse_name"]]),
+    item[["workspaceOneLakeDfsEndpoint"]]
   )
 })
 
 test_that("a virtual dbo schema does not add a directory to a Lakehouse read", {
   item <- lakehouse_table_test_item(default_schema = NULL)
-  item$properties <- list(oneLakeTablesPath = "Tables")
+  item[["properties"]] <- list(oneLakeTablesPath = "Tables")
   record <- list(
-    name = "orders", schema_name = "dbo", catalog_name = item$id,
+    name = "orders", schema_name = "dbo", catalog_name = item[["id"]],
     storage_location = "https://onelake.dfs.fabric.microsoft.com/Team/Curated.Lakehouse/Tables/orders"
   )
   local_mocked_bindings(
     .httr2_json = function(req, ...) {
-      if (grepl("/tables?", req$url, fixed = TRUE)) list(tables = list(record)) else record
+      if (grepl("/tables?", req[["url"]], fixed = TRUE)) list(tables = list(record)) else record
     },
     .fabric_lakehouse_fabric_inventory = function(...) list(),
     fabric_delta_read_uri = function(table_uri, ...) table_uri
@@ -427,7 +427,7 @@ test_that("a virtual dbo schema does not add a directory to a Lakehouse read", {
   many <- fabric_lakehouse_tables(item, schema = "dbo", detail = FALSE, token = function(...) "test")
   for (row in list(one, many)) {
     expect_identical(read(item, row), read(item, "orders"))
-    expect_match(read(item$id, row, workspace = item$workspaceId), "/Tables/orders$")
+    expect_match(read(item[["id"]], row, workspace = item[["workspaceId"]]), "/Tables/orders$")
     expect_match(read(item, row, schema = "dbo"), "/Tables/dbo/orders$")
     expect_match(read(lakehouse_table_test_item(), row), "/Tables/dbo/orders$")
   }
@@ -437,16 +437,16 @@ test_that("ambiguous dbo rows use the Lakehouse layout and the local table name"
   item <- lakehouse_table_test_item()
   properties <- list(oneLakeTablesPath = "Tables")
   location <- paste0(
-    "https://onelake.dfs.fabric.microsoft.com/", item$workspaceId, "/",
+    "https://onelake.dfs.fabric.microsoft.com/", item[["workspaceId"]], "/",
     lakehouse_table_test_operation, "/Tables/source"
   )
   provider <- function(...) "test"
   local_mocked_bindings(
     .fabric_lakehouse_fabric_inventory = function(...) list(),
     .httr2_json = function(req, ...) {
-      if (grepl("/lakehouses/", req$url)) return(list(properties = properties))
+      if (grepl("/lakehouses/", req[["url"]])) return(list(properties = properties))
       list(tables = list(list(
-        name = "orders", schema_name = "dbo", catalog_name = item$id,
+        name = "orders", schema_name = "dbo", catalog_name = item[["id"]],
         storage_location = location
       )))
     },
@@ -454,13 +454,13 @@ test_that("ambiguous dbo rows use the Lakehouse layout and the local table name"
   )
   listed <- function() {
     fabric_lakehouse_tables(
-      item$id, workspace = item$workspaceId, schema = "dbo",
+      item[["id"]], workspace = item[["workspaceId"]], schema = "dbo",
       detail = FALSE, token = provider
     )
   }
   read <- function(table, token = provider, ...) {
     fabric_lakehouse_read_table(
-      item$id, table, workspace = item$workspaceId, token = token, verbose = FALSE, ...
+      item[["id"]], table, workspace = item[["workspaceId"]], token = token, verbose = FALSE, ...
     )
   }
 
@@ -511,10 +511,10 @@ test_that("a fixed token requires verifiable ownership for a GUID-based location
   )
 
   expect_length(calls, 1L)
-  expect_identical(calls[[1L]]$lakehouse_name, lakehouse_id)
+  expect_identical(calls[[1L]][["lakehouse_name"]], lakehouse_id)
   expect_true(all(vapply(
     calls,
-    function(call) identical(call$schema, ""),
+    function(call) identical(call[["schema"]], ""),
     logical(1)
   )))
 })
@@ -548,8 +548,8 @@ test_that("Lakehouse table discovery follows schema and table pages", {
     "test-token"
   }
   httr2::local_mocked_responses(function(req) {
-    calls <<- c(calls, req$url)
-    url <- utils::URLdecode(req$url)
+    calls <<- c(calls, req[["url"]])
+    url <- utils::URLdecode(req[["url"]])
     body <- if (grepl("api.fabric.microsoft.com", url, fixed = TRUE)) {
       token <- if (grepl("continuationToken=fabric-2", url, fixed = TRUE)) {
         "fabric-2"
@@ -676,7 +676,7 @@ test_that("Lakehouse table discovery follows schema and table pages", {
         ))
       )
     }
-    lakehouse_table_test_response(body, url = req$url)
+    lakehouse_table_test_response(body, url = req[["url"]])
   })
 
   tables <- fabric_lakehouse_tables(
@@ -687,40 +687,40 @@ test_that("Lakehouse table discovery follows schema and table pages", {
 
   expect_s3_class(tables, "tbl_df")
   expect_setequal(
-    tables$name,
+    tables[["name"]],
     c("orders", "customers", "\u00e9xport_\u6570\u636e")
   )
-  expect_setequal(tables$schema, c("dbo", "sales"))
+  expect_setequal(tables[["schema"]], c("dbo", "sales"))
   expect_setequal(
-    tables$full_name,
+    tables[["full_name"]],
     c(
       "dbo.orders",
       "dbo.customers",
       "sales.\u00e9xport_\u6570\u636e"
     )
   )
-  expect_equal(tables$type[tables$name == "orders"], "Managed")
+  expect_equal(tables[["type"]][tables[["name"]] == "orders"], "Managed")
   expect_equal(
-    tables$type[tables$name == "\u00e9xport_\u6570\u636e"],
+    tables[["type"]][tables[["name"]] == "\u00e9xport_\u6570\u636e"],
     "External"
   )
-  expect_equal(tables$format, rep("Delta", 3L))
-  expect_s3_class(tables$created_at, "POSIXct")
-  expect_equal(tables$columns[[1L]][[1L]]$type_name, "long")
+  expect_equal(tables[["format"]], rep("Delta", 3L))
+  expect_s3_class(tables[["created_at"]], "POSIXct")
+  expect_equal(tables[["columns"]][[1L]][[1L]][["type_name"]], "long")
   expect_equal(
-    tables$schema_metadata[[which(tables$schema == "dbo")[[1L]]]]$future_schema,
+    tables[["schema_metadata"]][[which(tables[["schema"]] == "dbo")[[1L]]]][["future_schema"]],
     "kept"
   )
   expect_equal(
-    tables$raw[[which(tables$name == "orders")]]$future_table$value,
+    tables[["raw"]][[which(tables[["name"]] == "orders")]][["future_table"]][["value"]],
     "kept"
   )
   expect_equal(
-    tables$fabric_raw[[which(tables$name == "orders")]]$future_fabric,
+    tables[["fabric_raw"]][[which(tables[["name"]] == "orders")]][["future_fabric"]],
     "kept-orders"
   )
   expect_equal(
-    tables$location[tables$name == "orders"],
+    tables[["location"]][tables[["name"]] == "orders"],
     paste0(
       "abfss://workspace@onelake.dfs.fabric.microsoft.com/lakehouse/",
       "Tables/orders"
@@ -741,15 +741,15 @@ test_that("Lakehouse table discovery follows schema and table pages", {
   expect_equal(length(calls), 11L)
   expect_equal(sum(grepl("maxResults=1", calls, fixed = TRUE)), 3L)
   expect_equal(sum(grepl("max_results=1", calls, fixed = TRUE)), 5L)
-  expect_equal(audiences[seq_len(3L)], rep(.fabric_audience$fabric, 3L))
-  expect_true(all(audiences[-seq_len(3L)] == .fabric_audience$storage))
+  expect_equal(audiences[seq_len(3L)], rep(.fabric_audience[["fabric"]], 3L))
+  expect_true(all(audiences[-seq_len(3L)] == .fabric_audience[["storage"]]))
 })
 
 test_that("Lakehouse discovery can target one schema without detail requests", {
   calls <- character()
   httr2::local_mocked_responses(function(req) {
-    calls <<- c(calls, req$url)
-    if (grepl("api.fabric.microsoft.com", req$url, fixed = TRUE)) {
+    calls <<- c(calls, req[["url"]])
+    if (grepl("api.fabric.microsoft.com", req[["url"]], fixed = TRUE)) {
       return(lakehouse_table_test_response(
         list(
           data = list(list(
@@ -763,7 +763,7 @@ test_that("Lakehouse discovery can target one schema without detail requests", {
           )),
           continuationToken = NULL
         ),
-        url = req$url
+        url = req[["url"]]
       ))
     }
     lakehouse_table_test_response(
@@ -779,7 +779,7 @@ test_that("Lakehouse discovery can target one schema without detail requests", {
         )),
         next_page_token = NULL
       ),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -791,18 +791,18 @@ test_that("Lakehouse discovery can target one schema without detail requests", {
     storage_token = "storage-token"
   )
 
-  expect_equal(tables$full_name, "sales.orders")
-  expect_equal(tables$type, "Managed")
+  expect_equal(tables[["full_name"]], "sales.orders")
+  expect_equal(tables[["type"]], "Managed")
   expect_length(calls, 2L)
   expect_false(any(grepl("/schemas", calls, fixed = TRUE)))
-  expect_length(tables$columns[[1L]], 0L)
+  expect_length(tables[["columns"]][[1L]], 0L)
 })
 
 test_that("Lakehouse detail enrichment retains its listing snapshot", {
   calls <- character()
   httr2::local_mocked_responses(function(req) {
-    calls <<- c(calls, req$url)
-    if (grepl("api.fabric.microsoft.com", req$url, fixed = TRUE)) {
+    calls <<- c(calls, req[["url"]])
+    if (grepl("api.fabric.microsoft.com", req[["url"]], fixed = TRUE)) {
       return(lakehouse_table_test_response(
         list(
           data = list(
@@ -812,10 +812,10 @@ test_that("Lakehouse detail enrichment retains its listing snapshot", {
           ),
           continuationToken = NULL
         ),
-        url = req$url
+        url = req[["url"]]
       ))
     }
-    if (grepl("/tables?", req$url, fixed = TRUE)) {
+    if (grepl("/tables?", req[["url"]], fixed = TRUE)) {
       return(lakehouse_table_test_response(
         list(
           tables = list(
@@ -828,24 +828,24 @@ test_that("Lakehouse detail enrichment retains its listing snapshot", {
           ),
           next_page_token = NULL
         ),
-        url = req$url
+        url = req[["url"]]
       ))
     }
-    if (grepl("removed", req$url, fixed = TRUE)) {
+    if (grepl("removed", req[["url"]], fixed = TRUE)) {
       return(lakehouse_table_test_response(
         list(error = list(code = "TableNotFound", message = "Missing")),
         status = 404L,
-        url = req$url
+        url = req[["url"]]
       ))
     }
-    if (grepl("current", req$url, fixed = TRUE)) {
+    if (grepl("current", req[["url"]], fixed = TRUE)) {
       return(lakehouse_table_test_response(
         list(
           name = "current",
           schema_name = "dbo",
           columns = list(list(name = "id", type_name = "long"))
         ),
-        url = req$url
+        url = req[["url"]]
       ))
     }
     lakehouse_table_test_response(
@@ -854,7 +854,7 @@ test_that("Lakehouse detail enrichment retains its listing snapshot", {
         schema_name = "dbo",
         columns = list(list(name = "value", type_name = "string"))
       ),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -865,22 +865,22 @@ test_that("Lakehouse detail enrichment retains its listing snapshot", {
     storage_token = "storage-token"
   )
 
-  expect_equal(tables$name, c("removed", "current", "after"))
-  expect_length(tables$columns[[1L]], 0L)
-  expect_equal(tables$columns[[2L]][[1L]]$name, "id")
-  expect_equal(tables$columns[[3L]][[1L]]$name, "value")
-  expect_identical(tables$raw[[3L]]$columns, tables$columns[[3L]])
-  expect_identical(tables$comment[[3L]], "from listing")
-  expect_identical(tables$raw[[1L]]$name, "removed")
-  expect_identical(tables$fabric_raw[[1L]]$type, "Managed")
+  expect_equal(tables[["name"]], c("removed", "current", "after"))
+  expect_length(tables[["columns"]][[1L]], 0L)
+  expect_equal(tables[["columns"]][[2L]][[1L]][["name"]], "id")
+  expect_equal(tables[["columns"]][[3L]][[1L]][["name"]], "value")
+  expect_identical(tables[["raw"]][[3L]][["columns"]], tables[["columns"]][[3L]])
+  expect_identical(tables[["comment"]][[3L]], "from listing")
+  expect_identical(tables[["raw"]][[1L]][["name"]], "removed")
+  expect_identical(tables[["fabric_raw"]][[1L]][["type"]], "Managed")
   expect_length(calls, 5L)
 })
 
 test_that("schema discovery falls back when Fabric rejects List Tables", {
   calls <- character()
   httr2::local_mocked_responses(function(req) {
-    calls <<- c(calls, req$url)
-    if (grepl("api.fabric.microsoft.com", req$url, fixed = TRUE)) {
+    calls <<- c(calls, req[["url"]])
+    if (grepl("api.fabric.microsoft.com", req[["url"]], fixed = TRUE)) {
       return(lakehouse_table_test_response(
         list(
           requestId = lakehouse_table_test_operation,
@@ -889,7 +889,7 @@ test_that("schema discovery falls back when Fabric rejects List Tables", {
           isRetriable = FALSE
         ),
         status = 400L,
-        url = req$url
+        url = req[["url"]]
       ))
     }
     lakehouse_table_test_response(
@@ -906,7 +906,7 @@ test_that("schema discovery falls back when Fabric rejects List Tables", {
         )),
         next_page_token = NULL
       ),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -918,11 +918,11 @@ test_that("schema discovery falls back when Fabric rejects List Tables", {
     storage_token = "storage-token"
   )
 
-  expect_equal(tables$name, "orders")
-  expect_true(is.na(tables$type))
-  expect_equal(tables$format, "DELTA")
-  expect_match(tables$location, "/Tables/sales/orders$")
-  expect_length(tables$fabric_raw[[1L]], 0L)
+  expect_equal(tables[["name"]], "orders")
+  expect_true(is.na(tables[["type"]]))
+  expect_equal(tables[["format"]], "DELTA")
+  expect_match(tables[["location"]], "/Tables/sales/orders$")
+  expect_length(tables[["fabric_raw"]][[1L]], 0L)
   expect_length(calls, 2L)
 })
 
@@ -941,21 +941,21 @@ test_that("catalog loads resolve missing schemas on the workspace endpoint", {
   calls <- character()
   properties <- list(defaultSchema = "curated")
   httr2::local_mocked_responses(function(req) {
-    calls <<- c(calls, req$url)
+    calls <<- c(calls, req[["url"]])
     if (httr2::req_get_method(req) == "GET") {
-      return(lakehouse_table_test_response(list(properties = properties), url = req$url))
+      return(lakehouse_table_test_response(list(properties = properties), url = req[["url"]]))
     }
     lakehouse_table_test_response(
-      status = 202L, url = req$url,
+      status = 202L, url = req[["url"]],
       headers = list(`x-ms-operation-id` = lakehouse_table_test_operation)
     )
   })
   source <- "Files/orders.parquet"
-  expect_identical(item$load_table("orders", source)$schema, "curated")
-  expect_identical(item$load_table("orders", source, schema = "custom")$schema, "custom")
+  expect_identical(item[["load_table"]]("orders", source)[["schema"]], "curated")
+  expect_identical(item[["load_table"]]("orders", source, schema = "custom")[["schema"]], "custom")
   properties <- list(oneLakeTablesPath = "Tables")
-  plain <- fabric_lakehouse_load_table(item$as_list(), "orders", source, token = "test")
-  expect_null(plain$schema)
+  plain <- fabric_lakehouse_load_table(item[["as_list"]](), "orders", source, token = "test")
+  expect_null(plain[["schema"]])
   base <- paste0(api, "/v1/workspaces/", lakehouse_table_test_workspace,
                  "/lakehouses/", lakehouse_table_test_id)
   expect_identical(calls, paste0(base, c(
@@ -973,10 +973,10 @@ test_that("catalog loads resolve missing schemas on the workspace endpoint", {
     )
     sub("/v1/.*", "", calls)
   }
-  expect_identical(load_hosts(workspace$id), rep(api, 2L))
+  expect_identical(load_hosts(workspace[["id"]]), rep(api, 2L))
   expect_identical(load_hosts(workspace), rep(api, 2L))
-  workspace$apiEndpoint <- "https://updated.z13.w.api.fabric.microsoft.com"
-  expect_identical(load_hosts(workspace), rep(workspace$apiEndpoint, 2L))
+  workspace[["apiEndpoint"]] <- "https://updated.z13.w.api.fabric.microsoft.com"
+  expect_identical(load_hosts(workspace), rep(workspace[["apiEndpoint"]], 2L))
   expect_identical(
     load_hosts(workspace, api_base = .fabric_api_base),
     rep("https://api.fabric.microsoft.com", 2L)
@@ -985,7 +985,7 @@ test_that("catalog loads resolve missing schemas on the workspace endpoint", {
 
 test_that("a Lakehouse name or GUID uses the same default for reads and loads", {
   item <- lakehouse_table_test_item()
-  workspace <- list(id = item$workspaceId, displayName = "Finance", type = "Workspace")
+  workspace <- list(id = item[["workspaceId"]], displayName = "Finance", type = "Workspace")
   provider <- function(audience) "test"
   properties <- list(defaultSchema = "dbo")
   lookups <- 0L
@@ -994,51 +994,51 @@ test_that("a Lakehouse name or GUID uses the same default for reads and loads", 
       if (grepl("/items", url)) list(item) else list(workspace)
     },
     .httr2_json = function(req, ...) {
-      expect_true(endsWith(req$url, paste0("/lakehouses/", item$id)))
+      expect_true(endsWith(req[["url"]], paste0("/lakehouses/", item[["id"]])))
       lookups <<- lookups + 1L
       list(properties = properties)
     },
-    .fabric_operation_submit = function(request, ...) list(url = request$url),
+    .fabric_operation_submit = function(request, ...) list(url = request[["url"]]),
     fabric_delta_read_uri = function(table_uri, ...) tibble::tibble(uri = table_uri)
   )
   read <- function(lake, ws, token = provider, ...) {
     fabric_lakehouse_read_table(
       lake, "orders", workspace = ws, token = token, verbose = FALSE,
       api_base = .fabric_api_base, ...
-    )$uri
+    )[["uri"]]
   }
-  for (lake in c(item$id, item$displayName)) {
-    ws <- if (lake == item$id) workspace$id else workspace$displayName
+  for (lake in c(item[["id"]], item[["displayName"]])) {
+    ws <- if (lake == item[["id"]]) workspace[["id"]] else workspace[["displayName"]]
     uri <- read(lake, ws)
     expect_match(uri, "/Tables/dbo/orders$")
     load <- fabric_lakehouse_load_table(
       lake, "orders", "Files/orders.parquet", workspace = ws,
       token = "fabric", api_base = .fabric_api_base
     )
-    expect_match(load$url, "/schemas/dbo/tables/orders/load", fixed = TRUE)
+    expect_match(load[["url"]], "/schemas/dbo/tables/orders/load", fixed = TRUE)
   }
   properties <- list(oneLakeTablesPath = "Tables")
   legacy <- read("Curated.Lakehouse", "Finance")
   expect_match(legacy, "/Tables/orders$")
-  expect_error(read(item$id, workspace$id, "storage"), class = "fabric_multi_audience_auth_error")
-  expect_match(read(item$id, workspace$id, "storage", schema = ""), "/Tables/orders$")
-  expect_match(read(item$id, workspace$id, schema = "sales"), "/Tables/sales/orders$")
+  expect_error(read(item[["id"]], workspace[["id"]], "storage"), class = "fabric_multi_audience_auth_error")
+  expect_match(read(item[["id"]], workspace[["id"]], "storage", schema = ""), "/Tables/orders$")
+  expect_match(read(item[["id"]], workspace[["id"]], schema = "sales"), "/Tables/sales/orders$")
   expect_identical(lookups, 5L)
 })
 
 test_that("Lakehouse reads resolve mixed names and IDs independently of the schema", {
   item <- lakehouse_table_test_item()
-  workspace <- list(id = item$workspaceId, displayName = "Finance", type = "Workspace")
+  workspace <- list(id = item[["workspaceId"]], displayName = "Finance", type = "Workspace")
   row <- tibble::tibble(
     name = "orders", schema = "sales",
-    schema_metadata = list(list(item_id = item$id, workspace_id = workspace$id))
+    schema_metadata = list(list(item_id = item[["id"]], workspace_id = workspace[["id"]]))
   )
   local_mocked_bindings(
     .httr2_collection = function(url, ...) {
       if (grepl("/items", url)) list(item) else list(workspace)
     },
     .httr2_json = function(req, ...) {
-      if (grepl("/lakehouses/", req$url)) stop("Unexpected schema lookup")
+      if (grepl("/lakehouses/", req[["url"]])) stop("Unexpected schema lookup")
       workspace
     },
     fabric_delta_read_uri = function(table_uri, ...) table_uri
@@ -1049,21 +1049,21 @@ test_that("Lakehouse reads resolve mixed names and IDs independently of the sche
       token = function(...) "test", verbose = FALSE
     )
   }
-  expected <- read(item$id, workspace$id)
+  expected <- read(item[["id"]], workspace[["id"]])
   expect_identical(read("Curated.Lakehouse", workspace), expected)
-  expect_identical(read(item$id, "Finance"), expected)
-  expect_identical(read(item$id, "Finance", row, schema = NULL), expected)
-  expect_match(read("Curated", workspace$id, schema = ""), "/Tables/orders$")
-  workspace$id <- lakehouse_table_test_operation
-  expect_error(read(item$id, "Finance", row), class = "fabric_onelake_table_target_conflict")
+  expect_identical(read(item[["id"]], "Finance"), expected)
+  expect_identical(read(item[["id"]], "Finance", row, schema = NULL), expected)
+  expect_match(read("Curated", workspace[["id"]], schema = ""), "/Tables/orders$")
+  workspace[["id"]] <- lakehouse_table_test_operation
+  expect_error(read(item[["id"]], "Finance", row), class = "fabric_onelake_table_target_conflict")
 })
 
 test_that("looking up a workspace by name retains its private OneLake address", {
   item <- lakehouse_table_test_item()
-  host <- paste0("https://", gsub("-", "", item$workspaceId), ".z11.")
+  host <- paste0("https://", gsub("-", "", item[["workspaceId"]]), ".z11.")
   dfs <- paste0(host, "dfs.fabric.microsoft.com")
   workspace <- list(
-    id = item$workspaceId, displayName = "Finance", type = "Workspace",
+    id = item[["workspaceId"]], displayName = "Finance", type = "Workspace",
     apiEndpoint = paste0(host, "api.fabric.microsoft.com"),
     oneLakeEndpoints = list(dfsEndpoint = dfs)
   )
@@ -1074,11 +1074,11 @@ test_that("looking up a workspace by name retains its private OneLake address", 
       if (grepl("/items", url)) list(item) else list(workspace)
     },
     .httr2_json = function(req, ...) {
-      if (grepl("/lakehouses/", req$url)) item else workspace
+      if (grepl("/lakehouses/", req[["url"]])) item else workspace
     },
     fabric_delta_read_uri = function(storage_endpoint, ...) storage_endpoint,
     onelake_reserve_staging = function(target, ...) {
-      staging <<- target$dfs_base
+      staging <<- target[["dfs_base"]]
       stop("Reached staging")
     }
   )
@@ -1090,7 +1090,7 @@ test_that("looking up a workspace by name retains its private OneLake address", 
   expected <- paste0(host, "blob.fabric.microsoft.com")
   expect_identical(read("Curated"), expected)
   light <- item
-  light$properties <- NULL
+  light[["properties"]] <- NULL
   expect_identical(read(light), expected)
   expect_null(read("Curated", dfs_base = "https://onelake.dfs.fabric.microsoft.com"))
   if (requireNamespace("arrow", quietly = TRUE)) {
@@ -1111,11 +1111,11 @@ test_that("loads only use the default schema of the requested Lakehouse", {
     .httr2_json = function(...) detail,
     .fabric_operation_submit = function(request, ...) {
       posts <<- posts + 1L
-      list(url = request$url)
+      list(url = request[["url"]])
     }
   )
   submit <- function() fabric_lakehouse_load_table(
-    item$id, "orders", "Files/orders.csv", workspace = item$workspaceId, token = "test"
+    item[["id"]], "orders", "Files/orders.csv", workspace = item[["workspaceId"]], token = "test"
   )
   for (field in c("id", "workspaceId", "type")) {
     detail <- item
@@ -1124,8 +1124,8 @@ test_that("loads only use the default schema of the requested Lakehouse", {
   }
   expect_identical(posts, 0L)
   detail <- item
-  detail$id <- toupper(item$id)
-  expect_match(submit()$url, "/schemas/sales/tables/orders/load", fixed = TRUE)
+  detail[["id"]] <- toupper(item[["id"]])
+  expect_match(submit()[["url"]], "/schemas/sales/tables/orders/load", fixed = TRUE)
 })
 
 test_that("lightweight Lakehouses use the same schema for reads and loads", {
@@ -1135,57 +1135,57 @@ test_that("lightweight Lakehouses use the same schema for reads and loads", {
     workspaceId = lakehouse_table_test_workspace
   )
   credential <- fabric_credential(token = function(audience) {
-    if (identical(audience, .fabric_audience$fabric)) "fabric" else "storage"
+    if (identical(audience, .fabric_audience[["fabric"]])) "fabric" else "storage"
   })
   light <- fabric_item_list(list(entry), credential = credential, api_base = api)[[1L]]
-  entry$hierarchy <- list(workspace = list(id = entry$workspaceId, displayName = "Finance"))
+  entry[["hierarchy"]] <- list(workspace = list(id = entry[["workspaceId"]], displayName = "Finance"))
   catalog <- .fabric_catalog_entry(entry, credential = credential, api_base = api)
   calls <- character()
   properties <- list(defaultSchema = "dbo")
   local_mocked_bindings(
     .httr2_json = function(req, credential, audience, ...) {
-      expect_identical(audience, .fabric_audience$fabric)
-      calls <<- c(calls, req$url)
+      expect_identical(audience, .fabric_audience[["fabric"]])
+      calls <<- c(calls, req[["url"]])
       list(properties = properties)
     },
-    .fabric_operation_submit = function(request, ...) list(url = request$url),
+    .fabric_operation_submit = function(request, ...) list(url = request[["url"]]),
     fabric_delta_read_uri = function(table_uri, bearer_token, ...) {
       tibble::tibble(uri = table_uri, token = bearer_token)
     }
   )
   for (item in list(light, catalog)) {
-    load <- item$load_table("orders", "Files/orders.parquet")
-    expect_match(load$url, "/schemas/dbo/tables/orders/load?beta=true", fixed = TRUE)
-    read <- item$read_table("orders", verbose = FALSE)
-    expect_match(read$uri, "/Tables/dbo/orders$")
-    expect_identical(read$token, "storage")
-    direct <- item$read_delta_table("orders", verbose = FALSE)
+    load <- item[["load_table"]]("orders", "Files/orders.parquet")
+    expect_match(load[["url"]], "/schemas/dbo/tables/orders/load?beta=true", fixed = TRUE)
+    read <- item[["read_table"]]("orders", verbose = FALSE)
+    expect_match(read[["uri"]], "/Tables/dbo/orders$")
+    expect_identical(read[["token"]], "storage")
+    direct <- item[["read_delta_table"]]("orders", verbose = FALSE)
     expect_identical(direct, read)
   }
-  url <- paste0(api, "/workspaces/", entry$workspaceId, "/lakehouses/", entry$id)
+  url <- paste0(api, "/workspaces/", entry[["workspaceId"]], "/lakehouses/", entry[["id"]])
   expect_identical(calls, rep(url, 6L))
 
   properties <- list(oneLakeTablesPath = "Tables")
-  legacy <- light$read_table("orders", verbose = FALSE)
-  load <- light$load_table("orders", "Files/orders.parquet")
-  expect_match(legacy$uri, "/Tables/orders$")
-  expect_null(load$schema)
+  legacy <- light[["read_table"]]("orders", verbose = FALSE)
+  load <- light[["load_table"]]("orders", "Files/orders.parquet")
+  expect_match(legacy[["uri"]], "/Tables/orders$")
+  expect_null(load[["schema"]])
   expect_length(calls, 8L)
   expect_error(
-    light$read_table("orders", token = "storage", verbose = FALSE),
+    light[["read_table"]]("orders", token = "storage", verbose = FALSE),
     class = "fabric_multi_audience_auth_error"
   )
   for (schema in c("custom", "")) {
-    explicit <- light$read_table(
+    explicit <- light[["read_table"]](
       "orders", schema = schema, token = "storage", verbose = FALSE
     )
     path <- if (nzchar(schema)) "/Tables/custom/orders" else "/Tables/orders"
-    expect_true(endsWith(explicit$uri, path))
+    expect_true(endsWith(explicit[["uri"]], path))
   }
-  entry$properties <- properties
+  entry[["properties"]] <- properties
   detailed <- fabric_item_list(list(entry))[[1L]]
-  legacy <- detailed$read_table("orders", token = "storage", verbose = FALSE)
-  expect_match(legacy$uri, "/Tables/orders$")
+  legacy <- detailed[["read_table"]]("orders", token = "storage", verbose = FALSE)
+  expect_match(legacy[["uri"]], "/Tables/orders$")
   expect_length(calls, 8L)
 })
 
@@ -1196,7 +1196,7 @@ test_that("Lakehouse operations agree on the default schema or stop before use",
     onelake_reserve_staging = function(...) stop("Unexpected staging")
   )
   item <- lakehouse_table_test_item()
-  item$default_schema <- "sales"
+  item[["default_schema"]] <- "sales"
   expect_error(fabric_lakehouse_read_table(item, "orders", token = "test"), "conflicting default schema")
   expect_error(
     fabric_lakehouse_load_table(item, "orders", "Files/new.csv", token = "test"),
@@ -1205,19 +1205,19 @@ test_that("Lakehouse operations agree on the default schema or stop before use",
   expect_error(fabric_lakehouse_table(item, "orders", token = "test"), "conflicting default schema")
   expect_error(fabric_onelake_table_exists(item, "orders", token = "test"), "conflicting default schema")
   expect_error(
-    fabric_delta_resolve_public_target("orders", item$workspaceId, item, NULL, NULL),
+    fabric_delta_resolve_public_target("orders", item[["workspaceId"]], item, NULL, NULL),
     "conflicting default schema"
   )
-  item$default_schema <- "dbo"
+  item[["default_schema"]] <- "dbo"
   expect_identical(fabric_default_schema(item), "dbo")
-  item$defaultSchema <- "sales"
+  item[["defaultSchema"]] <- "sales"
   expect_error(fabric_default_schema(item), "conflicting default schema")
 })
 
 test_that("conflicting schema metadata stops an overwrite before staging", {
   skip_if_not_installed("arrow")
   item <- lakehouse_table_test_item()
-  item$default_schema <- "sales"
+  item[["default_schema"]] <- "sales"
   local_mocked_bindings(onelake_reserve_staging = function(...) stop("Unexpected staging"))
   expect_error(
     fabric_lakehouse_write_table(
@@ -1229,18 +1229,18 @@ test_that("conflicting schema metadata stops an overwrite before staging", {
 
 test_that("lightweight lists and single rows resolve the Lakehouse schema", {
   record <- unclass(lakehouse_table_test_item())
-  record$properties <- NULL
+  record[["properties"]] <- NULL
   token <- function(audience) "test"
   local_mocked_bindings(
     .httr2_json = function(...) list(properties = list(defaultSchema = "dbo")),
-    .fabric_operation_submit = function(request, ...) list(url = request$url),
+    .fabric_operation_submit = function(request, ...) list(url = request[["url"]]),
     fabric_delta_read_uri = function(table_uri, ...) tibble::tibble(uri = table_uri)
   )
   for (item in list(record, as.data.frame(record))) {
     load <- fabric_lakehouse_load_table(item, "orders", "Files/orders.csv", token = token)
-    expect_match(load$url, "/schemas/dbo/tables/orders/load", fixed = TRUE)
+    expect_match(load[["url"]], "/schemas/dbo/tables/orders/load", fixed = TRUE)
     read <- fabric_lakehouse_read_table(item, "orders", token = token, verbose = FALSE)
-    expect_match(read$uri, "/Tables/dbo/orders$")
+    expect_match(read[["uri"]], "/Tables/dbo/orders$")
     expect_error(
       fabric_lakehouse_read_table(item, "orders", token = "storage", verbose = FALSE),
       class = "fabric_multi_audience_auth_error"
@@ -1248,7 +1248,7 @@ test_that("lightweight lists and single rows resolve the Lakehouse schema", {
     legacy <- fabric_lakehouse_read_table(
       item, "orders", schema = "", token = "storage", verbose = FALSE
     )
-    expect_match(legacy$uri, "/Tables/orders$")
+    expect_match(legacy[["uri"]], "/Tables/orders$")
   }
 })
 
@@ -1292,7 +1292,7 @@ test_that("Lakehouse load builds the documented CSV schema request", {
         `x-ms-operation-id` = lakehouse_table_test_operation,
         `Retry-After` = "5"
       ),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -1308,21 +1308,21 @@ test_that("Lakehouse load builds the documented CSV schema request", {
   )
 
   expect_s3_class(operation, "fabric_operation")
-  expect_null(operation$result_url)
-  expect_false(operation$result_expected)
-  expect_equal(operation$schema, "dbo")
+  expect_null(operation[["result_url"]])
+  expect_false(operation[["result_expected"]])
+  expect_equal(operation[["schema"]], "dbo")
   expect_equal(
-    operation$source_path,
+    operation[["source_path"]],
     "Files/incoming/caf\u00e9-\u6570\u636e.csv"
   )
-  expect_equal(operation$retry_after, 5)
-  expect_equal(captured$method, "POST")
+  expect_equal(operation[["retry_after"]], 5)
+  expect_equal(captured[["method"]], "POST")
   expect_match(
-    captured$url,
+    captured[["url"]],
     "/schemas/dbo/tables/orders_2026/load[?]beta=true$"
   )
   expect_equal(
-    captured$body$data,
+    captured[["body"]][["data"]],
     list(
       relativePath = "Files/incoming/caf\u00e9-\u6570\u636e.csv",
       pathType = "File",
@@ -1343,7 +1343,7 @@ test_that("Lakehouse load supports folder Parquet options", {
         Location = paste0("/v1/operations/", lakehouse_table_test_operation),
         `x-ms-operation-id` = lakehouse_table_test_operation
       ),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -1359,13 +1359,13 @@ test_that("Lakehouse load supports folder Parquet options", {
     token = "test-token"
   )
 
-  expect_match(captured$url, "/tables/orders/load$")
-  expect_equal(captured$body$data$fileExtension, "parquet")
-  expect_equal(captured$body$data$formatOptions, list(format = "Parquet"))
-  expect_true(captured$body$data$recursive)
-  expect_equal(operation$format, "Parquet")
-  expect_false(operation$result_expected)
-  expect_null(operation$result_url)
+  expect_match(captured[["url"]], "/tables/orders/load$")
+  expect_equal(captured[["body"]][["data"]][["fileExtension"]], "parquet")
+  expect_equal(captured[["body"]][["data"]][["formatOptions"]], list(format = "Parquet"))
+  expect_true(captured[["body"]][["data"]][["recursive"]])
+  expect_equal(operation[["format"]], "Parquet")
+  expect_false(operation[["result_expected"]])
+  expect_null(operation[["result_url"]])
 })
 
 test_that("Lakehouse-scoped operation states are normalized and result-ready", {
@@ -1389,7 +1389,7 @@ test_that("Lakehouse-scoped operation states are normalized and result-ready", {
           `x-ms-operation-id` = lakehouse_table_test_operation,
           `Retry-After` = "0"
         ),
-        url = req$url
+        url = req[["url"]]
       ))
     }
     status <- if (calls == 2L) 2L else 3L
@@ -1402,7 +1402,7 @@ test_that("Lakehouse-scoped operation states are normalized and result-ready", {
         Error = NULL
       ),
       headers = list(`Retry-After` = "1"),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -1412,33 +1412,33 @@ test_that("Lakehouse-scoped operation states are normalized and result-ready", {
     path = "Files/orders.parquet",
     token = "test-token"
   )
-  operation$next_poll_at <- NULL
+  operation[["next_poll_at"]] <- NULL
   completed <- fabric_operation_wait(
     operation,
     timeout = 10,
-    .sleep = clock$sleep,
-    .now = clock$now
+    .sleep = clock[["sleep"]],
+    .now = clock[["now"]]
   )
   result <- fabric_operation_result(
     completed,
     wait = FALSE,
-    .sleep = clock$sleep,
-    .now = clock$now
+    .sleep = clock[["sleep"]],
+    .now = clock[["now"]]
   )
 
-  expect_equal(completed$status, "Succeeded")
-  expect_equal(completed$percent_complete, 100L)
-  expect_null(completed$created_time)
-  expect_equal(result$value$Status, 3L)
-  expect_equal(result$content_type, "application/json")
-  expect_false(result$empty)
-  expect_false(result$operation$result_expected)
+  expect_equal(completed[["status"]], "Succeeded")
+  expect_equal(completed[["percent_complete"]], 100L)
+  expect_null(completed[["created_time"]])
+  expect_equal(result[["value"]][["Status"]], 3L)
+  expect_equal(result[["content_type"]], "application/json")
+  expect_false(result[["empty"]])
+  expect_false(result[["operation"]][["result_expected"]])
   expect_equal(calls, 4L)
   expect_false(any(grepl(
     "/result",
     c(
-      completed$operation$status_url,
-      completed$operation$result_url %||% ""
+      completed[["operation"]][["status_url"]],
+      completed[["operation"]][["result_url"]] %||% ""
     ),
     fixed = TRUE
   )))
@@ -1448,7 +1448,7 @@ test_that("Lakehouse table inputs fail before requests are sent", {
   calls <- 0L
   httr2::local_mocked_responses(function(req) {
     calls <<- calls + 1L
-    lakehouse_table_test_response(url = req$url)
+    lakehouse_table_test_response(url = req[["url"]])
   })
   invoke <- function(table = "orders", path = "Files/orders.csv", ...) {
     fabric_lakehouse_load_table(
@@ -1498,7 +1498,7 @@ test_that("Lakehouse discovery does not reuse a fixed Fabric token", {
   calls <- 0L
   httr2::local_mocked_responses(function(req) {
     calls <<- calls + 1L
-    lakehouse_table_test_response(url = req$url)
+    lakehouse_table_test_response(url = req[["url"]])
   })
 
   error <- expect_error(
@@ -1509,7 +1509,7 @@ test_that("Lakehouse discovery does not reuse a fixed Fabric token", {
     class = "fabric_multi_audience_auth_error"
   )
 
-  expect_identical(error$argument, "storage_token")
+  expect_identical(error[["argument"]], "storage_token")
   expect_identical(calls, 0L)
 })
 
@@ -1542,7 +1542,7 @@ test_that("OneLake table metadata enforces a maximum page count", {
     class = "fabric_lakehouse_protocol_error"
   )
 
-  expect_identical(error$max_pages, 2L)
+  expect_identical(error[["max_pages"]], 2L)
   expect_identical(calls, 2L)
 })
 
@@ -1590,7 +1590,7 @@ test_that("Lakehouse CSV delimiters follow the published schema", {
   }
 
   for (delimiter in c("", " ", "\t", "12345678")) {
-    expect_identical(settings(delimiter)$delimiter, delimiter)
+    expect_identical(settings(delimiter)[["delimiter"]], delimiter)
   }
   for (delimiter in c("123456789", "(", ")", "[", "]", "{", "}", "'", '"')) {
     expect_error(
@@ -1615,10 +1615,10 @@ test_that("Lakehouse writer never uploads or cleans up an unreserved directory",
     }
   )
   httr2::local_mocked_responses(function(req) {
-    expect_identical(req$method, "PUT")
-    expect_identical(req$headers[["If-None-Match"]], "*")
-    expect_match(req$url, "resource=directory", fixed = TRUE)
-    onelake_test_response(status = 412L, url = req$url)
+    expect_identical(req[["method"]], "PUT")
+    expect_identical(req[["headers"]][["If-None-Match"]], "*")
+    expect_match(req[["url"]], "resource=directory", fixed = TRUE)
+    onelake_test_response(status = 412L, url = req[["url"]])
   })
   error <- tryCatch(
     fabric_lakehouse_write_table(
@@ -1632,7 +1632,7 @@ test_that("Lakehouse writer never uploads or cleans up an unreserved directory",
     error = identity
   )
   expect_s3_class(error, "fabric_http_error")
-  expect_identical(error$status, 412L)
+  expect_identical(error[["status"]], 412L)
   expect_identical(uploads, 0L)
   expect_identical(removals, 0L)
 })
@@ -1654,7 +1654,7 @@ test_that("Lakehouse writer serializes, loads, and cleans up after success", {
         data = as.data.frame(arrow::read_parquet(source)),
         credential = credential
       )
-      tibble::tibble(path = target$path)
+      tibble::tibble(path = target[["path"]])
     },
     .fabric_lakehouse_load_submit = function(
       target,
@@ -1662,10 +1662,10 @@ test_that("Lakehouse writer serializes, loads, and cleans up after success", {
       credential,
       ...
     ) {
-      expect_equal(settings$path, "Files/staging/load-fixed")
-      expect_equal(settings$path_type, "Folder")
-      expect_equal(settings$file_extension, "parquet")
-      expect_equal(settings$format, "Parquet")
+      expect_equal(settings[["path"]], "Files/staging/load-fixed")
+      expect_equal(settings[["path_type"]], "Folder")
+      expect_equal(settings[["file_extension"]], "parquet")
+      expect_equal(settings[["format"]], "Parquet")
       fake_operation
     },
     fabric_operation_wait = function(operation, ...) {
@@ -1702,20 +1702,20 @@ test_that("Lakehouse writer serializes, loads, and cleans up after success", {
   )
 
   expect_s3_class(result, "fabric_lakehouse_write_result")
-  expect_equal(result$rows, 2L)
-  expect_equal(result$schema, "dbo")
-  expect_equal(result$file_count, 1L)
-  expect_false(result$staging_retained)
+  expect_equal(result[["rows"]], 2L)
+  expect_equal(result[["schema"]], "dbo")
+  expect_equal(result[["file_count"]], 1L)
+  expect_false(result[["staging_retained"]])
   expect_equal(cleanup_calls, 1L)
   expect_equal(
-    uploaded$target$path,
-    paste0(result$staging_path, "/part-00001.parquet")
+    uploaded[["target"]][["path"]],
+    paste0(result[["staging_path"]], "/part-00001.parquet")
   )
-  expect_equal(uploaded$data$kind, c("a", "b"))
-  expect_equal(as.character(uploaded$data$id[[1L]]), "9007199254740993")
-  expect_true(is.na(uploaded$data[[unicode_name]][[2L]]))
+  expect_equal(uploaded[["data"]][["kind"]], c("a", "b"))
+  expect_equal(as.character(uploaded[["data"]][["id"]][[1L]]), "9007199254740993")
+  expect_true(is.na(uploaded[["data"]][[unicode_name]][[2L]]))
   expect_identical(
-    fabric_get_token(uploaded$credential, .fabric_audience$storage),
+    fabric_get_token(uploaded[["credential"]], .fabric_audience[["storage"]]),
     "storage-token"
   )
 })
@@ -1733,10 +1733,10 @@ test_that("Lakehouse writer loads bounded Parquet folders", {
     onelake_reserve_staging = function(...) invisible(TRUE),
     onelake_upload_target = function(target, source, ...) {
       uploads[[length(uploads) + 1L]] <<- list(
-        path = target$path,
+        path = target[["path"]],
         data = as.data.frame(arrow::read_parquet(source))
       )
-      tibble::tibble(path = target$path)
+      tibble::tibble(path = target[["path"]])
     },
     .fabric_lakehouse_load_submit = function(target, settings, ...) {
       settings_seen <<- settings
@@ -1760,18 +1760,18 @@ test_that("Lakehouse writer loads bounded Parquet folders", {
     storage_token = "storage-token"
   )
 
-  expect_equal(result$rows, 5)
-  expect_equal(result$file_count, 3L)
+  expect_equal(result[["rows"]], 5)
+  expect_equal(result[["file_count"]], 3L)
   expect_equal(length(uploads), 3L)
   expect_equal(
-    vapply(uploads, function(x) nrow(x$data), integer(1)),
+    vapply(uploads, function(x) nrow(x[["data"]]), integer(1)),
     c(2L, 2L, 1L)
   )
-  expect_equal(unlist(lapply(uploads, function(x) x$data$id)), 1:5)
-  expect_equal(settings_seen$path_type, "Folder")
-  expect_equal(settings_seen$path, "Files/fabricqueryr-staging/multi-file")
-  expect_equal(settings_seen$file_extension, "parquet")
-  expect_equal(result$files, vapply(uploads, `[[`, character(1), "path"))
+  expect_equal(unlist(lapply(uploads, function(x) x[["data"]][["id"]])), 1:5)
+  expect_equal(settings_seen[["path_type"]], "Folder")
+  expect_equal(settings_seen[["path"]], "Files/fabricqueryr-staging/multi-file")
+  expect_equal(settings_seen[["file_extension"]], "parquet")
+  expect_equal(result[["files"]], vapply(uploads, `[[`, character(1), "path"))
 })
 
 test_that("partitioned Parquet staging rotates by bytes and preserves empties", {
@@ -1794,10 +1794,10 @@ test_that("partitioned Parquet staging rotates by bytes and preserves empties", 
     caller = "test",
     error_class = "fabric_test_error"
   )
-  expect_equal(parts$file_count, 2L)
-  expect_equal(parts$rows, 70000)
-  expect_equal(parts$rows_per_file, c(65536, 4464))
-  expect_true(all(parts$bytes > 0))
+  expect_equal(parts[["file_count"]], 2L)
+  expect_equal(parts[["rows"]], 70000)
+  expect_equal(parts[["rows_per_file"]], c(65536, 4464))
+  expect_true(all(parts[["bytes"]] > 0))
 
   empty <- .fabric_parquet_write_dataset(
     .fabric_parquet_prepare_data(data.frame(id = integer()), "test"),
@@ -1807,10 +1807,10 @@ test_that("partitioned Parquet staging rotates by bytes and preserves empties", 
     caller = "test",
     error_class = "fabric_test_error"
   )
-  expect_equal(empty$file_count, 1L)
-  expect_equal(empty$rows, 0)
-  expect_equal(empty$rows_per_file, 0)
-  expect_named(as.data.frame(arrow::read_parquet(empty$paths[[1L]])), "id")
+  expect_equal(empty[["file_count"]], 1L)
+  expect_equal(empty[["rows"]], 0)
+  expect_equal(empty[["rows_per_file"]], 0)
+  expect_named(as.data.frame(arrow::read_parquet(empty[["paths"]][[1L]])), "id")
 })
 
 test_that("Lakehouse writer reports retained staging on load failure", {
@@ -1843,10 +1843,10 @@ test_that("Lakehouse writer reports retained staging on load failure", {
     ),
     class = "fabric_lakehouse_write_error"
   )
-  expect_true(retained$staging_retained)
-  expect_false(retained$operation_accepted)
+  expect_true(retained[["staging_retained"]])
+  expect_false(retained[["operation_accepted"]])
   expect_match(
-    retained$staging_path,
+    retained[["staging_path"]],
     "Files/fabricqueryr-staging/load-failed",
     fixed = TRUE
   )
@@ -1863,7 +1863,7 @@ test_that("Lakehouse writer reports retained staging on load failure", {
     ),
     class = "fabric_lakehouse_write_error"
   )
-  expect_false(removed$staging_retained)
+  expect_false(removed[["staging_retained"]])
   expect_equal(cleanup_calls, 1L)
 })
 
@@ -1887,12 +1887,12 @@ test_that("a lost load response preserves staging and leaves acceptance unknown"
     class = "fabric_lakehouse_write_error"
   )
   expect_identical(posts, 1L)
-  expect_s3_class(error$parent, "fabric_http_transport_error")
+  expect_s3_class(error[["parent"]], "fabric_http_transport_error")
   expect_match(conditionMessage(error), "Connection lost")
-  expect_match(error$staging_path, "Files/fabricqueryr-staging/")
-  expect_true(error$staging_retained)
-  expect_identical(error$operation_accepted, NA)
-  expect_null(error$operation)
+  expect_match(error[["staging_path"]], "Files/fabricqueryr-staging/")
+  expect_true(error[["staging_retained"]])
+  expect_identical(error[["operation_accepted"]], NA)
+  expect_null(error[["operation"]])
 })
 
 test_that("Lakehouse writer never removes staging after an ambiguous timeout", {
@@ -1925,7 +1925,7 @@ test_that("Lakehouse writer never removes staging after an ambiguous timeout", {
     ),
     class = "fabric_lakehouse_write_error"
   )
-  expect_true(timeout$staging_retained)
+  expect_true(timeout[["staging_retained"]])
   expect_equal(cleanup_calls, 0L)
 })
 
@@ -1944,7 +1944,7 @@ test_that("Lakehouse writer retains staging when accepted-load polling fails", {
     onelake_reserve_staging = function(...) invisible(TRUE),
     onelake_upload_target = function(target, credential, ...) {
       storage_credential_seen <<- credential
-      tibble::tibble(path = target$path)
+      tibble::tibble(path = target[["path"]])
     },
     .fabric_lakehouse_load_submit = function(target, settings, credential) {
       fabric_credential_seen <<- credential
@@ -1978,10 +1978,10 @@ test_that("Lakehouse writer retains staging when accepted-load polling fails", {
     ))
 
     expect_s3_class(error, "fabric_lakehouse_write_error")
-    expect_true(error$staging_retained)
-    expect_true(error$operation_accepted)
-    expect_identical(error$operation, operation)
-    if (is.na(status)) expect_s3_class(error$parent, "fabric_http_transport_error")
+    expect_true(error[["staging_retained"]])
+    expect_true(error[["operation_accepted"]])
+    expect_identical(error[["operation"]], operation)
+    if (is.na(status)) expect_s3_class(error[["parent"]], "fabric_http_transport_error")
   }
   expect_equal(cleanup_calls, 0L)
   expect_false(identical(fabric_credential_seen, storage_credential_seen))
@@ -2056,7 +2056,7 @@ test_that("Lakehouse writer streams a lazy Arrow Dataset", {
     onelake_reserve_staging = function(...) invisible(TRUE),
     onelake_upload_target = function(target, credential, source, ...) {
       uploaded <<- as.data.frame(arrow::read_parquet(source))
-      tibble::tibble(path = target$path)
+      tibble::tibble(path = target[["path"]])
     },
     .fabric_lakehouse_load_submit = function(...) fake_operation,
     fabric_operation_wait = function(operation, ...) {
@@ -2076,9 +2076,9 @@ test_that("Lakehouse writer streams a lazy Arrow Dataset", {
     storage_token = "storage-token"
   )
 
-  expect_equal(result$rows, 5)
-  expect_equal(uploaded$id, 1:5)
-  expect_equal(uploaded$label, letters[1:5])
+  expect_equal(result[["rows"]], 5)
+  expect_equal(uploaded[["id"]], 1:5)
+  expect_equal(uploaded[["label"]], letters[1:5])
 })
 test_that("Lakehouse writes reject case-only duplicate columns before staging", {
   skip_if_not_installed("arrow")

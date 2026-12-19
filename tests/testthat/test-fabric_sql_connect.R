@@ -6,38 +6,38 @@ test_that("SQL catalogs prefer explicit fields over display names", {
     sql_connection_string = "Server=example.datawarehouse.fabric.microsoft.com;Initial Catalog=actual_catalog"
   )
   expect_identical(
-    fabric_sql_connection_info(record)$database,
+    fabric_sql_connection_info(record)[["database"]],
     "actual_catalog"
   )
   expect_identical(
-    fabric_sql_connection_info(record, database = "caller")$database,
+    fabric_sql_connection_info(record, database = "caller")[["database"]],
     "caller"
   )
-  record$sql_database <- "record_catalog"
+  record[["sql_database"]] <- "record_catalog"
   expect_error(fabric_sql_connection_info(record), class = "fabric_sql_target_conflict")
   expect_identical(
-    fabric_sql_connection_info(record, database = "record_catalog")$database,
+    fabric_sql_connection_info(record, database = "record_catalog")[["database"]],
     "record_catalog"
   )
-  record$sql_database <- NULL
-  record$sql_connection_string <- "example.datawarehouse.fabric.microsoft.com"
-  expect_identical(fabric_sql_connection_info(record)$database, "Friendly name")
+  record[["sql_database"]] <- NULL
+  record[["sql_connection_string"]] <- "example.datawarehouse.fabric.microsoft.com"
+  expect_identical(fabric_sql_connection_info(record)[["database"]], "Friendly name")
 })
 
 test_that("SQL item fields cannot mix a new endpoint with stale connection details", {
   item <- warehouse_write_test_warehouse()
-  conn <- paste0("Server=tcp:", toupper(item$sql_server), ",1433;Database=", item$sql_database)
-  item$properties <- list(connectionString = conn)
+  conn <- paste0("Server=tcp:", toupper(item[["sql_server"]]), ",1433;Database=", item[["sql_database"]])
+  item[["properties"]] <- list(connectionString = conn)
   info <- fabric_sql_connection_info(item)
-  expect_identical(tolower(info$server), item$sql_server)
-  expect_identical(info$database, item$sql_database)
-  item$sql_server <- paste0(item$sql_server, ",1444")
+  expect_identical(tolower(info[["server"]]), item[["sql_server"]])
+  expect_identical(info[["database"]], item[["sql_database"]])
+  item[["sql_server"]] <- paste0(item[["sql_server"]], ",1444")
   expect_error(fabric_sql_connection_info(item), class = "fabric_sql_target_conflict")
-  expect_identical(fabric_sql_connection_info(item, port = 1555)$port, 1555L)
-  item$sql_server <- "other.datawarehouse.fabric.microsoft.com"
+  expect_identical(fabric_sql_connection_info(item, port = 1555)[["port"]], 1555L)
+  item[["sql_server"]] <- "other.datawarehouse.fabric.microsoft.com"
   expect_error(fabric_sql_connection_info(item), class = "fabric_sql_target_conflict")
-  item$sql_server <- NULL
-  item$sql_database <- "Old"
+  item[["sql_server"]] <- NULL
+  item[["sql_database"]] <- "Old"
   expect_error(fabric_sql_connection_info(item), class = "fabric_sql_target_conflict")
   local_mocked_bindings(fabric_item = function(...) stop("Unexpected lookup"))
   expect_error(
@@ -45,10 +45,10 @@ test_that("SQL item fields cannot mix a new endpoint with stale connection detai
     class = "fabric_sql_target_conflict"
   )
   for (type in c("Lakehouse", "MirroredDatabase")) {
-    item$type <- type
-    item$properties <- list(sqlEndpointProperties = list(connectionString = conn))
+    item[["type"]] <- type
+    item[["properties"]] <- list(sqlEndpointProperties = list(connectionString = conn))
     expect_error(fabric_sql_connection_info(item), class = "fabric_sql_target_conflict")
-    expect_identical(fabric_sql_connection_info(item, database = "Override")$database, "Override")
+    expect_identical(fabric_sql_connection_info(item, database = "Override")[["database"]], "Override")
   }
 })
 
@@ -61,10 +61,10 @@ test_that("SQL connection info parses portal strings and bare endpoints", {
       "Encrypt=True;TrustServerCertificate=False"
     )
   )
-  expect_equal(full$server, "abc.database.fabric.microsoft.com")
-  expect_equal(full$database, "Orders-123")
-  expect_equal(full$port, 1444L)
-  expect_equal(full$target_type, "sql_database")
+  expect_equal(full[["server"]], "abc.database.fabric.microsoft.com")
+  expect_equal(full[["database"]], "Orders-123")
+  expect_equal(full[["port"]], 1444L)
+  expect_equal(full[["target_type"]], "sql_database")
 
   bare <- fabric_sql_connection_info(
     "server.datawarehouse.fabric.microsoft.com",
@@ -82,13 +82,13 @@ test_that("SQL connection info parses portal strings and bare endpoints", {
       "port"
     )]
   )
-  expect_equal(bare$target_type, "sql_analytics_endpoint")
+  expect_equal(bare[["target_type"]], "sql_analytics_endpoint")
 
   azure_sql <- fabric_sql_connection_info(
     "fabric-db.database.windows.net",
     database = "Orders"
   )
-  expect_equal(azure_sql$target_type, "sql_database")
+  expect_equal(azure_sql[["target_type"]], "sql_database")
 })
 
 test_that("SQL connection strings preserve quoted semicolons", {
@@ -96,14 +96,14 @@ test_that("SQL connection strings preserve quoted semicolons", {
     "Server={tcp:abc.database.fabric.microsoft.com,1433};",
     "Initial Catalog={Orders;Archive};"
   ))
-  expect_equal(braced$server, "abc.database.fabric.microsoft.com")
-  expect_equal(braced$database, "Orders;Archive")
+  expect_equal(braced[["server"]], "abc.database.fabric.microsoft.com")
+  expect_equal(braced[["database"]], "Orders;Archive")
 
   quoted <- fabric_sql_connection_info(paste0(
     "Server=abc.database.fabric.microsoft.com;",
     "Initial Catalog=\"Orders; \"\"North\"\"\";"
   ))
-  expect_equal(quoted$database, 'Orders; "North"')
+  expect_equal(quoted[["database"]], 'Orders; "North"')
   expect_error(
     fabric_sql_connection_info(paste0(
       "Server=abc.database.fabric.microsoft.com;",
@@ -122,16 +122,16 @@ test_that("connection-string delimiters only open at value boundaries", {
     "Password=abc\"def;"
   ))
 
-  expect_equal(parsed$database, "Sales")
-  expect_equal(parsed$fields$applicationname, "O'Brien{preview")
-  expect_equal(parsed$fields$password, 'abc"def')
+  expect_equal(parsed[["database"]], "Sales")
+  expect_equal(parsed[["fields"]][["applicationname"]], "O'Brien{preview")
+  expect_equal(parsed[["fields"]][["password"]], 'abc"def')
 
   spaced <- fabric_parse_sql_connection_string(paste0(
     "Server =   {abc.database.fabric.microsoft.com};",
     "Database =   'Sales; Archive';"
   ))
-  expect_equal(spaced$server, "abc.database.fabric.microsoft.com")
-  expect_equal(spaced$database, "Sales; Archive")
+  expect_equal(spaced[["server"]], "abc.database.fabric.microsoft.com")
+  expect_equal(spaced[["database"]], "Sales; Archive")
 })
 
 test_that("SQL connection strings reject conflicting target aliases", {
@@ -140,9 +140,9 @@ test_that("SQL connection strings reject conflicting target aliases", {
     "Server=two.datawarehouse.fabric.microsoft.com;"
   )))
   expect_s3_class(duplicate_server, "fabric_sql_target_error")
-  expect_identical(duplicate_server$conflicting_options, "server")
+  expect_identical(duplicate_server[["conflicting_options"]], "server")
   expect_identical(
-    duplicate_server$conflicting_values,
+    duplicate_server[["conflicting_values"]],
     c(
       "one.datawarehouse.fabric.microsoft.com",
       "two.datawarehouse.fabric.microsoft.com"
@@ -155,7 +155,7 @@ test_that("SQL connection strings reject conflicting target aliases", {
   )))
   expect_s3_class(server_alias, "fabric_sql_target_error")
   expect_identical(
-    server_alias$conflicting_options,
+    server_alias[["conflicting_options"]],
     c("server", "datasource")
   )
 
@@ -165,7 +165,7 @@ test_that("SQL connection strings reject conflicting target aliases", {
   )))
   expect_s3_class(database_alias, "fabric_sql_target_error")
   expect_identical(
-    database_alias$conflicting_options,
+    database_alias[["conflicting_options"]],
     c("initialcatalog", "database")
   )
 })
@@ -177,11 +177,11 @@ test_that("SQL connection strings accept identical target aliases", {
     "Database=Sales;Initial Catalog=Sales;"
   ))
   expect_identical(
-    parsed$server,
+    parsed[["server"]],
     "one.datawarehouse.fabric.microsoft.com"
   )
-  expect_identical(parsed$database, "Sales")
-  expect_identical(parsed$port, 1433L)
+  expect_identical(parsed[["database"]], "Sales")
+  expect_identical(parsed[["port"]], 1433L)
 })
 
 test_that("SQL connection info consumes discovered item rows", {
@@ -195,10 +195,10 @@ test_that("SQL connection info consumes discovered item rows", {
     properties = list(list())
   )
   info <- fabric_sql_connection_info(item)
-  expect_equal(info$server, "lake.datawarehouse.fabric.microsoft.com")
-  expect_equal(info$database, "Lake")
-  expect_equal(info$target_type, "lakehouse")
-  expect_equal(info$source, "discovery")
+  expect_equal(info[["server"]], "lake.datawarehouse.fabric.microsoft.com")
+  expect_equal(info[["database"]], "Lake")
+  expect_equal(info[["target_type"]], "lakehouse")
+  expect_equal(info[["source"]], "discovery")
 
   snapshot <- structure(
     list(
@@ -216,12 +216,12 @@ test_that("SQL connection info consumes discovered item rows", {
   )
   snapshot_info <- fabric_sql_connection_info(snapshot)
   expect_equal(
-    snapshot_info$server,
+    snapshot_info[["server"]],
     "snapshot.datawarehouse.fabric.microsoft.com"
   )
-  expect_equal(snapshot_info$database, "Sales at month end")
-  expect_equal(snapshot_info$target_type, "warehouse")
-  expect_equal(snapshot_info$source, "discovery")
+  expect_equal(snapshot_info[["database"]], "Sales at month end")
+  expect_equal(snapshot_info[["target_type"]], "warehouse")
+  expect_equal(snapshot_info[["source"]], "discovery")
 
   mirrored <- structure(
     list(
@@ -240,12 +240,12 @@ test_that("SQL connection info consumes discovered item rows", {
   )
   mirrored_info <- fabric_sql_connection_info(mirrored)
   expect_equal(
-    mirrored_info$server,
+    mirrored_info[["server"]],
     "mirror.datawarehouse.fabric.microsoft.com"
   )
-  expect_equal(mirrored_info$database, "Operational replica")
-  expect_equal(mirrored_info$target_type, "sql_analytics_endpoint")
-  expect_equal(mirrored_info$source, "discovery")
+  expect_equal(mirrored_info[["database"]], "Operational replica")
+  expect_equal(mirrored_info[["target_type"]], "sql_analytics_endpoint")
+  expect_equal(mirrored_info[["source"]], "discovery")
 
   expect_error(
     fabric_sql_connection_info(
@@ -262,8 +262,8 @@ test_that("SQL targets allow Fabric master and validate malformed inputs", {
   master <- fabric_sql_connection_info(
     "server.datawarehouse.fabric.microsoft.com"
   )
-  expect_null(master$database)
-  expect_equal(master$target_type, "sql_analytics_endpoint")
+  expect_null(master[["database"]])
+  expect_equal(master[["target_type"]], "sql_analytics_endpoint")
 
   captured <- NULL
   connection <- structure(list(), class = "test_connection")
@@ -319,17 +319,17 @@ test_that("SQL connections enforce Fabric ODBC options", {
   )
 
   expect_identical(result, connection)
-  expect_equal(captured$backend, "odbc")
+  expect_equal(captured[["backend"]], "odbc")
   expect_equal(
-    captured$server,
+    captured[["server"]],
     "tcp:server.datawarehouse.fabric.microsoft.com,1544"
   )
-  expect_equal(captured$database, "Warehouse")
+  expect_equal(captured[["database"]], "Warehouse")
   expect_false("Port" %in% names(captured))
-  expect_equal(captured$MARS_Connection, "no")
-  expect_equal(captured$ApplicationIntent, "ReadOnly")
-  expect_equal(captured$timeout, 17L)
-  expect_equal(captured$attributes$azure_token, "sql-token")
+  expect_equal(captured[["MARS_Connection"]], "no")
+  expect_equal(captured[["ApplicationIntent"]], "ReadOnly")
+  expect_equal(captured[["timeout"]], 17L)
+  expect_equal(captured[["attributes"]][["azure_token"]], "sql-token")
 })
 
 test_that("ODBC passthrough attributes merge without token override", {
@@ -351,7 +351,7 @@ test_that("ODBC passthrough attributes merge without token override", {
   )
   expect_identical(result, connection)
   expect_equal(
-    captured$attributes,
+    captured[["attributes"]],
     list(trace = "yes", custom = "value", azure_token = "sql-token")
   )
 
@@ -410,8 +410,8 @@ test_that("ODBC access tokens reject conflicting authentication options", {
       ),
       class = "fabric_sql_authentication_error"
     )
-    expect_identical(error$conflicting_options, names(option))
-    expect_identical(error$location, "...")
+    expect_identical(error[["conflicting_options"]], names(option))
+    expect_identical(error[["location"]], "...")
   }
 
   for (attributes in conflicting) {
@@ -424,8 +424,8 @@ test_that("ODBC access tokens reject conflicting authentication options", {
       ),
       class = "fabric_sql_authentication_error"
     )
-    expect_identical(error$conflicting_options, names(attributes))
-    expect_identical(error$location, "attributes")
+    expect_identical(error[["conflicting_options"]], names(attributes))
+    expect_identical(error[["location"]], "attributes")
   }
 })
 
@@ -461,8 +461,8 @@ test_that("ODBC access tokens reject target and TLS overrides", {
     ))
     expect_s3_class(error, "fabric_sql_target_error")
     expect_s3_class(error, "fabric_sql_option_error")
-    expect_identical(error$conflicting_options, names(option))
-    expect_identical(error$location, "...")
+    expect_identical(error[["conflicting_options"]], names(option))
+    expect_identical(error[["location"]], "...")
   }
 
   for (option in conflicting[-1L]) {
@@ -473,8 +473,8 @@ test_that("ODBC access tokens reject target and TLS overrides", {
       verbose = FALSE
     ))
     expect_s3_class(error, "fabric_sql_target_error")
-    expect_identical(error$conflicting_options, names(option))
-    expect_identical(error$location, "attributes")
+    expect_identical(error[["conflicting_options"]], names(option))
+    expect_identical(error[["location"]], "attributes")
   }
 })
 
@@ -489,7 +489,7 @@ test_that("ODBC option security checks normalize punctuation and case", {
     verbose = FALSE
   ))
   expect_s3_class(error, "fabric_sql_authentication_error")
-  expect_identical(error$conflicting_options, "tRuStEd.CoNnEcTiOn")
+  expect_identical(error[["conflicting_options"]], "tRuStEd.CoNnEcTiOn")
 
   error <- rlang::catch_cnd(fabric_sql_connect(
     "server.datawarehouse.fabric.microsoft.com",
@@ -498,7 +498,7 @@ test_that("ODBC option security checks normalize punctuation and case", {
     verbose = FALSE
   ))
   expect_s3_class(error, "fabric_sql_target_error")
-  expect_identical(error$conflicting_options, "network-address")
+  expect_identical(error[["conflicting_options"]], "network-address")
 })
 
 test_that("SQL accepts an explicitly supplied custom endpoint", {
@@ -527,20 +527,20 @@ test_that("SQL accepts an explicitly supplied custom endpoint", {
   for (host in legacy_warehouse_hosts) {
     expect_silent(fabric_sql_validate_endpoint(host))
     expect_equal(
-      fabric_sql_connection_info(host)$target_type,
+      fabric_sql_connection_info(host)[["target_type"]],
       "sql_analytics_endpoint"
     )
   }
   generic_analytics_host <- "warehouse-id.contoso.fabric.microsoft.com"
   expect_silent(fabric_sql_validate_endpoint(generic_analytics_host))
   expect_identical(
-    fabric_sql_connection_info(generic_analytics_host)$target_type,
+    fabric_sql_connection_info(generic_analytics_host)[["target_type"]],
     "sql_analytics_endpoint"
   )
   expect_identical(
     fabric_sql_connection_info(
       "sql-id.database.fabric.microsoft.com"
-    )$target_type,
+    )[["target_type"]],
     "sql_database"
   )
   expect_equal(
@@ -612,8 +612,8 @@ test_that("SQL entry points reject automatic credentials for custom hosts", {
 
   for (error in list(connect_error, query_error)) {
     expect_s3_class(error, "fabric_custom_endpoint_requires_token")
-    expect_identical(error$endpoint_host, "sql.example.test")
-    expect_identical(error$argument, "server")
+    expect_identical(error[["endpoint_host"]], "sql.example.test")
+    expect_identical(error[["argument"]], "server")
   }
 })
 
@@ -627,7 +627,7 @@ test_that("SQL timeouts are not constrained by the TCP port range", {
     NA_real_,
     "30",
     c(1, 2),
-    .Machine$integer.max + 1
+    .Machine[["integer.max"]] + 1
   )) {
     expect_error(
       fabric_sql_timeout(value),
@@ -663,24 +663,24 @@ test_that("SQL connections configure the ADBC MSSQL driver with a safe URI", {
     verbose = FALSE
   )
 
-  parsed <- httr2::url_parse(captured$uri)
+  parsed <- httr2::url_parse(captured[["uri"]])
   expect_identical(result, connection)
-  expect_equal(captured$backend, "adbc")
-  expect_equal(captured$adbc_driver, "mssql")
-  expect_equal(parsed$scheme, "sqlserver")
-  expect_equal(parsed$hostname, "server.datawarehouse.fabric.microsoft.com")
-  expect_equal(parsed$port, "1433")
-  expect_equal(parsed$query$database, "Warehouse with space")
+  expect_equal(captured[["backend"]], "adbc")
+  expect_equal(captured[["adbc_driver"]], "mssql")
+  expect_equal(parsed[["scheme"]], "sqlserver")
+  expect_equal(parsed[["hostname"]], "server.datawarehouse.fabric.microsoft.com")
+  expect_equal(parsed[["port"]], "1433")
+  expect_equal(parsed[["query"]][["database"]], "Warehouse with space")
   expect_equal(
-    parsed$query$fedauth,
+    parsed[["query"]][["fedauth"]],
     "ActiveDirectoryServicePrincipalAccessToken"
   )
-  expect_equal(parsed$query$password, token)
-  expect_equal(parsed$query$encrypt, "true")
-  expect_equal(parsed$query$TrustServerCertificate, "false")
-  expect_equal(parsed$query$`connection timeout`, "17")
-  expect_equal(parsed$query$ApplicationIntent, "ReadOnly")
-  expect_false(grepl(token, captured$uri, fixed = TRUE))
+  expect_equal(parsed[["query"]][["password"]], token)
+  expect_equal(parsed[["query"]][["encrypt"]], "true")
+  expect_equal(parsed[["query"]][["TrustServerCertificate"]], "false")
+  expect_equal(parsed[["query"]][["connection timeout"]], "17")
+  expect_equal(parsed[["query"]][["ApplicationIntent"]], "ReadOnly")
+  expect_false(grepl(token, captured[["uri"]], fixed = TRUE))
   expect_false("attributes" %in% names(captured))
 })
 
@@ -763,8 +763,8 @@ test_that("ADBC SQL rejects drivers older than Fabric support", {
     class = "fabric_sql_driver_version_error"
   )
   expect_match(conditionMessage(error), "1.5.0 or newer", fixed = TRUE)
-  expect_identical(error$driver_version, "1.4.1")
-  expect_identical(error$minimum_driver_version, "1.5.0")
+  expect_identical(error[["driver_version"]], "1.4.1")
+  expect_identical(error[["minimum_driver_version"]], "1.5.0")
   expect_error(
     fabric_sql_require_adbc_driver_version("development", "mssql"),
     "unrecognizable version",
@@ -821,7 +821,7 @@ test_that("ADBC connection retries rebuild the URI with a fresh token", {
     .fabric_sql_db_connect = function(...) {
       args <- list(...)
       attempts <<- attempts + 1L
-      tokens <<- c(tokens, httr2::url_parse(args$uri)$query$password)
+      tokens <<- c(tokens, httr2::url_parse(args[["uri"]])[["query"]][["password"]])
       if (attempts == 1L) {
         rlang::abort("Error 6008: temporarily unavailable")
       }
@@ -891,9 +891,9 @@ test_that("fabric_sql_query passes bound parameters unchanged", {
   )
 
   expect_s3_class(result, "tbl_df")
-  expect_identical(captured$params, values)
-  expect_identical(captured$sql, "SELECT ?, ?, ?, ?")
-  expect_identical(captured$result, "tibble")
+  expect_identical(captured[["params"]], values)
+  expect_identical(captured[["sql"]], "SELECT ?, ?, ?, ?")
+  expect_identical(captured[["result"]], "tibble")
   expect_true(disconnected)
   expect_true(disconnect_force)
 })
@@ -1107,11 +1107,11 @@ test_that("fabric_sql_query uses ADBC parameters and returns Arrow streams", {
   )
 
   expect_s3_class(result, "nanoarrow_array_stream")
-  expect_equal(connect_args$backend, "adbc")
-  expect_equal(connect_args$adbc_driver, "mssql")
-  expect_equal(query_args$sql, "SELECT @p1 AS value, '?' AS literal")
-  expect_identical(query_args$params, list("@p1" = 42L))
-  expect_equal(query_args$result, "arrow_stream")
+  expect_equal(connect_args[["backend"]], "adbc")
+  expect_equal(connect_args[["adbc_driver"]], "mssql")
+  expect_equal(query_args[["sql"]], "SELECT @p1 AS value, '?' AS literal")
+  expect_identical(query_args[["params"]], list("@p1" = 42L))
+  expect_equal(query_args[["result"]], "arrow_stream")
   expect_false(cleared)
   expect_false(disconnected)
 
@@ -1176,7 +1176,7 @@ test_that("SQL factor parameters preserve labels and nulls for both backends", {
   .fabric_sql_db_bind(structure(list(), class = "OdbcResult"), params)
   expect_identical(bound, expected)
   .fabric_sql_db_bind(structure(list(), class = "AdbiResult"), params)
-  expect_identical(as.character(bound$value), expected$value)
+  expect_identical(as.character(bound[["value"]]), expected[["value"]])
 })
 
 test_that("ODBC query bindings preserve integer64 values and bigint semantics", {
@@ -1240,7 +1240,7 @@ test_that("ODBC query bindings preserve integer64 values and bigint semantics", 
         expect_identical(bound[[1L]], expected)
         expect_identical(names(bound), names(params))
         expect_identical(class(bound), class(params))
-        expect_identical(out$value, expected)
+        expect_identical(out[["value"]], expected)
       }
     }
   }
@@ -1268,7 +1268,7 @@ test_that("ODBC integer64 rewriting ignores quoted and commented question marks"
   )
   .fabric_sql_db_get_query(con, sql, params, numeric_policy = "driver")
   expect_identical(
-    sent$sql,
+    sent[["sql"]],
     sub(
       "? AS third",
       "CAST(? AS bigint) AS third",
@@ -1282,7 +1282,7 @@ test_that("ODBC integer64 rewriting ignores quoted and commented question marks"
     )
   )
   expect_identical(
-    sent$params,
+    sent[["params"]],
     list(
       first = c("9223372036854775807", NA_character_),
       second = c(pi, NA_real_),
@@ -1290,7 +1290,7 @@ test_that("ODBC integer64 rewriting ignores quoted and commented question marks"
     )
   )
   expect_identical(
-    as.character(params$first),
+    as.character(params[["first"]]),
     c("9223372036854775807", NA_character_)
   )
 })
@@ -1413,16 +1413,16 @@ test_that("SQL connection adapters construct ODBC and ADBC connections", {
   expect_s3_class(odbc_connection, "OdbcConnection")
   expect_s3_class(adbc_connection, "AdbiConnection")
   expect_s3_class(direct_connection, "AdbiConnection")
-  expect_identical(connection_calls[[1L]]$driver, odbc_driver)
+  expect_identical(connection_calls[[1L]][["driver"]], odbc_driver)
   expect_identical(
-    connection_calls[[1L]]$args$server,
+    connection_calls[[1L]][["args"]][["server"]],
     "sql.fabric.microsoft.com"
   )
   expect_identical(manager_calls, "adbc_mssql")
-  expect_identical(connection_calls[[2L]]$driver, adbi_driver)
-  expect_identical(connection_calls[[3L]]$driver, adbi_driver)
-  expect_identical(connection_calls[[2L]]$args$bigint, "integer64")
-  expect_identical(connection_calls[[3L]]$args$bigint, "character")
+  expect_identical(connection_calls[[2L]][["driver"]], adbi_driver)
+  expect_identical(connection_calls[[3L]][["driver"]], adbi_driver)
+  expect_identical(connection_calls[[2L]][["args"]][["bigint"]], "integer64")
+  expect_identical(connection_calls[[3L]][["args"]][["bigint"]], "character")
 })
 
 test_that("SQL query adapters preserve result shape and disconnect semantics", {
@@ -1500,10 +1500,10 @@ test_that("SQL query adapters preserve result shape and disconnect semantics", {
       "disconnect"
     )
   )
-  expect_false(calls[[1L]]$immediate)
-  expect_true(calls[[2L]]$immediate)
-  expect_length(calls[[5L]]$args, 0L)
-  expect_identical(calls[[6L]]$args$force, TRUE)
+  expect_false(calls[[1L]][["immediate"]])
+  expect_true(calls[[2L]][["immediate"]])
+  expect_length(calls[[5L]][["args"]], 0L)
+  expect_identical(calls[[6L]][["args"]][["force"]], TRUE)
 })
 
 test_that("ADBC bind failures clear the result before disconnecting", {
@@ -1756,7 +1756,7 @@ test_that("Arrow streams convert directly to arrow RecordBatchReader objects", {
   expect_identical(cleared, 0L)
   expect_identical(disconnected, 0L)
 
-  table <- reader$read_table()
+  table <- reader[["read_table"]]()
   rm(reader)
   gc()
 
@@ -1805,7 +1805,7 @@ test_that("SQL query retries require idempotency and use fresh connections", {
   local_mocked_bindings(
     fabric_sql_require_backend = function(...) invisible(TRUE),
     fabric_sql_connect = function(token, ...) {
-      token(.fabric_audience$sql, force_refresh = FALSE)
+      token(.fabric_audience[["sql"]], force_refresh = FALSE)
       connections <<- connections + 1L
       structure(list(id = connections), class = "test_connection")
     },
@@ -1820,10 +1820,10 @@ test_that("SQL query retries require idempotency and use fresh connections", {
       if (queries == 1L) {
         rlang::abort("Error 24804: operation interrupted by a system update")
       }
-      data.frame(connection_id = con$id)
+      data.frame(connection_id = con[["id"]])
     },
     .fabric_sql_db_disconnect = function(con, ...) {
-      disconnected <<- c(disconnected, con$id)
+      disconnected <<- c(disconnected, con[["id"]])
       invisible(TRUE)
     },
     .fabric_sql_sleep = function(delay) {
@@ -1845,7 +1845,7 @@ test_that("SQL query retries require idempotency and use fresh connections", {
     verbose = FALSE
   )
 
-  expect_equal(result$connection_id, 2L)
+  expect_equal(result[["connection_id"]], 2L)
   expect_equal(connections, 2L)
   expect_identical(disconnected, c(1L, 2L))
   expect_equal(delays, 5)
@@ -1892,7 +1892,7 @@ test_that("SQL retry controls reject invalid values", {
     fabric_sql_connect(
       "server.datawarehouse.fabric.microsoft.com",
       token = "token",
-      max_tries = .Machine$integer.max + 1,
+      max_tries = .Machine[["integer.max"]] + 1,
       verbose = FALSE
     ),
     "max_tries",
@@ -1967,7 +1967,7 @@ test_that("SQL failures have actionable condition classes", {
     fabric_sql_load_adbc_driver = function(...) "mssql",
     .fabric_sql_db_connect = function(...) {
       args <- list(...)
-      rlang::abort(paste("driver rejected", args$uri))
+      rlang::abort(paste("driver rejected", args[["uri"]]))
     }
   )
   error <- tryCatch(
@@ -1999,7 +1999,7 @@ test_that("SQL failures have actionable condition classes", {
   )
   expect_false(grepl(
     parent_secret,
-    conditionMessage(parent_error$parent),
+    conditionMessage(parent_error[["parent"]]),
     fixed = TRUE
   ))
 
@@ -2033,11 +2033,11 @@ test_that("SQL failures have actionable condition classes", {
 
 test_that("SQL helper defaults preserve ODBC and tibble behavior", {
   expect_identical(
-    eval(formals(fabric_sql_connect)$backend),
+    eval(formals(fabric_sql_connect)[["backend"]]),
     c("odbc", "adbc")
   )
   expect_identical(
-    eval(formals(fabric_sql_query)$result),
+    eval(formals(fabric_sql_query)[["result"]]),
     c("tibble", "arrow_stream")
   )
 })
@@ -2053,14 +2053,14 @@ test_that("the Fabric integration manifest requires every SQL fixture", {
   )
 
   expect_identical(
-    fabric_test_manifest_item(manifest, "TestWarehouse")$id,
+    fabric_test_manifest_item(manifest, "TestWarehouse")[["id"]],
     "warehouse-id"
   )
   expect_identical(
     fabric_test_manifest_item(
       manifest,
       "TestWarehouse"
-    )$tables$types,
+    )[["tables"]][["types"]],
     "fabricqueryr_sql_types"
   )
   expect_error(
@@ -2081,7 +2081,7 @@ test_that("conflicting SQL credentials are redacted in condition metadata", {
       error = identity
     )
     expect_s3_class(error, "fabric_sql_target_error")
-    expect_identical(error$conflicting_values, rep("<redacted>", 2L))
+    expect_identical(error[["conflicting_values"]], rep("<redacted>", 2L))
     expect_identical(
       any(grepl("fake-secret", capture.output(dput(error)))),
       FALSE
@@ -2130,7 +2130,7 @@ test_that("ODBC defaults return driver values and warn once across SQL workflows
   )
 
   explicit <- expect_silent(
-    warehouse$sql_query(
+    warehouse[["sql_query"]](
       "SELECT id, amount FROM dbo.orders",
       numeric_policy = "driver",
       verbose = FALSE
@@ -2149,10 +2149,10 @@ test_that("ODBC defaults return driver values and warn once across SQL workflows
       )
       expect_identical(ordinary, tibble::as_tibble(rows))
       expect_identical(
-        warehouse$read_table("orders", verbose = FALSE),
+        warehouse[["read_table"]]("orders", verbose = FALSE),
         ordinary
       )
-      stream <- warehouse$sql_query(
+      stream <- warehouse[["sql_query"]](
         "SELECT id, amount FROM dbo.orders",
         result = "arrow_stream",
         verbose = FALSE
@@ -2211,9 +2211,9 @@ test_that("ODBC exact queries reject unsafe types before fetching and clear resu
 test_that("ADBC exact tibbles release their native stream and result", {
   skip_if_not_installed("arrow")
   con <- structure(list(), class = "AdbiConnection")
-  table <- arrow::Table$create(
-    value = arrow::Array$create("-9223372036854775808")$cast(arrow::int64()),
-    amount = arrow::Array$create("12345678901234567890.1234")$cast(
+  table <- arrow::Table[["create"]](
+    value = arrow::Array[["create"]]("-9223372036854775808")[["cast"]](arrow::int64()),
+    amount = arrow::Array[["create"]]("12345678901234567890.1234")[["cast"]](
       arrow::decimal128(24, 4)
     )
   )
@@ -2230,7 +2230,7 @@ test_that("ADBC exact tibbles release their native stream and result", {
     }
   )
   result <- expect_silent(.fabric_sql_db_get_query(con, "SELECT v FROM t"))
-  expect_identical(result$value, "-9223372036854775808")
-  expect_identical(result$amount, "12345678901234567890.1234")
+  expect_identical(result[["value"]], "-9223372036854775808")
+  expect_identical(result[["amount"]], "12345678901234567890.1234")
   expect_identical(events, c("release", "clear"))
 })

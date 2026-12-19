@@ -8,16 +8,16 @@ test_that("Livy batches execute with published environments and file dependencie
   folder <- paste0("Files/fabricqueryr-livy-dependencies-", marker)
   uri <- paste0(
     "abfss://",
-    manifest$workspace_id,
+    manifest[["workspace_id"]],
     "@onelake.dfs.fabric.microsoft.com/",
-    lake$id,
+    lake[["id"]],
     "/",
     folder
   )
   withr::defer(try(
     fabric_onelake_delete(
-      manifest$workspace_id,
-      lake$id,
+      manifest[["workspace_id"]],
+      lake[["id"]],
       folder,
       recursive = TRUE,
       confirm = TRUE,
@@ -39,16 +39,16 @@ test_that("Livy batches execute with published environments and file dependencie
   )
   for (i in seq_along(sources)) {
     fabric_onelake_upload(
-      manifest$workspace_id,
-      lake$id,
+      manifest[["workspace_id"]],
+      lake[["id"]],
       paste(folder, remote[[i]], sep = "/"),
       source = testthat::test_path("..", "fixtures", sources[[i]]),
       token = token
     )
   }
   fabric_onelake_upload(
-    manifest$workspace_id,
-    lake$id,
+    manifest[["workspace_id"]],
+    lake[["id"]],
     paste0(folder, "/plain.txt"),
     source = charToRaw("fabricqueryr-dependency-73"),
     token = token
@@ -57,34 +57,34 @@ test_that("Livy batches execute with published environments and file dependencie
     fabric_livy_batch_submit,
     c(
       list(
-        livy_url = lake$livy_url,
+        livy_url = lake[["livy_url"]],
         file = paste0(uri, "/main.py"),
         args = c(paste0(uri, "/result.json"), marker),
         jars = paste0(uri, "/resource.jar"),
         files = paste0(uri, "/plain.txt"),
         py_files = paste0(uri, "/fabricqueryr_dependency.py"),
         archives = paste0(uri, "/archive.zip"),
-        environment_id = environment$id,
+        environment_id = environment[["id"]],
         conf = list("spark.sql.shuffle.partitions" = "3"),
-        target_lakehouse_id = lake$id,
+        target_lakehouse_id = lake[["id"]],
         verbose = FALSE
       ),
       fabric_test_azure_auth_config()
     )
   )
-  withr::defer(try(batch$cancel(), silent = TRUE))
-  batch$wait(timeout = 1200, poll_interval = 5, error_on_failure = FALSE)
+  withr::defer(try(batch[["cancel"]](), silent = TRUE))
+  batch[["wait"]](timeout = 1200, poll_interval = 5, error_on_failure = FALSE)
   result <- tryCatch(
     jsonlite::fromJSON(rawToChar(fabric_onelake_download(
-      manifest$workspace_id,
-      lake$id,
+      manifest[["workspace_id"]],
+      lake[["id"]],
       paste0(folder, "/result.json"),
       token = token
     ))),
     fabric_http_error = function(error) NULL
   )
-  expect_identical(tolower(batch$state), "success", info = result$error)
+  expect_identical(tolower(batch[["state"]]), "success", info = result[["error"]])
   expect_type(result, "list")
-  expect_identical(result$marker, marker)
-  expect_identical(result$dependencies, "fabricqueryr-dependency-73")
+  expect_identical(result[["marker"]], marker)
+  expect_identical(result[["dependencies"]], "fabricqueryr-dependency-73")
 })

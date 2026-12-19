@@ -76,12 +76,12 @@ test_that("KQL export submits once, polls, and returns authoritative details", {
   )
 
   expect_s3_class(result, "fabric_kql_export_result")
-  expect_equal(result$operation_id, kusto_export_test_id)
-  expect_equal(result$state, "Completed")
-  expect_equal(result$file_count, 2L)
-  expect_equal(as.numeric(result$artifacts$num_records), c(2, 1))
-  expect_equal(as.numeric(result$records), 3)
-  expect_equal(result$request_id, "submit-request")
+  expect_equal(result[["operation_id"]], kusto_export_test_id)
+  expect_equal(result[["state"]], "Completed")
+  expect_equal(result[["file_count"]], 2L)
+  expect_equal(as.numeric(result[["artifacts"]][["num_records"]]), c(2, 1))
+  expect_equal(as.numeric(result[["records"]]), 3)
+  expect_equal(result[["request_id"]], "submit-request")
   expect_equal(length(calls), 4L)
   expect_identical(
     vapply(calls, `[[`, logical(1), "idempotent"),
@@ -91,7 +91,7 @@ test_that("KQL export submits once, polls, and returns authoritative details", {
     calls,
     function(call) {
       identical(
-        call$audience,
+        call[["audience"]],
         "https://api.kusto.windows.net/.default"
       )
     },
@@ -101,13 +101,13 @@ test_that("KQL export submits once, polls, and returns authoritative details", {
     calls,
     function(call) {
       identical(
-        call$request$url,
+        call[["request"]][["url"]],
         "https://cluster.z1.kusto.fabric.microsoft.com/v1/rest/mgmt"
       )
     },
     logical(1)
   )))
-  command <- calls[[1L]]$request$body$data$csl
+  command <- calls[[1L]][["request"]][["body"]][["data"]][["csl"]]
   expect_match(command, "^.export async compressed to parquet", perl = TRUE)
   expect_match(command, "h@\"https://onelake", fixed = TRUE)
   expect_match(command, "/Files/exports;impersonate", fixed = TRUE)
@@ -121,14 +121,14 @@ test_that("KQL export submits once, polls, and returns authoritative details", {
     fixed = TRUE
   )
   expect_match(command, "<| Events | project id, observed_at", fixed = TRUE)
-  expect_null(calls[[1L]]$request$headers[["x-ms-readonly"]])
+  expect_null(calls[[1L]][["request"]][["headers"]][["x-ms-readonly"]])
   expect_match(
-    calls[[2L]]$request$body$data$csl,
+    calls[[2L]][["request"]][["body"]][["data"]][["csl"]],
     paste(".show operations", kusto_export_test_id),
     fixed = TRUE
   )
   expect_match(
-    calls[[4L]]$request$body$data$csl,
+    calls[[4L]][["request"]][["body"]][["data"]][["csl"]],
     paste(".show operation", kusto_export_test_id, "details"),
     fixed = TRUE
   )
@@ -170,10 +170,10 @@ test_that("KQL export fails safely without accepting partial artifacts", {
   )
 
   expect_s3_class(error, "fabric_kql_export_failure")
-  expect_equal(error$operation_id, kusto_export_test_id)
-  expect_equal(error$last_status$state, "PartiallySucceeded")
-  expect_false(grepl(secret, error$destination, fixed = TRUE))
-  expect_false(grepl(secret, error$last_status$status, fixed = TRUE))
+  expect_equal(error[["operation_id"]], kusto_export_test_id)
+  expect_equal(error[["last_status"]][["state"]], "PartiallySucceeded")
+  expect_false(grepl(secret, error[["destination"]], fixed = TRUE))
+  expect_false(grepl(secret, error[["last_status"]][["status"]], fixed = TRUE))
   expect_match(conditionMessage(error), "may be incomplete", fixed = TRUE)
   expect_length(calls, 2L)
   expect_identical(
@@ -188,7 +188,7 @@ test_that("KQL export timeout retains its operation ID without replay", {
   local_mocked_bindings(
     .httr2_perform = function(req, ...) {
       calls <<- calls + 1L
-      commands[[calls]] <<- req$body$data$csl
+      commands[[calls]] <<- req[["body"]][["data"]][["csl"]]
       if (calls == 1L) {
         kusto_export_test_response(kusto_export_test_operation())
       } else {
@@ -217,8 +217,8 @@ test_that("KQL export timeout retains its operation ID without replay", {
   )
 
   expect_s3_class(error, "fabric_kql_export_timeout")
-  expect_equal(error$operation_id, kusto_export_test_id)
-  expect_equal(error$last_status$state, "InProgress")
+  expect_equal(error[["operation_id"]], kusto_export_test_id)
+  expect_equal(error[["last_status"]][["state"]], "InProgress")
   expect_gte(calls, 3L)
   expect_equal(sum(startsWith(commands, ".export async")), 1L)
   expect_match(conditionMessage(error), "may still be running", fixed = TRUE)
@@ -230,7 +230,7 @@ test_that("KQL export distinguishes a completed artifact-details timeout", {
   local_mocked_bindings(
     .httr2_perform = function(req, ...) {
       calls <<- calls + 1L
-      commands[[calls]] <<- req$body$data$csl
+      commands[[calls]] <<- req[["body"]][["data"]][["csl"]]
       if (calls == 1L) {
         return(kusto_export_test_response(kusto_export_test_operation()))
       }
@@ -262,10 +262,10 @@ test_that("KQL export distinguishes a completed artifact-details timeout", {
   expect_s3_class(error, "fabric_kql_export_details_timeout")
   expect_s3_class(error, "fabric_kql_export_details_error")
   expect_false(inherits(error, "fabric_kql_export_timeout"))
-  expect_true(error$operation_completed)
-  expect_identical(error$operation_id, kusto_export_test_id)
-  expect_identical(error$last_status$state, "Completed")
-  expect_identical(error$format, "parquet")
+  expect_true(error[["operation_completed"]])
+  expect_identical(error[["operation_id"]], kusto_export_test_id)
+  expect_identical(error[["last_status"]][["state"]], "Completed")
+  expect_identical(error[["format"]], "parquet")
   expect_identical(calls, 3L)
   expect_identical(sum(startsWith(commands, ".export async")), 1L)
   expect_match(conditionMessage(error), "completed, but its", fixed = TRUE)
@@ -316,7 +316,7 @@ test_that("KQL export submission errors redact storage credentials", {
     kusto_ingestion_test_response(
       list(error = list(code = "BadRequest", message = paste(locations))),
       status = 400L,
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -334,8 +334,8 @@ test_that("KQL export submission errors redact storage credentials", {
 
   exposed <- c(
     conditionMessage(error),
-    conditionMessage(error$parent),
-    jsonlite::toJSON(error$response_metadata, auto_unbox = TRUE),
+    conditionMessage(error[["parent"]]),
+    jsonlite::toJSON(error[["response_metadata"]], auto_unbox = TRUE),
     rawToChar(serialize(error, NULL, ascii = TRUE))
   )
   expect_s3_class(error, "fabric_kql_export_submission_error")
@@ -423,7 +423,7 @@ test_that("KQL export validates destinations and format-specific properties", {
   )
   safe <- kusto_export_destination(safe_onelake)
   expect_match(
-    safe$connection,
+    safe[["connection"]],
     "Files/export;managed_identity=client-id",
     fixed = TRUE
   )
@@ -432,15 +432,15 @@ test_that("KQL export validates destinations and format-specific properties", {
     "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/",
     "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/Files/export"
   ))
-  expect_match(regional_safe$connection, ";impersonate$", perl = TRUE)
+  expect_match(regional_safe[["connection"]], ";impersonate$", perl = TRUE)
   workspace_safe <- kusto_export_destination(paste0(
     "https://bbbbbbbbbbbb4bbb8bbbbbbbbbbbbbbb.z12.",
     "blob.fabric.microsoft.com/",
     "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/Files/export"
   ))
-  expect_match(workspace_safe$connection, ";impersonate$", perl = TRUE)
+  expect_match(workspace_safe[["connection"]], ";impersonate$", perl = TRUE)
   expect_match(
-    workspace_safe$connection,
+    workspace_safe[["connection"]],
     ".z12.dfs.fabric.microsoft.com/",
     fixed = TRUE
   )
@@ -463,7 +463,7 @@ test_that("KQL export validates destinations and format-specific properties", {
     "https://bucket.s3.eu-west-1.amazonaws.com/export;AwsCredentials=id,key"
   )
   for (value in writable) {
-    expect_identical(kusto_export_destination(value)$connection, value)
+    expect_identical(kusto_export_destination(value)[["connection"]], value)
   }
   for (value in c(
     "https://example.com/export;impersonate",
@@ -536,19 +536,19 @@ test_that("KQL export validates destinations and format-specific properties", {
     "https://storageacct.blob.core.windows.net/container/export;",
     unnamed_secret
   ))
-  expect_false(grepl(unnamed_secret, destination$display, fixed = TRUE))
+  expect_false(grepl(unnamed_secret, destination[["display"]], fixed = TRUE))
   expect_equal(
-    destination$display,
+    destination[["display"]],
     "https://storageacct.blob.core.windows.net/container/export"
   )
   multiple <- kusto_export_destination(c(
     "https://storageone.blob.core.windows.net/container/export;impersonate",
     "https://storagetwo.blob.core.windows.net/container/export;impersonate"
   ))
-  expect_length(multiple$connection, 2L)
+  expect_length(multiple[["connection"]], 2L)
   command <- kusto_export_command(
     "Events | take 1",
-    multiple$connection,
+    multiple[["connection"]],
     kusto_export_properties(
       "parquet",
       TRUE,
@@ -606,8 +606,8 @@ test_that("KQL export uses Fabric's decimal file-size boundaries", {
     )
   }
 
-  expect_identical(properties(100e6)$sizeLimit, 100e6)
-  expect_identical(properties(4e9)$sizeLimit, 4e9)
+  expect_identical(properties(100e6)[["sizeLimit"]], 100e6)
+  expect_identical(properties(4e9)[["sizeLimit"]], 4e9)
   expect_error(properties(100e6 - 1), "size_limit")
   expect_error(properties(4e9 + 1), "4 GB", fixed = TRUE)
   expect_error(properties(4 * 1024^3), "4 GB", fixed = TRUE)

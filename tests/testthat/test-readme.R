@@ -25,9 +25,9 @@ test_that("README R examples parse and match exported signatures", {
   expect_gt(length(calls), 0L)
   method_calls <- 0L
   for (record in calls) {
-    call <- record$call
-    name <- record$name
-    if (identical(record$kind, "method")) {
+    call <- record[["call"]]
+    name <- record[["name"]]
+    if (identical(record[["kind"]], "method")) {
       signatures <- registry[[name]]
       if (is.null(signatures)) {
         expect_true(

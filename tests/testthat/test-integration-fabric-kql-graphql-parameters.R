@@ -3,8 +3,8 @@ test_that("explicit dynamic timestamp and special-number strings retain values",
   manifest <- fabric_test_manifest()
   token <- fabric_test_token_provider()
   database <- fabric_item(
-    manifest$workspace_id,
-    fabric_test_manifest_item(manifest, "TestKQLDatabase")$id,
+    manifest[["workspace_id"]],
+    fabric_test_manifest_item(manifest, "TestKQLDatabase")[["id"]],
     token = token
   )
   stamp <- as.POSIXct("2026-09-19 12:13:14", tz = "Europe/Amsterdam") + 0.123456
@@ -44,8 +44,8 @@ test_that("nested singleton integer64 values round trip as exact Kusto longs", {
   fabric_test_require_package("bit64")
   token <- fabric_test_token_provider()
   database <- fabric_item(
-    manifest$workspace_id,
-    fabric_test_manifest_item(manifest, "TestKQLDatabase")$id,
+    manifest[["workspace_id"]],
+    fabric_test_manifest_item(manifest, "TestKQLDatabase")[["id"]],
     token = token
   )
   for (text in c("-1", "9223372036854775807", "-9223372036854775807")) {
@@ -60,7 +60,7 @@ test_that("nested singleton integer64 values round trip as exact Kusto longs", {
       ),
       token = token
     )
-    expect_identical(result$value, text)
-    expect_identical(result$type, "long")
+    expect_identical(result[["value"]], text)
+    expect_identical(result[["type"]], "long")
   }
 })

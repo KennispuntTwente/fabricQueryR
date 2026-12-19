@@ -27,9 +27,9 @@ test_that("KQL ingests unsigned int64 boundaries as exact decimals", {
     add = TRUE
   )
   expected <- c("9223372036854775808", "18446744073709551615", NA_character_)
-  data <- arrow::Table$create(
+  data <- arrow::Table[["create"]](
     id = 1:3,
-    value = arrow::Array$create(expected)$cast(arrow::uint64())
+    value = arrow::Array[["create"]](expected)[["cast"]](arrow::uint64())
   )
   written <- fabric_kql_write_table(
     database,
@@ -40,7 +40,7 @@ test_that("KQL ingests unsigned int64 boundaries as exact decimals", {
     timeout = 600,
     token = token
   )
-  expect_identical(written$status$state, "Succeeded")
+  expect_identical(written[["status"]][["state"]], "Succeeded")
   rows <- fabric_kql_query(
     database,
     paste(
@@ -49,7 +49,7 @@ test_that("KQL ingests unsigned int64 boundaries as exact decimals", {
     ),
     token = token
   )
-  expect_equal(as.integer(rows$id), 1:3)
-  expect_identical(rows$value, c(expected[1:2], ""))
-  expect_identical(rows$is_null, c(FALSE, FALSE, TRUE))
+  expect_equal(as.integer(rows[["id"]]), 1:3)
+  expect_identical(rows[["value"]], c(expected[1:2], ""))
+  expect_identical(rows[["is_null"]], c(FALSE, FALSE, TRUE))
 })

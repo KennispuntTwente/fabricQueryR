@@ -92,9 +92,9 @@ test_that("GraphQL endpoints resolve from URLs, IDs, and discovery records", {
 })
 
 test_that("GraphQL HTTP defaults include server-timeout overhead", {
-  expect_identical(formals(fabric_graphql_query)$timeout, 110)
-  expect_identical(formals(fabric_graphql_schema)$timeout, 110)
-  expect_identical(formals(fabric_graphql_paginate)$timeout, 110)
+  expect_identical(formals(fabric_graphql_query)[["timeout"]], 110)
+  expect_identical(formals(fabric_graphql_schema)[["timeout"]], 110)
+  expect_identical(formals(fabric_graphql_paginate)[["timeout"]], 110)
 })
 
 test_that("discovered GraphQL methods preserve the credential authentication mode", {
@@ -104,7 +104,7 @@ test_that("discovered GraphQL methods preserve the credential authentication mod
       audiences <<- c(audiences, audience)
       "synthetic-token"
     })
-    credential$client_credentials <- application
+    credential[["client_credentials"]] <- application
     api <- r6_test_record("GraphQLApi", credential)
     httr2::local_mocked_responses(function(req) {
       graphql_test_response(
@@ -114,16 +114,16 @@ test_that("discovered GraphQL methods preserve the credential authentication mod
             items = list()
           )
         ),
-        url = req$url
+        url = req[["url"]]
       )
     })
-    api$query("{ items { id } }")
-    api$schema()
-    api$paginate("{ items { id } }", next_cursor = function(...) NULL)
+    api[["query"]]("{ items { id } }")
+    api[["schema"]]()
+    api[["paginate"]]("{ items { id } }", next_cursor = function(...) NULL)
     expect_identical(
       audiences,
       rep(
-        if (application) .fabric_audience$fabric else .fabric_audience$graphql,
+        if (application) .fabric_audience[["fabric"]] else .fabric_audience[["graphql"]],
         3
       )
     )
@@ -152,7 +152,7 @@ test_that("fabric_graphql_schema runs standard introspection", {
           )
         )
       ),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -162,19 +162,19 @@ test_that("fabric_graphql_schema runs standard introspection", {
   )
 
   expect_s3_class(schema, "fabric_graphql_schema")
-  expect_equal(schema$queryType$name, "Query")
-  expect_equal(schema$types[[1L]]$name, "Product")
+  expect_equal(schema[["queryType"]][["name"]], "Query")
+  expect_equal(schema[["types"]][[1L]][["name"]], "Product")
   expect_length(attr(schema, "errors"), 0L)
   body <- graphql_request_body(captured)
-  expect_equal(body$operationName, "IntrospectionQuery")
-  expect_match(body$query, "__schema", fixed = TRUE)
+  expect_equal(body[["operationName"]], "IntrospectionQuery")
+  expect_match(body[["query"]], "__schema", fixed = TRUE)
   expect_match(
-    body$query,
+    body[["query"]],
     "fields(includeDeprecated: true)",
     fixed = TRUE
   )
   expect_match(
-    body$query,
+    body[["query"]],
     "fragment TypeRef on __Type",
     fixed = TRUE
   )
@@ -189,7 +189,7 @@ test_that("fabric_graphql_schema explains disabled introspection", {
           extensions = list(code = "INTROSPECTION_DISABLED")
         ))
       ),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -200,13 +200,13 @@ test_that("fabric_graphql_schema explains disabled introspection", {
     ),
     class = "fabric_graphql_introspection_error"
   )
-  expect_match(error$message, "disables introspection by default", fixed = TRUE)
-  expect_match(error$message, "workspace admin", fixed = TRUE)
-  expect_match(error$message, "API Settings > Introspection", fixed = TRUE)
-  expect_match(error$message, "Export schema", fixed = TRUE)
-  expect_s3_class(error$result, "fabric_graphql_result")
-  expect_equal(error$errors[[1L]]$extensions$code, "INTROSPECTION_DISABLED")
-  expect_false(grepl("secret-token", error$message, fixed = TRUE))
+  expect_match(error[["message"]], "disables introspection by default", fixed = TRUE)
+  expect_match(error[["message"]], "workspace admin", fixed = TRUE)
+  expect_match(error[["message"]], "API Settings > Introspection", fixed = TRUE)
+  expect_match(error[["message"]], "Export schema", fixed = TRUE)
+  expect_s3_class(error[["result"]], "fabric_graphql_result")
+  expect_equal(error[["errors"]][[1L]][["extensions"]][["code"]], "INTROSPECTION_DISABLED")
+  expect_false(grepl("secret-token", error[["message"]], fixed = TRUE))
 })
 
 test_that("fabric_graphql_query sends variables and operation names unchanged", {
@@ -224,7 +224,7 @@ test_that("fabric_graphql_query sends variables and operation names unchanged", 
         ),
         extensions = list(requestId = "request-id")
       ),
-      url = req$url
+      url = req[["url"]]
     )
   })
   audiences <- character()
@@ -249,31 +249,31 @@ test_that("fabric_graphql_query sends variables and operation names unchanged", 
   )
 
   expect_s3_class(result, "fabric_graphql_result")
-  expect_equal(result$data$products$items[[1L]]$id, 2L)
-  expect_null(result$data$products$items[[1L]]$amount)
-  expect_length(result$errors, 0L)
-  expect_equal(result$extensions$requestId, "request-id")
+  expect_equal(result[["data"]][["products"]][["items"]][[1L]][["id"]], 2L)
+  expect_null(result[["data"]][["products"]][["items"]][[1L]][["amount"]])
+  expect_length(result[["errors"]], 0L)
+  expect_equal(result[["extensions"]][["requestId"]], "request-id")
   expect_equal(
     audiences,
     "https://analysis.windows.net/powerbi/api/GraphQLApi.Execute.All"
   )
-  expect_equal(captured$options$timeout_ms, 17000)
+  expect_equal(captured[["options"]][["timeout_ms"]], 17000)
   expect_equal(
-    captured$headers$accept,
+    captured[["headers"]][["accept"]],
     "application/graphql-response+json"
   )
   body <- graphql_request_body(captured)
-  expect_equal(body$query, document)
-  expect_equal(body$variables$category, "B")
-  expect_null(body$variables$nullable)
-  expect_equal(body$operationName, "Products")
+  expect_equal(body[["query"]], document)
+  expect_equal(body[["variables"]][["category"]], "B")
+  expect_null(body[["variables"]][["nullable"]])
+  expect_equal(body[["operationName"]], "Products")
 })
 
 test_that("GraphQL request JSON preserves recursive negative zero", {
   captured <- NULL
   httr2::local_mocked_responses(function(req) {
-    captured <<- rawToChar(req$body$data)
-    graphql_test_response(list(data = list(echo = 0)), url = req$url)
+    captured <<- rawToChar(req[["body"]][["data"]])
+    graphql_test_response(list(data = list(echo = 0)), url = req[["url"]])
   })
 
   fabric_graphql_query(
@@ -293,8 +293,8 @@ test_that("GraphQL variables map missing values to null and reject non-finite nu
   captured <- NULL
   httr2::local_mocked_responses(function(req) {
     requests <<- requests + 1L
-    captured <<- rawToChar(req$body$data)
-    graphql_test_response(list(data = list(echo = NULL)), url = req$url)
+    captured <<- rawToChar(req[["body"]][["data"]])
+    graphql_test_response(list(data = list(echo = NULL)), url = req[["url"]])
   })
   query <- "query Echo($input: EchoInput) { echo(input: $input) }"
 
@@ -359,7 +359,7 @@ test_that("GraphQL rejects implicit date-time serialization before authenticatio
         token = function(...) stop("Unexpected token acquisition")
       )
       if (identical(query_function, fabric_graphql_paginate)) {
-        args$next_cursor <- function(result) NULL
+        args[["next_cursor"]] <- function(result) NULL
       }
       expect_error(
         do.call(query_function, args),
@@ -374,7 +374,7 @@ test_that("GraphQL preserves explicit date-time strings across pagination", {
   requests <- list()
   httr2::local_mocked_responses(function(req) {
     requests[[length(requests) + 1L]] <<- graphql_request_body(req)
-    graphql_test_response(list(data = list(rows = list())), url = req$url)
+    graphql_test_response(list(data = list(rows = list())), url = req[["url"]])
   })
   dates <- c("2024-02-29T12:34:56.123456Z", "2024-02-29T13:34:56.123456+01:00")
   variables <- list(input = list(created = dates, nullable = NULL))
@@ -393,8 +393,8 @@ test_that("GraphQL preserves explicit date-time strings across pagination", {
   )
   expect_length(requests, 3L)
   for (request in requests) {
-    expect_identical(unlist(request$variables$input$created), dates)
-    expect_null(request$variables$input$nullable)
+    expect_identical(unlist(request[["variables"]][["input"]][["created"]]), dates)
+    expect_null(request[["variables"]][["input"]][["nullable"]])
   }
 })
 
@@ -408,7 +408,7 @@ test_that("GraphQL selects the audience from the AzureAuth flow", {
     .package = "AzureAuth"
   )
   httr2::local_mocked_responses(function(req) {
-    graphql_test_response(list(data = list(typename = "Query")), url = req$url)
+    graphql_test_response(list(data = list(typename = "Query")), url = req[["url"]])
   })
 
   fabric_graphql_query(
@@ -426,17 +426,17 @@ test_that("GraphQL selects the audience from the AzureAuth flow", {
     auth_args = list(auth_type = "device_code", use_cache = FALSE)
   )
 
-  expect_identical(calls[[1L]]$resource, .fabric_audience$fabric)
+  expect_identical(calls[[1L]][["resource"]], .fabric_audience[["fabric"]])
   expect_equal(
-    calls[[2L]]$resource,
-    c(.fabric_audience$graphql, "offline_access")
+    calls[[2L]][["resource"]],
+    c(.fabric_audience[["graphql"]], "offline_access")
   )
 })
 
 test_that("GraphQL permits an explicit custom-provider audience", {
   audience <- NULL
   httr2::local_mocked_responses(function(req) {
-    graphql_test_response(list(data = list(typename = "Query")), url = req$url)
+    graphql_test_response(list(data = list(typename = "Query")), url = req[["url"]])
   })
 
   fabric_graphql_query(
@@ -446,10 +446,10 @@ test_that("GraphQL permits an explicit custom-provider audience", {
       audience <<- value
       "token"
     },
-    audience = .fabric_audience$fabric
+    audience = .fabric_audience[["fabric"]]
   )
 
-  expect_identical(audience, .fabric_audience$fabric)
+  expect_identical(audience, .fabric_audience[["fabric"]])
 })
 
 test_that("GraphQL partial data and errors are independently preserved", {
@@ -466,32 +466,32 @@ test_that("GraphQL partial data and errors are independently preserved", {
   )
 
   result <- graphql_parse_response(payload)
-  expect_equal(result$data$products$items[[1L]]$id, 1L)
-  expect_null(result$data$restricted)
-  expect_length(result$errors, 1L)
-  expect_equal(result$errors[[1L]]$message, "Access denied")
+  expect_equal(result[["data"]][["products"]][["items"]][[1L]][["id"]], 1L)
+  expect_null(result[["data"]][["restricted"]])
+  expect_length(result[["errors"]], 1L)
+  expect_equal(result[["errors"]][[1L]][["message"]], "Access denied")
 
   expect_warning(
     warned <- graphql_parse_response(payload, error_policy = "warn"),
     "Access denied.*restricted.*AUTH_NOT_AUTHORIZED"
   )
-  expect_equal(warned$data, result$data)
+  expect_equal(warned[["data"]], result[["data"]])
 
   error <- expect_error(
     graphql_parse_response(payload, error_policy = "error"),
     class = "fabric_graphql_error"
   )
-  expect_s3_class(error$result, "fabric_graphql_result")
-  expect_equal(error$result$data, result$data)
-  expect_equal(error$errors, result$errors)
+  expect_s3_class(error[["result"]], "fabric_graphql_result")
+  expect_equal(error[["result"]][["data"]], result[["data"]])
+  expect_equal(error[["errors"]], result[["errors"]])
 })
 
 test_that("GraphQL errors without data and malformed responses are handled", {
   errors_only <- graphql_parse_response(list(
     errors = list(list(message = "Validation failed"))
   ))
-  expect_null(errors_only$data)
-  expect_equal(errors_only$errors[[1L]]$message, "Validation failed")
+  expect_null(errors_only[["data"]])
+  expect_equal(errors_only[["errors"]][[1L]][["message"]], "Validation failed")
 
   expect_error(
     graphql_parse_response(list(extensions = list())),
@@ -510,7 +510,7 @@ test_that("GraphQL responses preserve integers beyond double precision", {
     .httr2_perform = function(req, ...) {
       graphql_test_response(
         charToRaw('{"data":{"identifier":9007199254740993}}'),
-        url = req$url
+        url = req[["url"]]
       )
     }
   )
@@ -521,7 +521,7 @@ test_that("GraphQL responses preserve integers beyond double precision", {
     token = "token"
   )
 
-  expect_identical(result$data$identifier, "9007199254740993")
+  expect_identical(result[["data"]][["identifier"]], "9007199254740993")
 })
 
 test_that("GraphQL responses distinguish adjacent uint64 values", {
@@ -532,7 +532,7 @@ test_that("GraphQL responses distinguish adjacent uint64 values", {
     '{"value":null}]}}'
   ))
   httr2::local_mocked_responses(function(req) {
-    graphql_test_response(body, url = req$url)
+    graphql_test_response(body, url = req[["url"]])
   })
 
   exact <- fabric_graphql_query(
@@ -549,14 +549,14 @@ test_that("GraphQL responses distinguish adjacent uint64 values", {
 
   expected <- c("18446744073709551615", "18446744073709551614")
   expect_identical(
-    vapply(exact$data$items[1:2], `[[`, character(1), "value"),
+    vapply(exact[["data"]][["items"]][1:2], `[[`, character(1), "value"),
     expected
   )
   expect_identical(
-    vapply(double$data$items[1:2], `[[`, character(1), "value"),
+    vapply(double[["data"]][["items"]][1:2], `[[`, character(1), "value"),
     expected
   )
-  expect_null(exact$data$items[[3L]]$value)
+  expect_null(exact[["data"]][["items"]][[3L]][["value"]])
 })
 
 test_that("GraphQL pagination and collection retain adjacent uint64 values", {
@@ -578,7 +578,7 @@ test_that("GraphQL pagination and collection retain adjacent uint64 values", {
   page <- 0L
   httr2::local_mocked_responses(function(req) {
     page <<- page + 1L
-    graphql_test_response(bodies[[page]], url = req$url)
+    graphql_test_response(bodies[[page]], url = req[["url"]])
   })
 
   pages <- fabric_graphql_paginate(
@@ -590,7 +590,7 @@ test_that("GraphQL pagination and collection retain adjacent uint64 values", {
   rows <- fabric_graphql_collect(pages, c("items", "rows"))
 
   expect_identical(
-    rows$value,
+    rows[["value"]],
     c("18446744073709551615", "18446744073709551614", NA_character_)
   )
   expect_identical(attr(rows, "page_count"), 2L)
@@ -605,7 +605,7 @@ test_that("GraphQL exact numeric policy preserves decimal source tokens", {
     '"negativeZero":-0.0,"integer":2}}'
   ))
   httr2::local_mocked_responses(function(req) {
-    graphql_test_response(body, url = req$url)
+    graphql_test_response(body, url = req[["url"]])
   })
 
   exact <- fabric_graphql_query(
@@ -621,7 +621,7 @@ test_that("GraphQL exact numeric policy preserves decimal source tokens", {
   )
 
   expect_identical(
-    exact$data,
+    exact[["data"]],
     list(
       ordinary = "1.25",
       trailing = "10.50",
@@ -633,17 +633,17 @@ test_that("GraphQL exact numeric policy preserves decimal source tokens", {
       integer = 2L
     )
   )
-  expect_identical(exact$response$data, exact$data)
-  expect_identical(double$data$trailing, 10.5)
-  expect_identical(double$data$overflow, Inf)
-  expect_identical(double$data$underflow, 0)
+  expect_identical(exact[["response"]][["data"]], exact[["data"]])
+  expect_identical(double[["data"]][["trailing"]], 10.5)
+  expect_identical(double[["data"]][["overflow"]], Inf)
+  expect_identical(double[["data"]][["underflow"]], 0)
 })
 
 test_that("empty GraphQL variables are omitted instead of encoded as an array", {
   captured <- NULL
   httr2::local_mocked_responses(function(req) {
     captured <<- req
-    graphql_test_response(list(data = list(typename = "Query")), url = req$url)
+    graphql_test_response(list(data = list(typename = "Query")), url = req[["url"]])
   })
 
   fabric_graphql_query(
@@ -659,7 +659,7 @@ test_that("GraphQL singleton list variables can preserve their array shape", {
   captured <- NULL
   httr2::local_mocked_responses(function(req) {
     captured <<- req
-    graphql_test_response(list(data = list(products = list())), url = req$url)
+    graphql_test_response(list(data = list(products = list())), url = req[["url"]])
   })
 
   fabric_graphql_query(
@@ -672,7 +672,7 @@ test_that("GraphQL singleton list variables can preserve their array shape", {
     token = "token"
   )
 
-  encoded <- rawToChar(captured$body$data)
+  encoded <- rawToChar(captured[["body"]][["data"]])
   expect_match(encoded, '"ids":["x"]', fixed = TRUE)
 })
 
@@ -695,10 +695,10 @@ test_that("GraphQL cursor helper follows arbitrary connection paths", {
   )
   expect_equal(cursor(page), "opaque-cursor")
 
-  page$data$viewer$products$hasNextPage <- FALSE
+  page[["data"]][["viewer"]][["products"]][["hasNextPage"]] <- FALSE
   expect_null(cursor(page))
 
-  page$data$viewer$products$hasNextPage <- NULL
+  page[["data"]][["viewer"]][["products"]][["hasNextPage"]] <- NULL
   expect_error(cursor(page), "hasNextPage.*TRUE or FALSE")
   expect_error(
     fabric_graphql_cursor("missing")(page),
@@ -734,7 +734,7 @@ test_that("fabric_graphql_paginate passes opaque cursors and combines errors", {
     requests[[length(requests) + 1L]] <<- req
     graphql_test_response(
       responses[[length(requests)]],
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -754,23 +754,23 @@ test_that("fabric_graphql_paginate passes opaque cursors and combines errors", {
   )
 
   expect_s3_class(pages, "fabric_graphql_pages")
-  expect_true(pages$complete)
-  expect_length(pages$pages, 2L)
+  expect_true(pages[["complete"]])
+  expect_length(pages[["pages"]], 2L)
   expect_equal(
     vapply(
-      pages$pages,
-      function(page) page$data$products$items[[1L]]$id,
+      pages[["pages"]],
+      function(page) page[["data"]][["products"]][["items"]][[1L]][["id"]],
       integer(1)
     ),
     c(1L, 3L)
   )
-  expect_length(pages$errors, 1L)
-  expect_null(graphql_request_body(requests[[1L]])$variables$after)
+  expect_length(pages[["errors"]], 1L)
+  expect_null(graphql_request_body(requests[[1L]])[["variables"]][["after"]])
   expect_equal(
-    graphql_request_body(requests[[2L]])$variables$after,
+    graphql_request_body(requests[[2L]])[["variables"]][["after"]],
     "page-one"
   )
-  expect_equal(pages$variables$after, "page-one")
+  expect_equal(pages[["variables"]][["after"]], "page-one")
 })
 
 test_that("GraphQL pagination retains pages and failure context", {
@@ -796,10 +796,10 @@ test_that("GraphQL pagination retains pages and failure context", {
     httr2::local_mocked_responses(function(req) {
       request_count <<- request_count + 1L
       if (request_count == 1L) {
-        return(graphql_test_response(first, url = req$url))
+        return(graphql_test_response(first, url = req[["url"]]))
       }
       if (failure == "http") {
-        return(httr2::response(status_code = 403L, url = req$url))
+        return(httr2::response(status_code = 403L, url = req[["url"]]))
       }
       body <- switch(
         failure,
@@ -816,7 +816,7 @@ test_that("GraphQL pagination retains pages and failure context", {
         cursor = list(data = list(products = list(hasNextPage = TRUE))),
         callback = first
       )
-      graphql_test_response(body, url = req$url)
+      graphql_test_response(body, url = req[["url"]])
     })
     extractor <- fabric_graphql_cursor("products")
     callback_error <- rlang::error_cnd(
@@ -840,24 +840,24 @@ test_that("GraphQL pagination retains pages and failure context", {
       token = "token"
     ))
     expect_s3_class(error, "fabric_graphql_pagination_error")
-    expect_identical(error$pages$complete, FALSE)
-    expect_identical(error$pages$pages[[1L]]$data, first$data)
-    expect_identical(error$page_number, 2L)
-    expect_identical(error$cursor, "page-one")
-    expect_identical(error$variables$after, "page-one")
-    expect_identical(error$seen_cursors, "page-one")
-    expect_s3_class(error$parent, "error")
+    expect_identical(error[["pages"]][["complete"]], FALSE)
+    expect_identical(error[["pages"]][["pages"]][[1L]][["data"]], first[["data"]])
+    expect_identical(error[["page_number"]], 2L)
+    expect_identical(error[["cursor"]], "page-one")
+    expect_identical(error[["variables"]][["after"]], "page-one")
+    expect_identical(error[["seen_cursors"]], "page-one")
+    expect_s3_class(error[["parent"]], "error")
     if (failure == "http") {
-      expect_null(error$result)
-      expect_length(error$pages$pages, 1L)
+      expect_null(error[["result"]])
+      expect_length(error[["pages"]][["pages"]], 1L)
     } else {
-      expect_s3_class(error$result, "fabric_graphql_result")
-      expect_length(error$pages$pages, 2L)
+      expect_s3_class(error[["result"]], "fabric_graphql_result")
+      expect_length(error[["pages"]][["pages"]], 2L)
     }
     if (failure %in% c("graphql", "graphql_error_policy")) {
-      expect_s3_class(error$parent, "fabric_graphql_error")
+      expect_s3_class(error[["parent"]], "fabric_graphql_error")
       expect_identical(
-        error$result$errors[[1L]]$message,
+        error[["result"]][["errors"]][[1L]][["message"]],
         "Service rejected page"
       )
       expect_match(
@@ -867,9 +867,9 @@ test_that("GraphQL pagination retains pages and failure context", {
       )
     }
     if (failure == "callback") {
-      expect_s3_class(error$parent, "custom_cursor_error")
+      expect_s3_class(error[["parent"]], "custom_cursor_error")
       expect_identical(
-        conditionMessage(error$parent),
+        conditionMessage(error[["parent"]]),
         conditionMessage(callback_error)
       )
     }
@@ -897,7 +897,7 @@ test_that("GraphQL pagination reuses one AzureAuth credential", {
           )
         )
       ),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -910,7 +910,7 @@ test_that("GraphQL pagination reuses one AzureAuth credential", {
     auth_args = list(auth_type = "device_code", use_cache = FALSE)
   )
 
-  expect_length(pages$pages, 2L)
+  expect_length(pages[["pages"]], 2L)
   expect_identical(token_requests, 1L)
 })
 
@@ -927,7 +927,7 @@ test_that("GraphQL pagination prevents loops and enforces max_pages", {
           )
         )
       ),
-      url = req$url
+      url = req[["url"]]
     )
   })
   expect_error(
@@ -971,7 +971,7 @@ test_that("GraphQL pagination prevents loops and enforces max_pages", {
           )
         )
       ),
-      url = req$url
+      url = req[["url"]]
     )
   })
   error <- expect_error(
@@ -984,15 +984,15 @@ test_that("GraphQL pagination prevents loops and enforces max_pages", {
     ),
     class = "fabric_graphql_pagination_error"
   )
-  expect_length(error$pages$pages, 2L)
-  expect_false(error$pages$complete)
+  expect_length(error[["pages"]][["pages"]], 2L)
+  expect_false(error[["pages"]][["complete"]])
 
   expect_error(
     expect_no_warning(fabric_graphql_paginate(
       "https://api.fabric.microsoft.com/graphql",
       query = "{ products { id } }",
       next_cursor = function(result) NULL,
-      max_pages = .Machine$integer.max + 1,
+      max_pages = .Machine[["integer.max"]] + 1,
       token = "token"
     )),
     "max_pages must be one positive integer",
@@ -1004,7 +1004,7 @@ test_that("GraphQL pagination accepts an explicitly supplied custom endpoint", {
   httr2::local_mocked_responses(function(req) {
     graphql_test_response(
       list(data = list(products = list(hasNextPage = FALSE))),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -1015,8 +1015,8 @@ test_that("GraphQL pagination accepts an explicitly supplied custom endpoint", {
     token = "token"
   )
 
-  expect_true(pages$complete)
-  expect_length(pages$pages, 1L)
+  expect_true(pages[["complete"]])
+  expect_length(pages[["pages"]], 1L)
 })
 
 test_that("custom GraphQL hosts require an explicit credential", {
@@ -1026,8 +1026,8 @@ test_that("custom GraphQL hosts require an explicit credential", {
   ))
 
   expect_s3_class(error, "fabric_custom_endpoint_requires_token")
-  expect_identical(error$endpoint_host, "gateway.example")
-  expect_identical(error$argument, "api")
+  expect_identical(error[["endpoint_host"]], "gateway.example")
+  expect_identical(error[["argument"]], "api")
 })
 
 test_that("GraphQL collection preserves large doubles promoted to character", {
@@ -1039,7 +1039,7 @@ test_that("GraphQL collection preserves large doubles promoted to character", {
     '{"value":null}]}}'
   ))
   httr2::local_mocked_responses(function(req) {
-    graphql_test_response(body, url = req$url)
+    graphql_test_response(body, url = req[["url"]])
   })
   pages <- fabric_graphql_paginate(
     "https://api.fabric.microsoft.com/graphql",
@@ -1051,13 +1051,13 @@ test_that("GraphQL collection preserves large doubles promoted to character", {
   rows <- fabric_graphql_collect(pages, "items")
 
   expect_identical(
-    numeric_test_decode(rows$value[1:2]),
+    numeric_test_decode(rows[["value"]][1:2]),
     as.numeric(c(
       "0x1.a4a3bd7d8804dp+709",
       "-0x1.92be36a62eeeep+787"
     ))
   )
-  expect_identical(rows$value[3:4], c("9007199254740993", NA_character_))
+  expect_identical(rows[["value"]][3:4], c("9007199254740993", NA_character_))
 })
 
 test_that("GraphQL collection preserves fractions and large integers across pages", {
@@ -1082,7 +1082,7 @@ test_that("GraphQL collection preserves fractions and large integers across page
   page <- 0L
   httr2::local_mocked_responses(function(req) {
     page <<- page + 1L
-    graphql_test_response(bodies[[page]], url = req$url)
+    graphql_test_response(bodies[[page]], url = req[["url"]])
   })
   pages <- fabric_graphql_paginate(
     "https://api.fabric.microsoft.com/graphql",
@@ -1093,10 +1093,10 @@ test_that("GraphQL collection preserves fractions and large integers across page
 
   result <- fabric_graphql_collect(pages, c("items", "rows"))
 
-  expect_type(result$value, "character")
+  expect_type(result[["value"]], "character")
   expect_identical(
     writeBin(
-      numeric_test_decode(result$value[c(1L, 2L, 6L, 7L, 8L, 10L, 11L)]),
+      numeric_test_decode(result[["value"]][c(1L, 2L, 6L, 7L, 8L, 10L, 11L)]),
       raw(),
       size = 8L
     ),
@@ -1104,9 +1104,9 @@ test_that("GraphQL collection preserves fractions and large integers across page
       c(
         1.25,
         pi,
-        .Machine$double.xmin * .Machine$double.eps,
+        .Machine[["double.xmin"]] * .Machine[["double.eps"]],
         as.numeric("-0.0"),
-        .Machine$double.xmax,
+        .Machine[["double.xmax"]],
         2,
         -2^63
       ),
@@ -1114,9 +1114,9 @@ test_that("GraphQL collection preserves fractions and large integers across page
       size = 8L
     )
   )
-  expect_identical(result$value[5L], "9007199254740993")
-  expect_identical(result$value[9L], "-9223372036854775807")
-  expect_identical(result$value[3:4], rep(NA_character_, 2L))
+  expect_identical(result[["value"]][5L], "9007199254740993")
+  expect_identical(result[["value"]][9L], "-9223372036854775807")
+  expect_identical(result[["value"]][3:4], rep(NA_character_, 2L))
   expect_identical(attr(result, "complete"), TRUE)
   expect_identical(attr(result, "page_count"), 2L)
 })
@@ -1211,15 +1211,15 @@ test_that("fabric_graphql_collect binds evolving nested rows exactly", {
   expect_s3_class(rows, "fabric_graphql_rows")
   expect_s3_class(rows, "tbl_df")
   expect_named(rows, c("id", "name", "profile", "tags", "category"))
-  expect_identical(rows$id, c("1", "9007199254740993", "3"))
-  expect_identical(rows$name, c("alpha", NA_character_, "gamma"))
-  expect_true(is.list(rows$profile))
-  expect_equal(rows$profile[[1L]]$source, "warehouse")
-  expect_null(rows$profile[[2L]])
-  expect_equal(rows$profile[[3L]]$source, "lakehouse")
-  expect_true(is.list(rows$tags))
-  expect_equal(rows$tags[[1L]], list("a", "b"))
-  expect_identical(rows$category, c(NA_character_, NA_character_, "new"))
+  expect_identical(rows[["id"]], c("1", "9007199254740993", "3"))
+  expect_identical(rows[["name"]], c("alpha", NA_character_, "gamma"))
+  expect_true(is.list(rows[["profile"]]))
+  expect_equal(rows[["profile"]][[1L]][["source"]], "warehouse")
+  expect_null(rows[["profile"]][[2L]])
+  expect_equal(rows[["profile"]][[3L]][["source"]], "lakehouse")
+  expect_true(is.list(rows[["tags"]]))
+  expect_equal(rows[["tags"]][[1L]], list("a", "b"))
+  expect_identical(rows[["category"]], c(NA_character_, NA_character_, "new"))
   expect_true(attr(rows, "complete"))
   expect_identical(attr(rows, "page_count"), 3L)
   expect_identical(
@@ -1245,7 +1245,7 @@ test_that("GraphQL row paths must select arrays, even on later pages", {
   pages <- graphql_pages_result(list(empty, valid), list(), complete = TRUE)
   rows <- fabric_graphql_collect(pages, "product")
   expect_equal(nrow(rows), 1L)
-  expect_identical(rows$supplier[[1L]]$id, 7L)
+  expect_identical(rows[["supplier"]][[1L]][["id"]], 7L)
 
   for (value in c('{"supplier":{"id":7},"category":{"id":8}}', "{}", "42")) {
     pages <- graphql_pages_result(list(empty, page(value)), list(), complete = TRUE)
@@ -1292,7 +1292,7 @@ test_that("GraphQL nullable row elements retain positions and partial data", {
     complete = TRUE
   )
   rows <- fabric_graphql_collect(pages, "items")
-  expect_identical(rows$id, c(NA_integer_, 1L, NA_integer_, NA_integer_, 2L))
+  expect_identical(rows[["id"]], c(NA_integer_, 1L, NA_integer_, NA_integer_, 2L))
   expect_identical(attr(rows, "null_rows"), c(1L, 3L))
   all_null <- fabric_graphql_collect(
     graphql_pages_result(
@@ -1305,13 +1305,13 @@ test_that("GraphQL nullable row elements retain positions and partial data", {
   expect_identical(dim(all_null), c(2L, 0L))
   expect_identical(attr(all_null, "null_rows"), 1:2)
   expect_identical(attr(all_null[c(2, 1, 2), ], "null_rows"), 1:3)
-  pages$complete <- FALSE
+  pages[["complete"]] <- FALSE
   error <- expect_error(
     fabric_graphql_collect(pages, "items"),
     class = "fabric_graphql_collection_error"
   )
-  expect_identical(error$partial_data$id, rows$id)
-  expect_identical(attr(error$partial_data, "null_rows"), c(1L, 3L))
+  expect_identical(error[["partial_data"]][["id"]], rows[["id"]])
+  expect_identical(attr(error[["partial_data"]], "null_rows"), c(1L, 3L))
 })
 
 test_that("combined rows cannot claim completion or errors from just one collection", {
@@ -1323,7 +1323,7 @@ test_that("combined rows cannot claim completion or errors from just one collect
   }
   first <- collect(page(list(list(id = 1L))))
   failed <- page(list(list(id = 2L), NULL), list(list(message = "partial")))
-  partial <- expect_error(collect(failed, FALSE), class = "fabric_graphql_collection_error")$partial_data
+  partial <- expect_error(collect(failed, FALSE), class = "fabric_graphql_collection_error")[["partial_data"]]
   check <- function(out) {
     expect_s3_class(out, "tbl_df")
     expect_false(inherits(out, "fabric_graphql_rows"))
@@ -1360,11 +1360,11 @@ test_that("fabric_graphql_collect refuses incomplete pagination", {
     class = "fabric_graphql_collection_error"
   )
 
-  expect_match(error$message, "max_pages", fixed = TRUE)
-  expect_match(error$message, "100,000-item", fixed = TRUE)
-  expect_s3_class(error$partial_data, "fabric_graphql_rows")
-  expect_false(attr(error$partial_data, "complete"))
-  expect_identical(error$partial_data$id, 1L)
+  expect_match(error[["message"]], "max_pages", fixed = TRUE)
+  expect_match(error[["message"]], "100,000-item", fixed = TRUE)
+  expect_s3_class(error[["partial_data"]], "fabric_graphql_rows")
+  expect_false(attr(error[["partial_data"]], "complete"))
+  expect_identical(error[["partial_data"]][["id"]], 1L)
 })
 
 test_that("fabric_graphql_collect validates row paths and scalar evolution", {
@@ -1408,7 +1408,7 @@ test_that("fabric_graphql_query surfaces authentication and validates inputs", {
         message = "Token is invalid"
       ),
       status = 401L,
-      url = req$url
+      url = req[["url"]]
     )
   })
   expect_error(

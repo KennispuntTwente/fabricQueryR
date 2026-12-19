@@ -39,7 +39,7 @@ test_that("test Python selection restores a prior value after an error", {
 })
 
 test_that("test Python selection preserves a virtualenv symlink", {
-  skip_if(.Platform$OS.type == "windows")
+  skip_if(.Platform[["OS.type"]] == "windows")
   root <- withr::local_tempdir()
   base_python <- file.path(root, "base-python")
   file.create(base_python)
@@ -62,7 +62,7 @@ test_that("test Python selection preserves a virtualenv symlink", {
 })
 
 test_that("test Python selection recognizes an initialized virtualenv", {
-  skip_if(.Platform$OS.type == "windows")
+  skip_if(.Platform[["OS.type"]] == "windows")
   root <- withr::local_tempdir()
   base_python <- file.path(root, "base-python")
   file.create(base_python)
@@ -85,11 +85,11 @@ test_that("fabric_delta_config reports the initialized locked runtime", {
 
   config <- fabric_delta_config(initialize = TRUE)
 
-  expect_true(config$initialized)
-  expect_true(all(config$available))
-  expect_identical(config$versions$deltalake, "1.6.2")
-  expect_identical(config$versions$nanoarrow, "0.8.0")
-  expect_match(config$python, "tools/fabric-sandbox/[.]venv", fixed = FALSE)
+  expect_true(config[["initialized"]])
+  expect_true(all(config[["available"]]))
+  expect_identical(config[["versions"]][["deltalake"]], "1.6.2")
+  expect_identical(config[["versions"]][["nanoarrow"]], "0.8.0")
+  expect_match(config[["python"]], "tools/fabric-sandbox/[.]venv", fixed = FALSE)
 })
 
 test_that("the production reader consumes deterministic delta-rs fixtures", {
@@ -108,39 +108,39 @@ test_that("the production reader consumes deterministic delta-rs fixtures", {
     simplifyVector = FALSE
   )
 
-  expect_identical(manifest$deltalake_version, "1.6.2")
-  for (case in manifest$cases) {
-    if (identical(case$table, "nested")) {
+  expect_identical(manifest[["deltalake_version"]], "1.6.2")
+  for (case in manifest[["cases"]]) {
+    if (identical(case[["table"]], "nested")) {
       next
     }
-    columns <- unlist(case$columns %||% list(), use.names = FALSE)
+    columns <- unlist(case[["columns"]] %||% list(), use.names = FALSE)
     if (!length(columns)) {
       columns <- NULL
     }
     actual <- fabric_delta_read_uri(
-      file.path(directory, case$table),
-      version = case$version %||% NULL,
+      file.path(directory, case[["table"]]),
+      version = case[["version"]] %||% NULL,
       columns = columns,
-      limit = case$limit %||% NULL,
+      limit = case[["limit"]] %||% NULL,
       result = "tibble"
     )
     expect_s3_class(actual, "tbl_df")
     expect_equal(
       nrow(actual),
-      as.integer(case$expected_rows),
-      info = case$name
+      as.integer(case[["expected_rows"]]),
+      info = case[["name"]]
     )
     expect_named(
       actual,
-      unlist(case$expected_columns, use.names = FALSE),
-      info = case$name
+      unlist(case[["expected_columns"]], use.names = FALSE),
+      info = case[["name"]]
     )
   }
 
   deletion_vectors <- fabric_delta_read_uri(
     file.path(directory, "large_deletion_vector")
   )
-  deletion_vector_ids <- as.character(deletion_vectors$id)
+  deletion_vector_ids <- as.character(deletion_vectors[["id"]])
   expect_equal(nrow(deletion_vectors), 99997L)
   expect_identical(
     base::match(
@@ -165,10 +165,10 @@ test_that("the production reader consumes deterministic delta-rs fixtures", {
     file.path(directory, "row_tracking_capable"),
     result = "tibble"
   )
-  row_tracking <- row_tracking[order(row_tracking$id), ]
+  row_tracking <- row_tracking[order(row_tracking[["id"]]), ]
   expect_named(row_tracking, c("id", "label"))
-  expect_identical(as.character(row_tracking$id), c("1", "2"))
-  expect_identical(row_tracking$label, c("one", "two"))
+  expect_identical(as.character(row_tracking[["id"]]), c("1", "2"))
+  expect_identical(row_tracking[["label"]], c("one", "two"))
 
   invalid_warehouse <- file.path(directory, "warehouse_invalid_columns")
   warehouse <- fabric_delta_read_uri(
@@ -181,12 +181,12 @@ test_that("the production reader consumes deterministic delta-rs fixtures", {
     columns = "id",
     result = "tibble"
   )
-  expect_identical(as.character(projected_warehouse$id), "1")
+  expect_identical(as.character(projected_warehouse[["id"]]), "1")
 })
 
 test_that("the production bridge has a narrow tibble contract", {
   oracle <- fabric_test_require_delta_oracle()
-  python <- fabric_test_delta_runtime_python(oracle$root)
+  python <- fabric_test_delta_runtime_python(oracle[["root"]])
   fabric_test_local_python(python)
 
   directory <- tempfile("delta-rs-scalar-fixtures-")
@@ -202,26 +202,26 @@ test_that("the production bridge has a narrow tibble contract", {
     file.path(directory, "primitive"),
     result = "tibble"
   )
-  expect_type(primitive$id, "character")
-  expect_true("9007199254740993" %in% primitive$id)
-  expect_true("12.3000" %in% primitive$amount)
-  expect_type(primitive$local_at, "character")
-  expect_true("2026-07-28T09:08:07.654321" %in% primitive$local_at)
+  expect_type(primitive[["id"]], "character")
+  expect_true("9007199254740993" %in% primitive[["id"]])
+  expect_true("12.3000" %in% primitive[["amount"]])
+  expect_type(primitive[["local_at"]], "character")
+  expect_true("2026-07-28T09:08:07.654321" %in% primitive[["local_at"]])
 
   boundaries <- fabric_delta_read_uri(
     file.path(directory, "scalar_boundaries"),
     result = "tibble"
   )
   expect_identical(
-    boundaries$regular,
+    boundaries[["regular"]],
     c(-2147483648, 2147483647, NA_real_)
   )
   expect_identical(
-    boundaries$large,
+    boundaries[["large"]],
     c("-9223372036854775808", "9223372036854775807", NA)
   )
   expect_identical(
-    boundaries$scaled_decimal,
+    boundaries[["scaled_decimal"]],
     c(
       "-99999999999999999999.999999999999999999",
       "99999999999999999999.999999999999999999",
@@ -229,12 +229,12 @@ test_that("the production bridge has a narrow tibble contract", {
     )
   )
   expect_identical(
-    boundaries$event_date,
+    boundaries[["event_date"]],
     as.Date(c("1900-01-01", "2038-01-19", NA))
   )
-  expect_s3_class(boundaries$observed_at, "POSIXct")
+  expect_s3_class(boundaries[["observed_at"]], "POSIXct")
   expect_identical(
-    boundaries$local_at,
+    boundaries[["local_at"]],
     c(
       "1900-01-01T00:00:00.000001",
       "2038-01-19T03:14:07.999999",
@@ -250,7 +250,7 @@ test_that("the production bridge has a narrow tibble contract", {
     error = identity
   )
   expect_s3_class(nested, "fabric_delta_nested_collection_error")
-  expect_true(all(c("profile", "scores", "items") %in% nested$delta_columns))
+  expect_true(all(c("profile", "scores", "items") %in% nested[["delta_columns"]]))
 
   empty <- fabric_delta_read_uri(
     file.path(directory, "empty"),
@@ -276,7 +276,7 @@ test_that("the production bridge has a narrow tibble contract", {
 
 test_that("the production Arrow stream is lazy and R Arrow compatible", {
   oracle <- fabric_test_require_delta_oracle()
-  python <- fabric_test_delta_runtime_python(oracle$root)
+  python <- fabric_test_delta_runtime_python(oracle[["root"]])
   fabric_test_local_python(python)
 
   directory <- tempfile("delta-rs-stream-fixtures-")
@@ -299,19 +299,19 @@ test_that("the production Arrow stream is lazy and R Arrow compatible", {
     attr(stream, "fabric_delta_snapshot_version", exact = TRUE),
     1
   )
-  table <- arrow::as_record_batch_reader(stream)$read_table()
-  expect_equal(table$num_rows, 2L)
+  table <- arrow::as_record_batch_reader(stream)[["read_table"]]()
+  expect_equal(nrow(table), 2L)
   expect_named(
     as.data.frame(table),
     c("id", "name", "amount", "local_at")
   )
-  expect_identical(table$schema$GetFieldByName("id")$type$ToString(), "int64")
+  expect_identical(.fabric_arrow_member(table, "schema")[["id"]][["type"]][["ToString"]](), "int64")
   expect_identical(
-    table$schema$GetFieldByName("amount")$type$ToString(),
+    .fabric_arrow_member(table, "schema")[["amount"]][["type"]][["ToString"]](),
     "string"
   )
   expect_match(
-    table$schema$GetFieldByName("local_at")$type$ToString(),
+    .fabric_arrow_member(table, "schema")[["local_at"]][["type"]][["ToString"]](),
     "timestamp\\[us\\]"
   )
 
@@ -325,23 +325,23 @@ test_that("the production Arrow stream is lazy and R Arrow compatible", {
   )
   for (case in cases) {
     stream <- fabric_delta_read_uri(
-      file.path(directory, case$table),
-      version = case$version %||% NULL,
+      file.path(directory, case[["table"]]),
+      version = case[["version"]] %||% NULL,
       result = "arrow_stream"
     )
     expect_s3_class(stream, "nanoarrow_array_stream")
-    streamed <- arrow::as_record_batch_reader(stream)$read_table()
-    expect_equal(streamed$num_rows, case$rows, label = case$table)
-    expect_gt(streamed$num_columns, 0L, label = case$table)
-    if ("id" %in% streamed$ColumnNames() && case$rows) {
-      streamed_id <- as.data.frame(streamed["id"])$id
-      expect_length(streamed_id, case$rows)
+    streamed <- arrow::as_record_batch_reader(stream)[["read_table"]]()
+    expect_equal(nrow(streamed), case[["rows"]], label = case[["table"]])
+    expect_gt(ncol(streamed), 0L, label = case[["table"]])
+    if ("id" %in% names(streamed) && case[["rows"]]) {
+      streamed_id <- as.data.frame(streamed["id"])[["id"]]
+      expect_length(streamed_id, case[["rows"]])
     }
   }
 
   sys <- reticulate::import("sys", convert = FALSE)
   loaded_modules <- reticulate::py_to_r(
-    .delta_python$builtins$list(sys$modules$keys())
+    .delta_python[["builtins"]][["list"]](sys[["modules"]])
   )
   expect_false(any(startsWith(loaded_modules, "pyarrow")))
 })

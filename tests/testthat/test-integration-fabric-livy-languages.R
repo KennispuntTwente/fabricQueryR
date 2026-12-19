@@ -14,16 +14,16 @@ for (language in c("java", "r")) {
     folder <- paste0("Files/fabricqueryr-livy-languages-", marker)
     uri <- paste0(
       "abfss://",
-      manifest$workspace_id,
+      manifest[["workspace_id"]],
       "@onelake.dfs.fabric.microsoft.com/",
-      lake$id,
+      lake[["id"]],
       "/",
       folder
     )
     withr::defer(try(
       fabric_onelake_delete(
-        manifest$workspace_id,
-        lake$id,
+        manifest[["workspace_id"]],
+        lake[["id"]],
         folder,
         recursive = TRUE,
         confirm = TRUE,
@@ -38,8 +38,8 @@ for (language in c("java", "r")) {
     }
     output <- paste0("result-", language)
     fabric_onelake_upload(
-      manifest$workspace_id,
-      lake$id,
+      manifest[["workspace_id"]],
+      lake[["id"]],
       paste(folder, source, sep = "/"),
       source = testthat::test_path("..", "fixtures", source),
       token = token
@@ -48,7 +48,7 @@ for (language in c("java", "r")) {
       fabric_livy_batch_submit,
       c(
         list(
-          livy_url = lake$livy_url,
+          livy_url = lake[["livy_url"]],
           file = paste(uri, source, sep = "/"),
           class_name = if (identical(language, "java")) {
             "FabricQueryRBatchProbe"
@@ -56,30 +56,30 @@ for (language in c("java", "r")) {
             NULL
           },
           args = c(paste(uri, output, sep = "/"), marker),
-          target_lakehouse_id = lake$id,
+          target_lakehouse_id = lake[["id"]],
           verbose = FALSE
         ),
         auth
       )
     )
-    withr::defer(try(batch$cancel(), silent = TRUE))
-    batch$wait(timeout = 1200, poll_interval = 5)
-    expect_identical(tolower(batch$result(refresh = FALSE)$state), "success")
+    withr::defer(try(batch[["cancel"]](), silent = TRUE))
+    batch[["wait"]](timeout = 1200, poll_interval = 5)
+    expect_identical(tolower(batch[["result"]](refresh = FALSE)[["state"]]), "success")
     path <- paste(folder, output, sep = "/")
     if (identical(language, "r")) {
       files <- fabric_onelake_list(
-        manifest$workspace_id,
-        lake$id,
+        manifest[["workspace_id"]],
+        lake[["id"]],
         path,
         token = token
       )
-      parts <- files$path[grepl("/part-", files$path, fixed = TRUE)]
+      parts <- files[["path"]][grepl("/part-", files[["path"]], fixed = TRUE)]
       expect_length(parts, 1L)
       path <- parts[[1L]]
     }
     actual <- rawToChar(fabric_onelake_download(
-      manifest$workspace_id,
-      lake$id,
+      manifest[["workspace_id"]],
+      lake[["id"]],
       path,
       token = token
     ))

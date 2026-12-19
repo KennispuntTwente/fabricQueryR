@@ -9,16 +9,16 @@ test_that("Notebook pyFiles jars and archives are available to executed code", {
   )
   uri <- paste0(
     "abfss://",
-    manifest$workspace_id,
+    manifest[["workspace_id"]],
     "@onelake.dfs.fabric.microsoft.com/",
-    lake$id,
+    lake[["id"]],
     "/",
     folder
   )
   withr::defer(try(
     fabric_onelake_delete(
-      manifest$workspace_id,
-      lake$id,
+      manifest[["workspace_id"]],
+      lake[["id"]],
       folder,
       recursive = TRUE,
       confirm = TRUE,
@@ -30,8 +30,8 @@ test_that("Notebook pyFiles jars and archives are available to executed code", {
   remote <- c("fabricqueryr_dependency.py", "resource.jar", "archive.zip")
   for (i in seq_along(files)) {
     fabric_onelake_upload(
-      manifest$workspace_id,
-      lake$id,
+      manifest[["workspace_id"]],
+      lake[["id"]],
       paste(folder, remote[[i]], sep = "/"),
       source = testthat::test_path("..", "fixtures", files[[i]]),
       token = token
@@ -63,10 +63,10 @@ test_that("Notebook pyFiles jars and archives are available to executed code", {
     "notebookutils.notebook.exit(result)",
     sep = "\n"
   )
-  notebook <- fabric_test_probe_notebook(manifest$workspace_id, code, token)
+  notebook <- fabric_test_probe_notebook(manifest[["workspace_id"]], code, token)
   job <- fabric_job_run(
     notebook,
-    workspace = manifest$workspace_id,
+    workspace = manifest[["workspace_id"]],
     item_type = "Notebook",
     execution_data = list(
       compute = "Spark",
@@ -85,8 +85,8 @@ test_that("Notebook pyFiles jars and archives are available to executed code", {
     cancel_on_timeout = TRUE,
     notebook_details = TRUE
   )
-  expect_identical(completed$status, "Completed")
-  expect_identical(completed$exit_value, "fabricqueryr-dependency-73")
+  expect_identical(completed[["status"]], "Completed")
+  expect_identical(completed[["exit_value"]], "fabricqueryr-dependency-73")
 })
 
 test_that("Notebook cross-workspace defaults select the requested Lakehouse", {
@@ -99,17 +99,17 @@ test_that("Notebook cross-workspace defaults select the requested Lakehouse", {
     "FABRIC_TEST_CROSS_LAKEHOUSE_ID"
   )
   manifest <- fabric_test_manifest()
-  expect_false(identical(workspace, manifest$workspace_id))
+  expect_false(identical(workspace, manifest[["workspace_id"]]))
   token <- fabric_test_token_provider()
   code <- paste(
     "import json, notebookutils",
     "notebookutils.notebook.exit(json.dumps(dict(notebookutils.runtime.context)))",
     sep = "\n"
   )
-  notebook <- fabric_test_probe_notebook(manifest$workspace_id, code, token)
+  notebook <- fabric_test_probe_notebook(manifest[["workspace_id"]], code, token)
   job <- fabric_job_run(
     notebook,
-    workspace = manifest$workspace_id,
+    workspace = manifest[["workspace_id"]],
     item_type = "Notebook",
     default_lakehouse = lake,
     default_lakehouse_workspace = workspace,
@@ -122,9 +122,9 @@ test_that("Notebook cross-workspace defaults select the requested Lakehouse", {
     notebook_details = TRUE,
     cancel_on_timeout = TRUE
   )
-  context <- jsonlite::fromJSON(completed$exit_value)
-  expect_identical(context$defaultLakehouseId, lake)
-  expect_identical(context$defaultLakehouseWorkspaceId, workspace)
+  context <- jsonlite::fromJSON(completed[["exit_value"]])
+  expect_identical(context[["defaultLakehouseId"]], lake)
+  expect_identical(context[["defaultLakehouseWorkspaceId"]], workspace)
 })
 
 test_that("Notebook custom pool sizing and mounts affect the running session", {
@@ -137,7 +137,7 @@ test_that("Notebook custom pool sizing and mounts affect the running session", {
   )
   manifest <- fabric_test_manifest()
   token <- fabric_test_token_provider()
-  compute <- configuration$computeConfiguration
+  compute <- configuration[["computeConfiguration"]]
   expect_true(all(
     c(
       "instancePool",
@@ -158,23 +158,23 @@ test_that("Notebook custom pool sizing and mounts affect the running session", {
     paste0(
       "path = notebookutils.fs.getMountPath(",
       jsonlite::toJSON(
-        compute$mountPoints[[1L]]$mountPointPath,
+        compute[["mountPoints"]][[1L]][["mountPointPath"]],
         auto_unbox = TRUE
       ),
       ")"
     ),
     paste0(
       "text = (Path(path) / ",
-      jsonlite::toJSON(configuration$file, auto_unbox = TRUE),
+      jsonlite::toJSON(configuration[["file"]], auto_unbox = TRUE),
       ").read_text()"
     ),
     "notebookutils.notebook.exit(json.dumps({'settings': dict(conf.getAll()), 'text': text}))",
     sep = "\n"
   )
-  notebook <- fabric_test_probe_notebook(manifest$workspace_id, code, token)
+  notebook <- fabric_test_probe_notebook(manifest[["workspace_id"]], code, token)
   job <- fabric_job_run(
     notebook,
-    workspace = manifest$workspace_id,
+    workspace = manifest[["workspace_id"]],
     item_type = "Notebook",
     execution_data = list(compute = "Spark", computeConfiguration = compute),
     token = token
@@ -186,7 +186,7 @@ test_that("Notebook custom pool sizing and mounts affect the running session", {
     notebook_details = TRUE,
     cancel_on_timeout = TRUE
   )
-  result <- jsonlite::fromJSON(completed$exit_value)
+  result <- jsonlite::fromJSON(completed[["exit_value"]])
   mapping <- c(
     driverCores = "spark.driver.cores",
     executorCores = "spark.executor.cores",
@@ -196,15 +196,15 @@ test_that("Notebook custom pool sizing and mounts affect the running session", {
   )
   for (field in names(mapping)) {
     expect_identical(
-      result$settings[[mapping[[field]]]],
+      result[["settings"]][[mapping[[field]]]],
       as.character(compute[[field]])
     )
   }
   expect_identical(
-    result$settings[[configuration$pool_setting]],
-    configuration$pool_expected
+    result[["settings"]][[configuration[["pool_setting"]]]],
+    configuration[["pool_expected"]]
   )
-  expect_identical(result$text, configuration$expected_text)
+  expect_identical(result[["text"]], configuration[["expected_text"]])
 })
 
 test_that("DataWarehouse compute executes the configured SQL notebook", {
@@ -220,7 +220,7 @@ test_that("DataWarehouse compute executes the configured SQL notebook", {
   token <- fabric_test_token_provider()
   marker <- .fabric_lakehouse_staging_id()
   item <- fabric_item(
-    manifest$workspace_id,
+    manifest[["workspace_id"]],
     warehouse,
     type = "Warehouse",
     token = token
@@ -255,7 +255,7 @@ test_that("DataWarehouse compute executes the configured SQL notebook", {
   )
   job <- fabric_job_run(
     notebook,
-    workspace = manifest$workspace_id,
+    workspace = manifest[["workspace_id"]],
     item_type = "Notebook",
     parameters = list(marker = marker),
     execution_data = list(compute = "DataWarehouse"),
@@ -263,11 +263,11 @@ test_that("DataWarehouse compute executes the configured SQL notebook", {
   )
   withr::defer(try(fabric_job_cancel(job), silent = TRUE))
   expect_identical(
-    fabric_job_wait(job, timeout = 600, cancel_on_timeout = TRUE)$status,
+    fabric_job_wait(job, timeout = 600, cancel_on_timeout = TRUE)[["status"]],
     "Completed"
   )
   expect_identical(
-    DBI::dbGetQuery(con, sql)$marker,
+    DBI::dbGetQuery(con, sql)[["marker"]],
     marker
   )
 })

@@ -9,12 +9,12 @@ test_that("SQL table reads accept named lists and discovered rows consistently",
     row,
     as.data.frame(row),
     as.list(row),
-    list(table = row$name, schema_name = row$schema),
-    list(displayName = row$name, schema = row$schema)
+    list(table = row[["name"]], schema_name = row[["schema"]]),
+    list(displayName = row[["name"]], schema = row[["schema"]])
   )) {
     fabric_sql_read_table("warehouse.example", record, token = "token")
     expect_identical(
-      queried$sql,
+      queried[["sql"]],
       "SELECT * FROM [sales data].[orders]]archive]"
     )
     fabric_sql_read_table(
@@ -23,14 +23,14 @@ test_that("SQL table reads accept named lists and discovered rows consistently",
       schema = "override",
       token = "token"
     )
-    expect_identical(queried$sql, "SELECT * FROM [override].[orders]]archive]")
+    expect_identical(queried[["sql"]], "SELECT * FROM [override].[orders]]archive]")
   }
   fabric_sql_read_table(
     "warehouse.example",
     list(name = "orders"),
     token = "token"
   )
-  expect_identical(queried$sql, "SELECT * FROM [dbo].[orders]")
+  expect_identical(queried[["sql"]], "SELECT * FROM [dbo].[orders]")
 })
 
 test_that("malformed SQL table lists fail before querying", {

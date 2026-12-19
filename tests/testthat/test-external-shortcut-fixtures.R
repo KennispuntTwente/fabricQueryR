@@ -4,7 +4,7 @@ test_that("external shortcut matrix cannot silently omit a required provider", {
     FABRIC_TEST_EXTERNAL_SHORTCUT_MATRIX_JSON = '{"amazonS3":{"target":{"amazonS3":{"connectionId":"fixture"}}}}',
     FABRIC_TEST_EXTERNAL_SHORTCUT_JSON = NA
   ))
-  expect_named(fabric_test_external_shortcut("amazonS3")$target, "amazonS3")
+  expect_named(fabric_test_external_shortcut("amazonS3")[["target"]], "amazonS3")
   expect_error(
     fabric_test_external_shortcut("adlsGen2"),
     "missing for provider adlsGen2",

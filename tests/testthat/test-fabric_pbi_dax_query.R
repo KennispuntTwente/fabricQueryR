@@ -3,11 +3,11 @@ test_that("pbi_parse_connstr parses full conn str", {
   p <- fabricQueryR:::pbi_parse_connstr(conn)
   expect_type(p, "list")
   expect_equal(
-    p$server,
+    p[["server"]],
     "powerbi://api.powerbi.com/v1.0/myorg/Workspace%20Name"
   )
-  expect_equal(p$workspace, "Workspace Name")
-  expect_equal(p$dataset, "Dataset One")
+  expect_equal(p[["workspace"]], "Workspace Name")
+  expect_equal(p[["dataset"]], "Dataset One")
 })
 
 test_that("XMLA identity properties cannot silently change the execution context", {
@@ -53,7 +53,7 @@ test_that("XMLA identity properties cannot silently change the execution context
     pbi_parse_connstr(paste0(
       "Data Source=powerbi://api.powerbi.com/v1.0/myorg/Sales;",
       'Initial Catalog="Sales;Roles=Restricted";'
-    ))$dataset,
+    ))[["dataset"]],
     "Sales;Roles=Restricted"
   )
 })
@@ -68,7 +68,7 @@ test_that("tenant-qualified XMLA targets never resolve in the current tenant", {
       tenant,
       "/Sales;Initial Catalog=Sales"
     )
-    expect_identical(pbi_parse_connstr(conn)$tenant_id, tenant)
+    expect_identical(pbi_parse_connstr(conn)[["tenant_id"]], tenant)
     error <- rlang::catch_cnd(fabric_pbi_dax_query(
       conn,
       dax = "EVALUATE ROW(\"value\", 1)",
@@ -81,8 +81,8 @@ test_that("tenant-qualified XMLA targets never resolve in the current tenant", {
 test_that("pbi_parse_connstr supports bare powerbi:// and Catalog alias", {
   conn <- "powerbi://api.powerbi.com/v1.0/myorg/Another%20WS/;Catalog=MyData;"
   p <- fabricQueryR:::pbi_parse_connstr(conn)
-  expect_equal(p$workspace, "Another WS")
-  expect_equal(p$dataset, "MyData")
+  expect_equal(p[["workspace"]], "Another WS")
+  expect_equal(p[["dataset"]], "MyData")
 })
 
 test_that("pbi_parse_connstr preserves quoted dataset delimiters", {
@@ -90,14 +90,14 @@ test_that("pbi_parse_connstr preserves quoted dataset delimiters", {
     "Data Source=\"powerbi://api.powerbi.com/v1.0/myorg/Workspace\";",
     "Initial Catalog=\"Dataset; \"\"North\"\"\";"
   ))
-  expect_equal(quoted$workspace, "Workspace")
-  expect_equal(quoted$dataset, 'Dataset; "North"')
+  expect_equal(quoted[["workspace"]], "Workspace")
+  expect_equal(quoted[["dataset"]], 'Dataset; "North"')
 
   braced <- pbi_parse_connstr(paste0(
     "Data Source=powerbi://api.powerbi.com/v1.0/myorg/Workspace;",
     "Catalog={Dataset;East};"
   ))
-  expect_equal(braced$dataset, "Dataset;East")
+  expect_equal(braced[["dataset"]], "Dataset;East")
 })
 
 test_that("pbi_parse_connstr rejects incomplete and non-Power-BI strings", {
@@ -246,10 +246,10 @@ test_that("pbi_resolve_ids_from_connstr wires through to GUID lookups", {
       )
       expect_true(got_group)
       expect_true(got_dataset)
-      expect_equal(ids$group_id, "11111111-1111-1111-1111-111111111111")
-      expect_equal(ids$dataset_id, "22222222-2222-2222-2222-222222222222")
-      expect_equal(ids$workspace, "WS")
-      expect_equal(ids$dataset, "DS")
+      expect_equal(ids[["group_id"]], "11111111-1111-1111-1111-111111111111")
+      expect_equal(ids[["dataset_id"]], "22222222-2222-2222-2222-222222222222")
+      expect_equal(ids[["workspace"]], "WS")
+      expect_equal(ids[["dataset"]], "DS")
     }
   )
 })
@@ -262,7 +262,7 @@ test_that("fabric_pbi_dax_query uses a supplied access token", {
       api_base
     ) {
       expect_equal(
-        fabric_get_token(credential, .fabric_audience$power_bi),
+        fabric_get_token(credential, .fabric_audience[["power_bi"]]),
         "supplied-token"
       )
       list(
@@ -281,7 +281,7 @@ test_that("fabric_pbi_dax_query uses a supplied access token", {
       impersonated_user
     ) {
       expect_equal(
-        fabric_get_token(credential, .fabric_audience$power_bi),
+        fabric_get_token(credential, .fabric_audience[["power_bi"]]),
         "supplied-token"
       )
       expect_equal(dataset_id, pbi_test_dataset_id)
@@ -304,7 +304,7 @@ test_that("fabric_pbi_dax_query uses a supplied access token", {
     }
   )
 
-  expect_equal(result$result, 3L)
+  expect_equal(result[["result"]], 3L)
 })
 
 test_that("fabric_pbi_dax_query accepts direct IDs without name lookup", {
@@ -325,7 +325,7 @@ test_that("fabric_pbi_dax_query accepts direct IDs without name lookup", {
       impersonated_user
     ) {
       expect_equal(
-        fabric_get_token(credential, .fabric_audience$power_bi),
+        fabric_get_token(credential, .fabric_audience[["power_bi"]]),
         "token"
       )
       expect_equal(dataset_id, pbi_test_dataset_id)
@@ -346,7 +346,7 @@ test_that("fabric_pbi_dax_query accepts direct IDs without name lookup", {
   )
 
   expect_false(looked_up)
-  expect_equal(result$value, 42L)
+  expect_equal(result[["value"]], 42L)
   expect_error(
     fabric_pbi_dax_query(dax = "EVALUATE ROW()", token = "token"),
     "Supply either connstr or dataset_id",
@@ -389,15 +389,15 @@ test_that("fabric_pbi_dax_query forwards Arrow mode and effective identity", {
     ) {
       called <<- TRUE
       expect_equal(
-        fabric_get_token(credential, .fabric_audience$power_bi),
+        fabric_get_token(credential, .fabric_audience[["power_bi"]]),
         "token"
       )
       expect_equal(dataset_id, pbi_test_dataset_id)
       expect_equal(group_id, pbi_test_workspace_id)
       expect_equal(dax, "EVALUATE ROW(\"value\", 1)")
       expect_equal(timeout, 19)
-      expect_equal(options$effectiveUsername, "reader@example.com")
-      expect_equal(options$queryTimeout, 30)
+      expect_equal(options[["effectiveUsername"]], "reader@example.com")
+      expect_equal(options[["queryTimeout"]], 30)
       expect_equal(result, "tibble")
       tibble::tibble(value = 1L)
     }
@@ -415,7 +415,7 @@ test_that("fabric_pbi_dax_query forwards Arrow mode and effective identity", {
   )
 
   expect_true(called)
-  expect_equal(result$value, 1L)
+  expect_equal(result[["value"]], 1L)
 })
 
 test_that("DAX response parser preserves names, nulls, and empty tables", {
@@ -576,7 +576,7 @@ test_that("DAX client timeout is positive and validated before authentication", 
 test_that("JSON DAX collects long scalar columns without losing missing cells", {
   rows <- rep(list(list(id = 1L), list(id = NULL), list(id = 3L)), 1000L)
   payload <- list(results = list(list(tables = list(list(rows = rows)))))
-  expect_identical(pbi_parse_dax_response(payload)$id, rep(c(1L, NA_integer_, 3L), 1000L))
+  expect_identical(pbi_parse_dax_response(payload)[["id"]], rep(c(1L, NA_integer_, 3L), 1000L))
 })
 
 test_that("JSON DAX Variant columns preserve heterogeneous scalar values", {
@@ -601,7 +601,7 @@ test_that("JSON DAX Variant columns preserve heterogeneous scalar values", {
         200L,
         headers = list(`content-type` = "application/json"),
         body = charToRaw(body),
-        url = req$url
+        url = req[["url"]]
       )
     })
     result <- fabric_pbi_dax_query(
@@ -610,7 +610,7 @@ test_that("JSON DAX Variant columns preserve heterogeneous scalar values", {
       dataset_id = pbi_test_dataset_id,
       token = "token"
     )
-    expect_identical(result$value, c(values, list(NULL, NULL)))
+    expect_identical(result[["value"]], c(values, list(NULL, NULL)))
   }
 })
 
@@ -640,11 +640,11 @@ test_that("DAX response parser promotes mixed-size Whole Numbers", {
   ))
 
   expect_identical(
-    parsed$x,
+    parsed[["x"]],
     c("1", "9007199254740993", NA_character_, NA_character_)
   )
   expect_identical(
-    parsed$y,
+    parsed[["y"]],
     c("-2", NA_character_, "-9007199254740993", "3")
   )
 })
@@ -660,7 +660,7 @@ test_that("DAX response preserves both signed int64 extrema exactly", {
       status_code = 200L,
       headers = list(`content-type` = "application/json"),
       body = body,
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -672,7 +672,7 @@ test_that("DAX response preserves both signed int64 extrema exactly", {
   )
 
   expect_identical(
-    result$value,
+    result[["value"]],
     c("-9223372036854775808", "9223372036854775807")
   )
 })
@@ -688,9 +688,9 @@ test_that("DAX oversized number and numeric text remain a Variant list", {
       ']}]}]}'
     )
     result <- pbi_parse_dax_response(pbi_decode_dax_json(text))
-    expect_type(result$value, "list")
+    expect_type(result[["value"]], "list")
     expect_identical(
-      result$value,
+      result[["value"]],
       lapply(cells, function(cell) {
         if (cell == "null") {
           return(NULL)
@@ -720,7 +720,7 @@ test_that("DAX response promotion retains large finite doubles exactly", {
       status_code = 200L,
       headers = list(`content-type` = "application/json"),
       body = body,
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -732,13 +732,13 @@ test_that("DAX response promotion retains large finite doubles exactly", {
   )
 
   expect_identical(
-    numeric_test_decode(result$value[1:2]),
+    numeric_test_decode(result[["value"]][1:2]),
     as.numeric(c(
       "0x1.a4a3bd7d8804dp+709",
       "-0x1.92be36a62eeeep+787"
     ))
   )
-  expect_identical(result$value[3:4], c("9007199254740993", NA_character_))
+  expect_identical(result[["value"]][3:4], c("9007199254740993", NA_character_))
 })
 
 test_that("DAX text promotion retains its existing non-finite value policy", {
@@ -825,9 +825,9 @@ test_that("DAX execution sends impersonation and parses one table", {
     .httr2_json = function(req, simplifyVector, bigint_as_char, ...) {
       expect_false(simplifyVector)
       expect_true(bigint_as_char)
-      body <- req$body$data
-      expect_equal(body$impersonatedUserName, "reader@example.com")
-      expect_true(body$serializerSettings$includeNulls)
+      body <- req[["body"]][["data"]]
+      expect_equal(body[["impersonatedUserName"]], "reader@example.com")
+      expect_true(body[["serializerSettings"]][["includeNulls"]])
       list(
         results = list(list(
           tables = list(list(rows = list(list("[value]" = 7L))))
@@ -853,11 +853,11 @@ test_that("pbi_parse_connstr supports v2 personal-workspace XMLA URLs", {
     "owner%40example.com;Initial Catalog=Personal Model;"
   ))
 
-  expect_true(parsed$personal)
-  expect_identical(parsed$workspace, "My Workspace")
-  expect_identical(parsed$tenant_id, pbi_test_workspace_id)
-  expect_identical(parsed$owner, "owner@example.com")
-  expect_identical(parsed$dataset, "Personal Model")
+  expect_true(parsed[["personal"]])
+  expect_identical(parsed[["workspace"]], "My Workspace")
+  expect_identical(parsed[["tenant_id"]], pbi_test_workspace_id)
+  expect_identical(parsed[["owner"]], "owner@example.com")
+  expect_identical(parsed[["dataset"]], "Personal Model")
 })
 
 test_that("unscoped DAX endpoints require explicit My Workspace mode", {
@@ -894,14 +894,14 @@ test_that("unscoped DAX endpoints require explicit My Workspace mode", {
     my_workspace = TRUE,
     token = "token"
   )
-  expect_identical(result$value, 1L)
+  expect_identical(result[["value"]], 1L)
 })
 
 test_that("DAX execution preserves JSON whole numbers outside 2^53", {
   local_mocked_bindings(
     .httr2_json = function(req, bigint_as_char, ...) {
       expect_true(bigint_as_char)
-      expect_equal(req$options$timeout_ms, 17000)
+      expect_equal(req[["options"]][["timeout_ms"]], 17000)
       list(
         results = list(list(
           tables = list(list(
@@ -924,10 +924,10 @@ test_that("DAX execution preserves JSON whole numbers outside 2^53", {
     timeout = 17
   )
 
-  expect_identical(result$positive, "9007199254740993")
-  expect_identical(result$negative, "-9007199254740993")
-  expect_identical(result$fixed_decimal, 123.45)
-  expect_identical(result$date, "2026-08-06T00:00:00")
+  expect_identical(result[["positive"]], "9007199254740993")
+  expect_identical(result[["negative"]], "-9007199254740993")
+  expect_identical(result[["fixed_decimal"]], 123.45)
+  expect_identical(result[["date"]], "2026-08-06T00:00:00")
 })
 
 test_that("Arrow DAX execution sends documented endpoint and request body", {
@@ -952,32 +952,32 @@ test_that("Arrow DAX execution sends documented endpoint and request body", {
       request_timeout
     ) {
       expect_match(
-        req$url,
+        req[["url"]],
         "/groups/workspace/datasets/dataset/executeDaxQueries$"
       )
       expect_true(idempotent)
       expect_equal(request_timeout, 17)
-      expect_identical(audience, .fabric_audience$power_bi)
+      expect_identical(audience, .fabric_audience[["power_bi"]])
       expect_equal(
-        req$headers$Accept,
+        req[["headers"]][["Accept"]],
         "application/vnd.apache.arrow.stream"
       )
-      expect_equal(req$body$data$query, "EVALUATE ROW(\"value\", 1)")
-      expect_equal(req$body$data$culture, "en-US")
-      expect_equal(req$body$data$queryTimeout, 60)
-      expect_equal(req$options$timeout_ms, 17000)
-      expect_true(req$body$data$executionMetrics)
-      expect_s3_class(req$body$data$roles, "AsIs")
+      expect_equal(req[["body"]][["data"]][["query"]], "EVALUATE ROW(\"value\", 1)")
+      expect_equal(req[["body"]][["data"]][["culture"]], "en-US")
+      expect_equal(req[["body"]][["data"]][["queryTimeout"]], 60)
+      expect_equal(req[["options"]][["timeout_ms"]], 17000)
+      expect_true(req[["body"]][["data"]][["executionMetrics"]])
+      expect_s3_class(req[["body"]][["data"]][["roles"]], "AsIs")
       encoded <- jsonlite::toJSON(
-        req$body$data,
-        auto_unbox = req$body$params$auto_unbox,
-        null = req$body$params$null
+        req[["body"]][["data"]],
+        auto_unbox = req[["body"]][["params"]][["auto_unbox"]],
+        null = req[["body"]][["params"]][["null"]]
       )
       expect_match(encoded, '"roles":\\["Sales"\\]')
       writeBin(payload, download_path)
       httr2::new_response(
         method = "POST",
-        url = req$url,
+        url = req[["url"]],
         status_code = 200L,
         headers = list(
           "content-type" = "application/vnd.apache.arrow.stream"
@@ -1002,7 +1002,7 @@ test_that("Arrow DAX execution sends documented endpoint and request body", {
     )
   )
 
-  expect_equal(result$x, bit64::as.integer64(1:3))
+  expect_equal(result[["x"]], bit64::as.integer64(1:3))
 })
 
 test_that("Arrow DAX parser handles LZ4 and Arrow C stream compatibility", {
@@ -1023,7 +1023,7 @@ test_that("Arrow DAX parser handles LZ4 and Arrow C stream compatibility", {
   expect_s3_class(stream, "nanoarrow_array_stream")
   reader <- arrow::as_record_batch_reader(stream)
   expect_equal(
-    as.data.frame(reader$read_table())$x,
+    as.data.frame(reader[["read_table"]]())[["x"]],
     bit64::as.integer64(1:3)
   )
 })
@@ -1031,11 +1031,11 @@ test_that("Arrow DAX parser handles LZ4 and Arrow C stream compatibility", {
 test_that("Arrow DAX parser decodes tables and streams native dictionaries", {
   skip_if_not_installed("arrow")
   skip_if_not_installed("nanoarrow")
-  name <- arrow::DictionaryArray$create(
+  name <- arrow::DictionaryArray[["create"]](
     c(0L, 1L, 2L),
     c("alpha", "beta", "gamma")
   )
-  amount <- arrow::DictionaryArray$create(
+  amount <- arrow::DictionaryArray[["create"]](
     c(0L, 1L, NA_integer_),
     c(10.5, 20)
   )
@@ -1043,18 +1043,18 @@ test_that("Arrow DAX parser decodes tables and streams native dictionaries", {
   path <- tempfile(fileext = ".arrows")
   on.exit(unlink(path), add = TRUE)
   arrow::write_ipc_stream(table, path)
-  payload <- readBin(path, "raw", n = file.info(path)$size)
+  payload <- readBin(path, "raw", n = file.info(path)[["size"]])
 
   result <- pbi_parse_dax_arrow_response(payload)
   stream <- pbi_parse_dax_arrow_response(payload, "arrow_stream")
-  streamed <- arrow::as_record_batch_reader(stream)$read_table()
+  streamed <- arrow::as_record_batch_reader(stream)[["read_table"]]()
   streamed <- suppressWarnings(as.data.frame(streamed))
 
-  expect_equal(result$name, c("alpha", "beta", "gamma"))
-  expect_equal(result$amount, c(10.5, 20, NA))
-  expect_equal(as.character(streamed$name), c("alpha", "beta", "gamma"))
+  expect_equal(result[["name"]], c("alpha", "beta", "gamma"))
+  expect_equal(result[["amount"]], c(10.5, 20, NA))
+  expect_equal(as.character(streamed[["name"]]), c("alpha", "beta", "gamma"))
   expect_equal(
-    as.numeric(as.character(streamed$amount)),
+    as.numeric(as.character(streamed[["amount"]])),
     c(10.5, 20, NA)
   )
 })
@@ -1068,14 +1068,14 @@ test_that("Arrow DAX tibbles preserve decimal values exactly", {
   path <- tempfile(fileext = ".arrows")
   on.exit(unlink(path), add = TRUE)
   arrow::write_ipc_stream(table, path)
-  payload <- readBin(path, "raw", n = file.info(path)$size)
+  payload <- readBin(path, "raw", n = file.info(path)[["size"]])
 
   result <- pbi_parse_dax_arrow_response(payload)
   stream <- pbi_parse_dax_arrow_response(payload, "arrow_stream")
-  streamed <- arrow::as_record_batch_reader(stream)$read_table()
+  streamed <- arrow::as_record_batch_reader(stream)[["read_table"]]()
 
-  expect_identical(result$currency, expected)
-  expect_s3_class(streamed$schema$fields[[1L]]$type, "Decimal128Type")
+  expect_identical(result[["currency"]], expected)
+  expect_s3_class(.fabric_arrow_member(streamed, "schema")[[1L]][["type"]], "Decimal128Type")
 })
 
 test_that("Arrow DAX decodes dictionary-encoded Variant chunks and null indices", {
@@ -1088,21 +1088,21 @@ test_that("Arrow DAX decodes dictionary-encoded Variant chunks and null indices"
     list(integer = nanoarrow::na_int32(), string = nanoarrow::na_string()),
     c(0L, 1L)
   )
-  encoded <- arrow::DictionaryArray$create(
-    arrow::Array$create(c(1L, 0L, NA_integer_, 1L)),
+  encoded <- arrow::DictionaryArray[["create"]](
+    arrow::Array[["create"]](c(1L, 0L, NA_integer_, 1L)),
     values
   )
-  column <- arrow::chunked_array(encoded$Slice(0L, 2L), encoded$Slice(2L, 2L))
-  table <- arrow::Table$create(variant = column)
+  column <- arrow::chunked_array(encoded[["Slice"]](0L, 2L), encoded[["Slice"]](2L, 2L))
+  table <- arrow::Table[["create"]](variant = column)
   path <- withr::local_tempfile(fileext = ".arrows")
   arrow::write_ipc_stream(table, path)
   result <- pbi_parse_dax_arrow_response(path)
   expect_identical(
-    vapply(result$variant, `[[`, character(1), "type"),
+    vapply(result[["variant"]], `[[`, character(1), "type"),
     c("string", "integer", "integer", "string")
   )
   expect_identical(
-    lapply(result$variant, `[[`, "value"),
+    lapply(result[["variant"]], `[[`, "value"),
     list("two", 42L, NA_integer_, "two")
   )
 })
@@ -1123,7 +1123,7 @@ test_that("Arrow DAX Variant covers every documented scalar branch exactly", {
     "9223372036854775807",
     "-42",
     "-9223372036854775808"
-  ))$cast(arrow::int64())
+  ))[["cast"]](arrow::int64())
   currency <- pbi_test_currency_array()
   children <- list(
     integer = integer,
@@ -1151,8 +1151,8 @@ test_that("Arrow DAX Variant covers every documented scalar branch exactly", {
     type_codes
   )
   variant <- arrow::chunked_array(
-    array$Slice(0L, 7L),
-    array$Slice(7L, length(type_ids) - 7L)
+    array[["Slice"]](0L, 7L),
+    array[["Slice"]](7L, length(type_ids) - 7L)
   )
   table <- arrow::arrow_table(variant = variant)
   path <- tempfile(fileext = ".arrows")
@@ -1161,44 +1161,44 @@ test_that("Arrow DAX Variant covers every documented scalar branch exactly", {
 
   result <- pbi_parse_dax_arrow_response(path)
 
-  expect_length(result$variant, length(type_ids))
+  expect_length(result[["variant"]], length(type_ids))
   expect_identical(
-    vapply(result$variant, `[[`, character(1), "type"),
+    vapply(result[["variant"]], `[[`, character(1), "type"),
     c(rep(type_names, 3L), "double", "double")
   )
   expect_identical(
-    vapply(result$variant, inherits, logical(1), "fabric_pbi_variant"),
+    vapply(result[["variant"]], inherits, logical(1), "fabric_pbi_variant"),
     rep(TRUE, length(type_ids))
   )
   expect_identical(
-    result$variant[[1L]]$value,
+    result[["variant"]][[1L]][["value"]],
     bit64::as.integer64("9223372036854775807")
   )
-  expect_identical(result$variant[[7L]]$value, bit64::as.integer64(-42))
-  expect_identical(result$variant[[13L]]$value, "-9223372036854775808")
-  expect_identical(result$variant[[2L]]$value, "123456789012345.6789")
-  expect_identical(result$variant[[8L]]$value, "-0.0100")
-  expect_identical(result$variant[[14L]]$value, NA_character_)
-  expect_identical(result$variant[[3L]]$value, TRUE)
-  expect_identical(result$variant[[9L]]$value, FALSE)
-  expect_identical(result$variant[[15L]]$value, NA)
+  expect_identical(result[["variant"]][[7L]][["value"]], bit64::as.integer64(-42))
+  expect_identical(result[["variant"]][[13L]][["value"]], "-9223372036854775808")
+  expect_identical(result[["variant"]][[2L]][["value"]], "123456789012345.6789")
+  expect_identical(result[["variant"]][[8L]][["value"]], "-0.0100")
+  expect_identical(result[["variant"]][[14L]][["value"]], NA_character_)
+  expect_identical(result[["variant"]][[3L]][["value"]], TRUE)
+  expect_identical(result[["variant"]][[9L]][["value"]], FALSE)
+  expect_identical(result[["variant"]][[15L]][["value"]], NA)
   expect_identical(
-    as.Date(result$variant[[4L]]$value, tz = "UTC"),
+    as.Date(result[["variant"]][[4L]][["value"]], tz = "UTC"),
     as.Date("1970-01-01")
   )
   expect_identical(
-    as.Date(result$variant[[10L]]$value, tz = "UTC"),
+    as.Date(result[["variant"]][[10L]][["value"]], tz = "UTC"),
     as.Date("2024-02-29")
   )
-  expect_identical(result$variant[[16L]]$value, as.POSIXct(NA, tz = "UTC"))
-  expect_identical(is.nan(result$variant[[5L]]$value), TRUE)
-  expect_identical(result$variant[[11L]]$value, Inf)
-  expect_identical(1 / result$variant[[17L]]$value, -Inf)
-  expect_identical(result$variant[[19L]]$value, -Inf)
-  expect_identical(result$variant[[20L]]$value, NA_real_)
-  expect_identical(result$variant[[6L]]$value, "")
-  expect_identical(result$variant[[12L]]$value, "caf\u00e9 \u6570\u636e")
-  expect_identical(result$variant[[18L]]$value, NA_character_)
+  expect_identical(result[["variant"]][[16L]][["value"]], as.POSIXct(NA, tz = "UTC"))
+  expect_identical(is.nan(result[["variant"]][[5L]][["value"]]), TRUE)
+  expect_identical(result[["variant"]][[11L]][["value"]], Inf)
+  expect_identical(1 / result[["variant"]][[17L]][["value"]], -Inf)
+  expect_identical(result[["variant"]][[19L]][["value"]], -Inf)
+  expect_identical(result[["variant"]][[20L]][["value"]], NA_real_)
+  expect_identical(result[["variant"]][[6L]][["value"]], "")
+  expect_identical(result[["variant"]][[12L]][["value"]], "caf\u00e9 \u6570\u636e")
+  expect_identical(result[["variant"]][[18L]][["value"]], NA_character_)
 })
 
 test_that("Arrow DAX Variant handles empty unions and unnamed branches", {
@@ -1234,18 +1234,18 @@ test_that("Arrow DAX Variant handles empty unions and unnamed branches", {
     variant = arrow::chunked_array(reused)
   ))
 
-  expect_length(empty_result$variant, 0L)
+  expect_length(empty_result[["variant"]], 0L)
   expect_identical(
-    vapply(unnamed_result$variant, `[[`, character(1), "type"),
+    vapply(unnamed_result[["variant"]], `[[`, character(1), "type"),
     c("integer", "string")
   )
   expect_identical(
-    unnamed_result$variant[[1L]]$value,
+    unnamed_result[["variant"]][[1L]][["value"]],
     bit64::as.integer64(7)
   )
-  expect_identical(unnamed_result$variant[[2L]]$value, "seven")
+  expect_identical(unnamed_result[["variant"]][[2L]][["value"]], "seven")
   expect_identical(
-    lapply(reused_result$variant, `[[`, "value"),
+    lapply(reused_result[["variant"]], `[[`, "value"),
     list(bit64::as.integer64(7), bit64::as.integer64(7))
   )
 })
@@ -1289,16 +1289,16 @@ test_that("Arrow DAX Variant rejects malformed dense-union layouts", {
     type_codes = 9L,
     as_arrow = FALSE
   )
-  malformed_schema$schema <- list(
+  malformed_schema[["schema"]] <- list(
     format = "+ud:bad",
-    children = malformed_schema$schema$children
+    children = malformed_schema[["schema"]][["children"]]
   )
 
   errors <- lapply(
     list(invalid_type, invalid_offset, decreasing, malformed_schema),
     function(value) {
       tryCatch(
-        pbi_dax_arrow_dense_union_array(value$array, value$schema),
+        pbi_dax_arrow_dense_union_array(value[["array"]], value[["schema"]]),
         error = identity
       )
     }
@@ -1338,16 +1338,16 @@ test_that("Arrow DAX tibbles decode Variant dense unions", {
 
   result <- pbi_parse_dax_arrow_response(jsonlite::base64_dec(encoded))
 
-  expect_equal(result$row, bit64::as.integer64(c(10, 20, 30, 40)))
-  expect_s3_class(result$variant[[1L]], "fabric_pbi_variant")
+  expect_equal(result[["row"]], bit64::as.integer64(c(10, 20, 30, 40)))
+  expect_s3_class(result[["variant"]][[1L]], "fabric_pbi_variant")
   expect_identical(
-    vapply(result$variant, `[[`, character(1), "type"),
+    vapply(result[["variant"]], `[[`, character(1), "type"),
     c("integer", "string", "logical", "integer")
   )
-  expect_equal(result$variant[[1L]]$value, bit64::as.integer64(1))
-  expect_identical(result$variant[[2L]]$value, "two")
-  expect_identical(result$variant[[3L]]$value, TRUE)
-  expect_true(is.na(result$variant[[4L]]$value))
+  expect_equal(result[["variant"]][[1L]][["value"]], bit64::as.integer64(1))
+  expect_identical(result[["variant"]][[2L]][["value"]], "two")
+  expect_identical(result[["variant"]][[3L]][["value"]], TRUE)
+  expect_true(is.na(result[["variant"]][[4L]][["value"]]))
 })
 
 test_that("Arrow DAX responses can be parsed from disk", {
@@ -1356,40 +1356,40 @@ test_that("Arrow DAX responses can be parsed from disk", {
   path <- tempfile(fileext = ".arrows")
   on.exit(unlink(path), add = TRUE)
   arrow::write_ipc_stream(
-    arrow::Table$create(data.frame(value = 1:3)),
+    arrow::Table[["create"]](data.frame(value = 1:3)),
     path
   )
 
   result <- pbi_parse_dax_arrow_response(path)
   stream <- pbi_parse_dax_arrow_response(path, "arrow_stream")
-  streamed <- arrow::as_record_batch_reader(stream)$read_table()
+  streamed <- arrow::as_record_batch_reader(stream)[["read_table"]]()
 
-  expect_equal(result$value, 1:3)
-  expect_equal(as.data.frame(streamed)$value, 1:3)
+  expect_equal(result[["value"]], 1:3)
+  expect_equal(as.data.frame(streamed)[["value"]], 1:3)
 })
 
 test_that("Arrow DAX stream remains file-backed without collecting its table", {
   skip_if_not_installed("arrow")
   skip_if_not_installed("nanoarrow")
-  payload <- arrow::BufferOutputStream$create()
-  writer <- arrow::RecordBatchStreamWriter$create(
+  payload <- arrow::BufferOutputStream[["create"]]()
+  writer <- arrow::RecordBatchStreamWriter[["create"]](
     payload,
     arrow::schema(value = arrow::int32())
   )
   for (index in seq_len(10L)) {
-    writer$write_batch(arrow::record_batch(
+    writer[["write_batch"]](arrow::record_batch(
       value = seq.int((index - 1L) * 100L + 1L, index * 100L)
     ))
   }
-  writer$close()
-  bytes <- payload$finish()$data()
+  writer[["close"]]()
+  bytes <- payload[["finish"]]()[["data"]]()
 
   local_mocked_bindings(
     .httr2_perform = function(req, download_path, ...) {
       writeBin(bytes, download_path)
       httr2::new_response(
         method = "POST",
-        url = req$url,
+        url = req[["url"]],
         status_code = 200L,
         headers = list(),
         body = raw(),
@@ -1408,30 +1408,30 @@ test_that("Arrow DAX stream remains file-backed without collecting its table", {
   resource <- attr(stream, "fabric_dax_resource")
 
   expect_s3_class(stream, "nanoarrow_array_stream")
-  expect_true(file.exists(resource$path))
-  expect_s3_class(resource$readers[[1L]], "RecordBatchReader")
+  expect_true(file.exists(resource[["path"]]))
+  expect_s3_class(resource[["readers"]][[1L]], "RecordBatchReader")
   # Retained Arrow values must not keep the staged file memory-mapped.
-  expect_identical(resource$buffers[[1L]]$supports_zero_copy(), FALSE)
+  expect_identical(resource[["buffers"]][[1L]][["supports_zero_copy"]](), FALSE)
   reader <- arrow::as_record_batch_reader(stream)
-  table <- reader$read_table()
+  table <- reader[["read_table"]]()
   expect_equal(nrow(table), 1000L)
-  if (is.function(reader$Close)) {
-    reader$Close()
+  if (is.function(reader[["Close"]])) {
+    reader[["Close"]]()
   } else {
     rm(reader)
     gc()
   }
-  expect_false(file.exists(resource$path))
-  expect_equal(as.data.frame(table)$value, seq_len(1000L))
+  expect_false(file.exists(resource[["path"]]))
+  expect_equal(as.data.frame(table)[["value"]], seq_len(1000L))
 })
 
 test_that("Arrow DAX rowsets share file ownership until the last release", {
   skip_if_not_installed("arrow")
   skip_if_not_installed("nanoarrow")
   bytes <- lapply(1:2, function(value) {
-    output <- arrow::BufferOutputStream$create()
+    output <- arrow::BufferOutputStream[["create"]]()
     arrow::write_ipc_stream(data.frame(value = value), output)
-    output$finish()$data()
+    output[["finish"]]()[["data"]]()
   })
   path <- withr::local_tempfile(fileext = ".arrows")
   writeBin(do.call(c, bytes), path)
@@ -1444,17 +1444,17 @@ test_that("Arrow DAX rowsets share file ownership until the last release", {
   nanoarrow::nanoarrow_pointer_release(streams[[1L]])
   expect_true(file.exists(path))
   reader <- arrow::as_record_batch_reader(streams[[2L]])
-  table <- reader$read_table()
-  expect_equal(as.data.frame(table)$value, 2L)
-  if (is.function(reader$Close)) {
-    reader$Close()
+  table <- reader[["read_table"]]()
+  expect_equal(as.data.frame(table)[["value"]], 2L)
+  if (is.function(reader[["Close"]])) {
+    reader[["Close"]]()
   } else {
     rm(reader)
     gc()
   }
   expect_false(file.exists(path))
-  expect_identical(resource$released, c(TRUE, TRUE))
-  expect_equal(as.data.frame(table)$value, 2L)
+  expect_identical(resource[["released"]], c(TRUE, TRUE))
+  expect_equal(as.data.frame(table)[["value"]], 2L)
 })
 
 test_that("Arrow DAX parser rejects error rowsets", {
@@ -1462,12 +1462,12 @@ test_that("Arrow DAX parser rejects error rowsets", {
   arrow_payload <- function(data, metadata = list()) {
     table <- arrow::arrow_table(data)
     if (length(metadata)) {
-      table <- table$ReplaceSchemaMetadata(metadata)
+      table <- .fabric_arrow_member(table, "ReplaceSchemaMetadata")(metadata)
     }
     path <- tempfile(fileext = ".arrows")
     on.exit(unlink(path), add = TRUE)
     arrow::write_ipc_stream(table, path)
-    readBin(path, "raw", n = file.info(path)$size)
+    readBin(path, "raw", n = file.info(path)[["size"]])
   }
   error_payload <- arrow_payload(
     data.frame(
@@ -1499,12 +1499,12 @@ test_that("Arrow DAX parser separates execution metrics from data", {
   arrow_payload <- function(data, metadata = list()) {
     table <- arrow::arrow_table(data)
     if (length(metadata)) {
-      table <- table$ReplaceSchemaMetadata(metadata)
+      table <- .fabric_arrow_member(table, "ReplaceSchemaMetadata")(metadata)
     }
     path <- tempfile(fileext = ".arrows")
     on.exit(unlink(path), add = TRUE)
     arrow::write_ipc_stream(table, path)
-    readBin(path, "raw", n = file.info(path)$size)
+    readBin(path, "raw", n = file.info(path)[["size"]])
   }
   payload <- c(
     arrow_payload(data.frame(value = 42L)),
@@ -1515,11 +1515,11 @@ test_that("Arrow DAX parser separates execution metrics from data", {
   )
 
   result <- pbi_parse_dax_arrow_response(payload)
-  expect_equal(result$value, 42L)
+  expect_equal(result[["value"]], 42L)
   metrics <- attr(result, "execution_metrics")
   expect_s3_class(metrics, "tbl_df")
-  expect_equal(metrics$durationMs, 12L)
-  expect_equal(metrics$rowsReturned, 1L)
+  expect_equal(metrics[["durationMs"]], 12L)
+  expect_equal(metrics[["rowsReturned"]], 1L)
 })
 
 test_that("Power BI collection paging follows offsets and next links", {
@@ -1530,7 +1530,7 @@ test_that("Power BI collection paging follows offsets and next links", {
   )
   local_mocked_bindings(
     .httr2_json = function(req, simplifyVector, ...) {
-      calls[[length(calls) + 1L]] <<- req$url
+      calls[[length(calls) + 1L]] <<- req[["url"]]
       responses[[length(calls)]]
     }
   )
@@ -1634,7 +1634,7 @@ test_that("Arrow DAX parser returns multiple data rowsets in order", {
     path <- tempfile(fileext = ".arrows")
     on.exit(unlink(path), add = TRUE)
     arrow::write_ipc_stream(arrow::arrow_table(data), path)
-    readBin(path, "raw", n = file.info(path)$size)
+    readBin(path, "raw", n = file.info(path)[["size"]])
   }
   payload <- c(
     arrow_payload(data.frame(first = 1:2)),
@@ -1646,16 +1646,16 @@ test_that("Arrow DAX parser returns multiple data rowsets in order", {
 
   expect_s3_class(result, "fabric_pbi_dax_rowsets")
   expect_length(result, 2L)
-  expect_equal(result[[1L]]$first, 1:2)
-  expect_equal(result[[2L]]$second, c("a", "b"))
+  expect_equal(result[[1L]][["first"]], 1:2)
+  expect_equal(result[[2L]][["second"]], c("a", "b"))
   expect_s3_class(streams, "fabric_pbi_dax_rowsets")
   expect_length(streams, 2L)
   expect_s3_class(streams[[1L]], "nanoarrow_array_stream")
   expect_s3_class(streams[[2L]], "nanoarrow_array_stream")
-  first <- arrow::as_record_batch_reader(streams[[1L]])$read_table()
-  second <- arrow::as_record_batch_reader(streams[[2L]])$read_table()
-  expect_equal(as.data.frame(first)$first, 1:2)
-  expect_equal(as.data.frame(second)$second, c("a", "b"))
+  first <- arrow::as_record_batch_reader(streams[[1L]])[["read_table"]]()
+  second <- arrow::as_record_batch_reader(streams[[2L]])[["read_table"]]()
+  expect_equal(as.data.frame(first)[["first"]], 1:2)
+  expect_equal(as.data.frame(second)[["second"]], c("a", "b"))
 })
 
 test_that("Power BI API bases accept explicit custom HTTPS origins", {
@@ -1695,16 +1695,16 @@ test_that("Power BI API bases accept explicit custom HTTPS origins", {
 test_that("ordinary Arrow int64 columns preserve the minimum and null", {
   skip_if_not_installed("arrow")
   exact <- c("-9223372036854775808", "9223372036854775807", NA_character_)
-  array <- arrow::as_arrow_array(exact)$cast(arrow::int64())
+  array <- arrow::as_arrow_array(exact)[["cast"]](arrow::int64())
   for (column in list(
     array,
     arrow::call_function("dictionary_encode", array)
   )) {
-    table <- arrow::Table$create(value = column)
+    table <- arrow::Table[["create"]](value = column)
     path <- tempfile(fileext = ".arrow")
     withr::defer(unlink(path))
     arrow::write_ipc_stream(table, path)
     decoded <- arrow::read_ipc_stream(path, as_data_frame = FALSE)
-    expect_identical(pbi_dax_arrow_tibble(decoded)$value, exact)
+    expect_identical(pbi_dax_arrow_tibble(decoded)[["value"]], exact)
   }
 })

@@ -52,7 +52,7 @@ test_that("KQL table discovery returns listing and schema metadata", {
     ))))
   )
   httr2::local_mocked_responses(function(req) {
-    command <- req$body$data$csl
+    command <- req[["body"]][["data"]][["csl"]]
     commands <<- c(commands, command)
     table <- if (identical(command, ".show tables")) listing else schema
     kusto_export_test_response(table)
@@ -69,15 +69,15 @@ test_that("KQL table discovery returns listing and schema metadata", {
   )
 
   expect_s3_class(tables, "tbl_df")
-  expect_equal(tables$name, c("Events", "Metrics"))
-  expect_equal(tables$database, rep("Telemetry", 2L))
-  expect_equal(tables$folder, c("Production", ""))
-  expect_equal(tables$description, c("Event stream", ""))
-  expect_equal(tables$columns[[1L]][[1L]]$Name, "id")
-  expect_equal(tables$columns[[2L]][[1L]]$Type, "System.Double")
-  expect_equal(tables$raw[[1L]]$TableName, "Events")
+  expect_equal(tables[["name"]], c("Events", "Metrics"))
+  expect_equal(tables[["database"]], rep("Telemetry", 2L))
+  expect_equal(tables[["folder"]], c("Production", ""))
+  expect_equal(tables[["description"]], c("Event stream", ""))
+  expect_equal(tables[["columns"]][[1L]][[1L]][["Name"]], "id")
+  expect_equal(tables[["columns"]][[2L]][[1L]][["Type"]], "System.Double")
+  expect_equal(tables[["raw"]][[1L]][["TableName"]], "Events")
   expect_equal(
-    tables$raw[[1L]]$DatabaseName,
+    tables[["raw"]][[1L]][["DatabaseName"]],
     "11111111-1111-4111-8111-111111111111"
   )
   expect_equal(
@@ -87,7 +87,7 @@ test_that("KQL table discovery returns listing and schema metadata", {
       ".show database ['Telemetry'] schema as json"
     )
   )
-  expect_equal(audiences, rep(.fabric_audience$kusto, 2L))
+  expect_equal(audiences, rep(.fabric_audience[["kusto"]], 2L))
 })
 
 test_that("KQL table discovery can skip detail and retain an empty shape", {
@@ -140,7 +140,7 @@ test_that("KQL schema discovery resolves Fabric database display names", {
     )
   )
   scoped <- internal
-  scoped$Databases[[1L]]$PrettyName <- NULL
+  scoped[["Databases"]][[1L]][["PrettyName"]] <- NULL
 
   expect_identical(
     kusto_database_schema_tables(
@@ -210,27 +210,27 @@ test_that("KQL table reader delegates a safely parameterized projection", {
 
   expect_identical(result, expected)
   expect_identical(
-    captured$parameters,
+    captured[["parameters"]],
     list(
       `_fabricqueryr_table` = hostile_table
     )
   )
-  expect_false(grepl(hostile_table, captured$query, fixed = TRUE))
+  expect_false(grepl(hostile_table, captured[["query"]], fixed = TRUE))
   expect_match(
-    captured$query,
+    captured[["query"]],
     "table(_fabricqueryr_table)",
     fixed = TRUE
   )
   expect_match(
-    captured$query,
+    captured[["query"]],
     "| project ['id'], ['display name']",
     fixed = TRUE
   )
-  expect_match(captured$query, "| take 25", fixed = TRUE)
-  expect_identical(captured$request_properties, list(servertimeout = "30s"))
-  expect_identical(captured$timeout, 900)
-  expect_true(captured$retain_raw_frames)
-  expect_identical(captured$token, "kusto-token")
+  expect_match(captured[["query"]], "| take 25", fixed = TRUE)
+  expect_identical(captured[["request_properties"]], list(servertimeout = "30s"))
+  expect_identical(captured[["timeout"]], 900)
+  expect_true(captured[["retain_raw_frames"]])
+  expect_identical(captured[["token"]], "kusto-token")
 
   fabric_kql_read_table(
     "https://cluster.kusto.fabric.microsoft.com",
@@ -238,8 +238,8 @@ test_that("KQL table reader delegates a safely parameterized projection", {
     database = "Telemetry",
     token = "kusto-token"
   )
-  expect_false(grepl("| project", captured$query, fixed = TRUE))
-  expect_false(grepl("| take", captured$query, fixed = TRUE))
+  expect_false(grepl("| project", captured[["query"]], fixed = TRUE))
+  expect_false(grepl("| take", captured[["query"]], fixed = TRUE))
 })
 
 test_that("KQL table reader validates projections and limits before querying", {
@@ -277,7 +277,7 @@ test_that("KQL database objects and listed tables reject conflicting database na
     id = "sales", type = "KQLDatabase", displayName = "Sales",
     query_service_uri = "https://alpha.kusto.fabric.microsoft.com"
   )
-  expect_identical(kusto_resolve_target(sales, " sales ")$database, "Sales")
+  expect_identical(kusto_resolve_target(sales, " sales ")[["database"]], "Sales")
   expect_error(kusto_resolve_target(sales, "Research"), class = "fabric_kql_target_conflict")
   row <- tibble::tibble(name = "Orders", database = "Research")
   expect_error(fabric_kql_read_table(sales, row), class = "fabric_kql_target_conflict")
@@ -289,10 +289,10 @@ test_that("a KQL listing distinguishes same-named databases and clusters", {
     displayName = "Telemetry", query_service_uri = "https://alpha.kusto.fabric.microsoft.com"
   )
   other <- db
-  other$id <- "22222222-2222-4222-8222-222222222222"
+  other[["id"]] <- "22222222-2222-4222-8222-222222222222"
   beta <- "https://beta.kusto.fabric.microsoft.com"
   httr2::local_mocked_responses(function(req) {
-    owner <- if (startsWith(req$url, beta)) other$id else "Telemetry"
+    owner <- if (startsWith(req[["url"]], beta)) other[["id"]] else "Telemetry"
     kusto_export_test_response(kusto_export_test_table(
       c(TableName = "String", DatabaseName = "String", Folder = "String", DocString = "String"),
       list(list("Events", owner, "", ""))
@@ -307,7 +307,7 @@ test_that("a KQL listing distinguishes same-named databases and clusters", {
     fabric_kql_read_table(beta, rows[1, ], "Telemetry"), class = "fabric_kql_target_conflict"
   )
   same <- db
-  same$query_service_uri <- "https://ALPHA.kusto.fabric.microsoft.com:443/v1/rest/query"
+  same[["query_service_uri"]] <- "https://ALPHA.kusto.fabric.microsoft.com:443/v1/rest/query"
   expect_identical(fabric_kql_read_table(same, rows[1, ]), "Events")
   selected <- as.list(rows[1, ])
   expect_identical(fabric_kql_read_table(same, selected), "Events")
@@ -315,11 +315,11 @@ test_that("a KQL listing distinguishes same-named databases and clusters", {
   expect_error(
     fabric_kql_read_table(beta, selected, "Telemetry"), class = "fabric_kql_target_conflict"
   )
-  same$query_service_uri <- beta
+  same[["query_service_uri"]] <- beta
   expect_error(fabric_kql_read_table(same, rows[2, ]), class = "fabric_kql_target_conflict")
-  same$id <- other$id
+  same[["id"]] <- other[["id"]]
   expect_identical(fabric_kql_read_table(same, rows[2, ]), "Events")
-  expect_identical(fabric_kql_read_table(other, first$name), "Events")
+  expect_identical(fabric_kql_read_table(other, first[["name"]]), "Events")
 })
 
 test_that("KQL targets normalize direct and discovered coordinates", {
@@ -328,17 +328,17 @@ test_that("KQL targets normalize direct and discovered coordinates", {
     "Telemetry"
   )
   expect_equal(
-    direct$url,
+    direct[["url"]],
     "https://cluster.kusto.fabric.microsoft.com/v2/rest/query"
   )
-  expect_equal(direct$database, "Telemetry")
+  expect_equal(direct[["database"]], "Telemetry")
 
   explicit_default_port <- kusto_resolve_target(
     "https://cluster.kusto.fabric.microsoft.com:443",
     "Telemetry"
   )
   expect_equal(
-    explicit_default_port$url,
+    explicit_default_port[["url"]],
     "https://cluster.kusto.fabric.microsoft.com:443/v2/rest/query"
   )
 
@@ -346,14 +346,14 @@ test_that("KQL targets normalize direct and discovered coordinates", {
     "https://cluster.kusto.fabric.microsoft.com/v1/rest/query",
     "Telemetry"
   )
-  expect_match(upgraded$url, "/v2/rest/query$", perl = TRUE)
+  expect_match(upgraded[["url"]], "/v2/rest/query$", perl = TRUE)
 
   complete_with_slash <- kusto_resolve_target(
     "https://cluster.kusto.fabric.microsoft.com/v2/rest/query/",
     "Telemetry"
   )
   expect_equal(
-    complete_with_slash$url,
+    complete_with_slash[["url"]],
     "https://cluster.kusto.fabric.microsoft.com/v2/rest/query"
   )
   upgraded_with_slash <- kusto_resolve_target(
@@ -361,7 +361,7 @@ test_that("KQL targets normalize direct and discovered coordinates", {
     "Telemetry"
   )
   expect_equal(
-    upgraded_with_slash$url,
+    upgraded_with_slash[["url"]],
     "https://cluster.kusto.fabric.microsoft.com/v2/rest/query"
   )
 
@@ -371,8 +371,8 @@ test_that("KQL targets normalize direct and discovered coordinates", {
     displayName = "Events",
     query_service_uri = "https://cluster.kusto.fabric.microsoft.com"
   ))
-  expect_equal(discovered$database, "Events")
-  expect_match(discovered$url, "/v2/rest/query$", perl = TRUE)
+  expect_equal(discovered[["database"]], "Events")
+  expect_match(discovered[["url"]], "/v2/rest/query$", perl = TRUE)
 
   expect_error(
     kusto_resolve_target(list(
@@ -408,7 +408,7 @@ test_that("KQL targets normalize direct and discovered coordinates", {
     kusto_resolve_target(
       "https://trusted.example",
       "Events"
-    )$url,
+    )[["url"]],
     "https://trusted.example/v2/rest/query"
   )
   expect_error(
@@ -432,13 +432,13 @@ test_that("KQL parameter values are encoded without query interpolation", {
     values = c("A", "B")
   ))
 
-  expect_equal(encoded$text, "safe ' value; --")
-  expect_equal(encoded$count, "9007199254740993")
-  expect_equal(encoded$enabled, "true")
-  expect_equal(encoded$at, "datetime(2026-07-24T12:30:00.0000000Z)")
-  expect_equal(encoded$day, "datetime(2026-07-24)")
-  expect_equal(encoded$elapsed, "timespan(90s)")
-  expect_equal(encoded$values, 'dynamic(["A","B"])')
+  expect_equal(encoded[["text"]], "safe ' value; --")
+  expect_equal(encoded[["count"]], "9007199254740993")
+  expect_equal(encoded[["enabled"]], "true")
+  expect_equal(encoded[["at"]], "datetime(2026-07-24T12:30:00.0000000Z)")
+  expect_equal(encoded[["day"]], "datetime(2026-07-24)")
+  expect_equal(encoded[["elapsed"]], "timespan(90s)")
+  expect_equal(encoded[["values"]], 'dynamic(["A","B"])')
   expect_equal(kusto_encode_parameter(character()), "dynamic([])")
   expect_equal(kusto_encode_parameter(list()), "dynamic([])")
   expect_equal(
@@ -543,7 +543,7 @@ test_that("KQL scalar parameters retain signed zero and ordinary integer spellin
     )
   )
   expect_identical(
-    writeBin(as.numeric(encoded$negative), raw(), size = 8L),
+    writeBin(as.numeric(encoded[["negative"]]), raw(), size = 8L),
     writeBin(negative_zero, raw(), size = 8L)
   )
 })
@@ -568,26 +568,26 @@ test_that("KQL timespan parameters retain fixed notation for small durations", {
 })
 
 test_that("KQL dynamic numbers retain the same exact values as scalar parameters", {
-  smallest <- .Machine$double.xmin * .Machine$double.eps
+  smallest <- .Machine[["double.xmin"]] * .Machine[["double.eps"]]
   positive <- c(
     0,
     smallest,
     2 * smallest,
-    .Machine$double.xmin - smallest,
-    .Machine$double.xmin,
-    .Machine$double.xmin + smallest,
+    .Machine[["double.xmin"]] - smallest,
+    .Machine[["double.xmin"]],
+    .Machine[["double.xmin"]] + smallest,
     1e-200,
-    .Machine$double.eps,
-    1 - .Machine$double.eps / 2,
+    .Machine[["double.eps"]],
+    1 - .Machine[["double.eps"]] / 2,
     1,
-    1 + .Machine$double.eps,
+    1 + .Machine[["double.eps"]],
     pi,
-    pi + 2 * .Machine$double.eps,
+    pi + 2 * .Machine[["double.eps"]],
     2^53 - 1,
     2^53,
     2^53 + 2,
     1e200,
-    .Machine$double.xmax
+    .Machine[["double.xmax"]]
   )
   values <- c(positive, -positive[-1L])
   withr::local_options(digits = 3L, OutDec = ",", scipen = 999L)
@@ -611,10 +611,10 @@ test_that("KQL dynamic numbers round trip across binary exponents", {
   powers <- 2^seq.int(-1074L, 1023L, by = 37L)
   mantissas <- c(
     1,
-    1 + .Machine$double.eps,
+    1 + .Machine[["double.eps"]],
     1.25,
     pi / 2,
-    2 - .Machine$double.eps
+    2 - .Machine[["double.eps"]]
   )
   positive <- as.vector(outer(mantissas, powers))
   values <- c(positive, -positive)
@@ -629,10 +629,10 @@ test_that("KQL dynamic objects retain nested numeric values and types", {
   values <- list(
     scalar = pi,
     nested = list(
-      adjacent = c(1 - .Machine$double.eps / 2, 1 + .Machine$double.eps),
+      adjacent = c(1 - .Machine[["double.eps"]] / 2, 1 + .Machine[["double.eps"]]),
       limits = list(
-        small = .Machine$double.xmin * .Machine$double.eps,
-        large = .Machine$double.xmax
+        small = .Machine[["double.xmin"]] * .Machine[["double.eps"]],
+        large = .Machine[["double.xmax"]]
       )
     ),
     rows = data.frame(value = c(pi, -pi), enabled = c(TRUE, FALSE)),
@@ -682,7 +682,7 @@ test_that("KQL exact integer parameters retain integer64 dispatch", {
   decoded <- jsonlite::fromJSON(json, bigint_as_char = TRUE)
 
   expect_identical(encoded, text)
-  expect_identical(decoded$ids, text)
+  expect_identical(decoded[["ids"]], text)
   expect_identical(kusto_encode_parameter(NaN), "real(nan)")
   expect_identical(kusto_encode_parameter(Inf), "real(+inf)")
   expect_identical(kusto_encode_parameter(-Inf), "real(-inf)")
@@ -709,7 +709,7 @@ test_that("KQL request properties retain exact dynamic numeric parameters", {
       kusto_test_completion()
     ))
   })
-  values <- c(pi, 1 + .Machine$double.eps, .Machine$double.xmin, 2^53 + 2)
+  values <- c(pi, 1 + .Machine[["double.eps"]], .Machine[["double.xmin"]], 2^53 + 2)
 
   result <- fabric_kql_query(
     "https://cluster.kusto.fabric.microsoft.com",
@@ -718,11 +718,11 @@ test_that("KQL request properties retain exact dynamic numeric parameters", {
     parameters = list(values = values),
     token = "kusto-token"
   )
-  properties <- jsonlite::fromJSON(captured$body$data$properties)
-  literal <- properties$Parameters$values
+  properties <- jsonlite::fromJSON(captured[["body"]][["data"]][["properties"]])
+  literal <- properties[["Parameters"]][["values"]]
   json <- substr(literal, 9L, nchar(literal) - 1L)
 
-  expect_identical(result$value, 1L)
+  expect_identical(result[["value"]], 1L)
   expect_identical(jsonlite::fromJSON(json), values)
 })
 
@@ -775,7 +775,7 @@ test_that("fabric_kql_query sends a read-only v2 request with Kusto auth", {
   )
   httr2::local_mocked_responses(function(req) {
     captured <<- req
-    kusto_test_response(response, url = req$url)
+    kusto_test_response(response, url = req[["url"]])
   })
 
   audiences <- character()
@@ -795,35 +795,35 @@ test_that("fabric_kql_query sends a read-only v2 request with Kusto auth", {
     }
   )
 
-  expect_equal(result$value, 42L)
+  expect_equal(result[["value"]], 42L)
   expect_equal(audiences, "https://api.kusto.windows.net/.default")
   expect_equal(
-    captured$url,
+    captured[["url"]],
     "https://cluster.kusto.fabric.microsoft.com/v2/rest/query"
   )
-  expect_equal(captured$headers[["x-ms-readonly"]], "true")
-  expect_equal(captured$options$timeout_ms, 900000)
-  expect_equal(captured$body$data$db, "Events")
-  expect_match(captured$body$data$csl, "query_parameters", fixed = TRUE)
+  expect_equal(captured[["headers"]][["x-ms-readonly"]], "true")
+  expect_equal(captured[["options"]][["timeout_ms"]], 900000)
+  expect_equal(captured[["body"]][["data"]][["db"]], "Events")
+  expect_match(captured[["body"]][["data"]][["csl"]], "query_parameters", fixed = TRUE)
   properties <- jsonlite::fromJSON(
-    captured$body$data$properties,
+    captured[["body"]][["data"]][["properties"]],
     simplifyVector = FALSE
   )
   expect_equal(
-    properties$Parameters$input,
+    properties[["Parameters"]][["input"]],
     "not interpolated ' ; --"
   )
   expect_equal(
-    properties$Options$servertimeout,
+    properties[["Options"]][["servertimeout"]],
     "30s"
   )
   expect_match(
-    properties$ClientRequestId,
+    properties[["ClientRequestId"]],
     "^fabricQueryR\\.Query;"
   )
   expect_equal(
-    properties$ClientRequestId,
-    captured$headers[["x-ms-client-request-id"]]
+    properties[["ClientRequestId"]],
+    captured[["headers"]][["x-ms-client-request-id"]]
   )
 })
 
@@ -861,30 +861,30 @@ test_that("Kusto v2 type metadata produces stable R columns", {
   result <- kusto_parse_response(frames)
 
   expect_s3_class(result, "tbl_df")
-  expect_equal(result$flag, c(TRUE, NA))
-  expect_s3_class(result$at, "POSIXct")
+  expect_equal(result[["flag"]], c(TRUE, NA))
+  expect_s3_class(result[["at"]], "POSIXct")
   expect_equal(
-    as.numeric(result$at[[1L]]),
+    as.numeric(result[["at"]][[1L]]),
     as.numeric(as.POSIXct("2026-07-24 12:30:01.125", tz = "UTC")),
     tolerance = 1e-6
   )
-  expect_identical(result$amount, c("12.50", NA_character_))
-  expect_equal(result$payload[[1L]]$a, 1L)
-  expect_null(result$payload[[2L]])
+  expect_identical(result[["amount"]], c("12.50", NA_character_))
+  expect_equal(result[["payload"]][[1L]][["a"]], 1L)
+  expect_null(result[["payload"]][[2L]])
   expect_equal(
-    result$id[[1L]],
+    result[["id"]][[1L]],
     "74be27de-1e4e-49d9-b579-fe0b331d3642"
   )
-  expect_equal(result$small, c(7L, NA_integer_))
-  expect_s3_class(result$big, "integer64")
-  expect_equal(as.character(result$big), c("9007199254740993", NA))
-  expect_equal(result$ratio, c(1.5, NA))
-  expect_equal(result$text, c("hello", NA))
-  expect_s3_class(result$elapsed, "difftime")
-  expect_equal(as.numeric(result$elapsed, units = "secs"), c(93784.5, NA))
-  expect_null(names(result$elapsed))
+  expect_equal(result[["small"]], c(7L, NA_integer_))
+  expect_s3_class(result[["big"]], "integer64")
+  expect_equal(as.character(result[["big"]]), c("9007199254740993", NA))
+  expect_equal(result[["ratio"]], c(1.5, NA))
+  expect_equal(result[["text"]], c("hello", NA))
+  expect_s3_class(result[["elapsed"]], "difftime")
+  expect_equal(as.numeric(result[["elapsed"]], units = "secs"), c(93784.5, NA))
+  expect_null(names(result[["elapsed"]]))
   expect_equal(
-    attr(result, "kusto_schema")$type,
+    attr(result, "kusto_schema")[["type"]],
     c(
       "bool",
       "datetime",
@@ -916,7 +916,7 @@ test_that("KQL keeps decimal digits and scale in complete and progressive tables
   )
   httr2::local_mocked_responses(function(req) {
     httr2::response(
-      200L, url = req$url,
+      200L, url = req[["url"]],
       headers = list("content-type" = "application/json"), body = charToRaw(json)
     )
   })
@@ -925,10 +925,10 @@ test_that("KQL keeps decimal digits and scale in complete and progressive tables
     query = "Sales; Rates", database = "Events", token = "token"
   )
   expect_identical(
-    result$Sales$amount, c("123456789012345.678901234", "2.00", NA_character_)
+    result[["Sales"]][["amount"]], c("123456789012345.678901234", "2.00", NA_character_)
   )
-  expect_identical(result$Sales$ratio, c(1.25, 0.5, 0))
-  expect_identical(result$Rates$rate, c("1.2300", "1.00e-5"))
+  expect_identical(result[["Sales"]][["ratio"]], c(1.25, 0.5, 0))
+  expect_identical(result[["Rates"]][["rate"]], c("1.2300", "1.00e-5"))
 })
 
 test_that("Kusto decimal columns preserve exact lexical values", {
@@ -965,7 +965,7 @@ test_that("KQL checks integer digits before rounding in complete and progressive
       '{"FrameType":"DataSetCompletion","HasErrors":false,"Cancelled":false}]'
     )
     httr2::response(
-      200L, url = req$url, headers = list("content-type" = "application/json"),
+      200L, url = req[["url"]], headers = list("content-type" = "application/json"),
       body = charToRaw(body)
     )
   })
@@ -973,8 +973,8 @@ test_that("KQL checks integer digits before rounding in complete and progressive
     "https://cluster.kusto.fabric.microsoft.com", "Events; More", database = "db", token = "test"
   )
   result <- query()
-  expect_identical(as.character(result$Events$id), c("9007199254740993", NA_character_))
-  expect_identical(as.character(result$More$id), c("9223372036854775807", "-12"))
+  expect_identical(as.character(result[["Events"]][["id"]]), c("9007199254740993", NA_character_))
+  expect_identical(as.character(result[["More"]][["id"]]), c("9223372036854775807", "-12"))
   invalid <- c("1234567890123456789.5", "1.999999999999999999", "1e-500", "-9223372036854775809")
   for (token in invalid) {
     expect_error(query(), class = "fabric_kql_protocol_error")
@@ -983,7 +983,7 @@ test_that("KQL checks integer digits before rounding in complete and progressive
 
 test_that("Kusto integer columns reject fractional values before conversion", {
   for (type in c("int", "long")) {
-    for (bad in list(1.9, "42.7", 1 + .Machine$double.eps, Inf, NaN, TRUE)) {
+    for (bad in list(1.9, "42.7", 1 + .Machine[["double.eps"]], Inf, NaN, TRUE)) {
       expect_error(kusto_convert_column(list(bad), type), class = "fabric_kql_protocol_error")
     }
   }
@@ -1100,12 +1100,12 @@ test_that("multiple and progressive Kusto primary tables are assembled", {
 
   expect_s3_class(result, "fabric_kql_tables")
   expect_named(result, c("First", "Second"))
-  expect_equal(result$First$value, 3L)
-  expect_equal(result$Second$label, "done")
-  frames[[3L]]$FieldCount <- NULL
-  frames[[4L]]$FieldCount <- NULL
+  expect_equal(result[["First"]][["value"]], 3L)
+  expect_equal(result[["Second"]][["label"]], "done")
+  frames[[3L]][["FieldCount"]] <- NULL
+  frames[[4L]][["FieldCount"]] <- NULL
   expect_equal(kusto_parse_response(frames), result)
-  frames[[3L]]$Rows <- list(list(1L, 2L))
+  frames[[3L]][["Rows"]] <- list(list(1L, 2L))
   error <- rlang::catch_cnd(kusto_parse_response(frames))
   expect_s3_class(error, "fabric_kql_protocol_error")
   expect_match(conditionMessage(error), "row width")
@@ -1145,7 +1145,7 @@ test_that("Kusto completion, cancellation, malformed, and HTTP errors fail", {
     kusto_test_response(
       list(error = list(code = "BadRequest", message = "invalid KQL")),
       status = 400L,
-      url = req$url
+      url = req[["url"]]
     )
   })
   expect_error(
@@ -1201,24 +1201,24 @@ test_that("Kusto results retain auxiliary frames and correlation metadata", {
     )
   )
 
-  expect_identical(result$value, 42L)
+  expect_identical(result[["value"]], 42L)
   expect_identical(
-    attr(result, "kusto_auxiliary_tables")$QueryProperties$Key,
+    attr(result, "kusto_auxiliary_tables")[["QueryProperties"]][["Key"]],
     "best_effort_warning"
   )
   expect_identical(
-    attr(result, "kusto_completion")$Warnings[[1L]],
+    attr(result, "kusto_completion")[["Warnings"]][[1L]],
     "Some shards were unavailable"
   )
   expect_identical(attr(result, "kusto_request_id"), "request-id")
   expect_identical(attr(result, "kusto_activity_id"), "activity-id")
   expect_identical(attr(result, "kusto_raw_frames"), frames)
   headers <- attr(result, "kusto_response_headers")
-  expect_identical(headers$`x-ms-request-id`, "request-id")
-  expect_identical(headers$Authorization, "<redacted>")
-  expect_identical(headers$`Set-Cookie`, "<redacted>")
-  expect_match(headers$`x-custom-detail`, "<redacted>", fixed = TRUE)
-  expect_false(grepl("custom-secret", headers$`x-custom-detail`, fixed = TRUE))
+  expect_identical(headers[["x-ms-request-id"]], "request-id")
+  expect_identical(headers[["Authorization"]], "<redacted>")
+  expect_identical(headers[["Set-Cookie"]], "<redacted>")
+  expect_match(headers[["x-custom-detail"]], "<redacted>", fixed = TRUE)
+  expect_false(grepl("custom-secret", headers[["x-custom-detail"]], fixed = TRUE))
   expect_null(attr(kusto_parse_response(frames), "kusto_raw_frames"))
 })
 
@@ -1259,7 +1259,7 @@ test_that("inline Kusto errors are separated from data before conversion", {
           )
         )
       } else {
-        table$Rows <- rows
+        table[["Rows"]] <- rows
         frames <- c(frames, list(table))
       }
       frames <- c(frames, list(kusto_test_completion(TRUE)))
@@ -1268,9 +1268,9 @@ test_that("inline Kusto errors are separated from data before conversion", {
         retain_raw_frames = TRUE
       ))
       expect_s3_class(error, "fabric_kql_partial_error")
-      expect_identical(error$partial_data$value1, 1L)
-      expect_identical(error$completion$OneApiErrors, errors)
-      expect_identical(error$raw_frames, frames)
+      expect_identical(error[["partial_data"]][["value1"]], 1L)
+      expect_identical(error[["completion"]][["OneApiErrors"]], errors)
+      expect_identical(error[["raw_frames"]], frames)
     }
   }
 })
@@ -1309,21 +1309,21 @@ test_that("Kusto partial failures retain returned data and diagnostics", {
   ))
 
   expect_s3_class(error, "fabric_kql_partial_error")
-  expect_identical(error$partial_data$value, 42L)
-  expect_null(error$raw_frames)
-  expect_identical(error$request_id, "request-id")
-  expect_identical(error$activity_id, "activity-id")
-  error_headers <- attr(error$partial_data, "kusto_response_headers")
-  expect_identical(error_headers$`x-ms-request-id`, "request-id")
-  expect_identical(error_headers$Authorization, "<redacted>")
-  expect_identical(error_headers$`Set-Cookie`, "<redacted>")
+  expect_identical(error[["partial_data"]][["value"]], 42L)
+  expect_null(error[["raw_frames"]])
+  expect_identical(error[["request_id"]], "request-id")
+  expect_identical(error[["activity_id"]], "activity-id")
+  error_headers <- attr(error[["partial_data"]], "kusto_response_headers")
+  expect_identical(error_headers[["x-ms-request-id"]], "request-id")
+  expect_identical(error_headers[["Authorization"]], "<redacted>")
+  expect_identical(error_headers[["Set-Cookie"]], "<redacted>")
   expect_false(grepl(
     "partial-custom-secret",
-    error_headers$`x-custom-detail`,
+    error_headers[["x-custom-detail"]],
     fixed = TRUE
   ))
   expect_s3_class(retained_error, "fabric_kql_partial_error")
-  expect_identical(retained_error$raw_frames, frames)
+  expect_identical(retained_error[["raw_frames"]], frames)
 })
 
 test_that("Kusto v2 parser rejects malformed envelopes and rows", {
@@ -1356,7 +1356,7 @@ test_that("Kusto v2 parser rejects malformed envelopes and rows", {
     fixed = TRUE
   )
   missing_has_errors <- completion
-  missing_has_errors$HasErrors <- NULL
+  missing_has_errors[["HasErrors"]] <- NULL
   expect_error(
     kusto_parse_response(list(header, table, missing_has_errors)),
     "HasErrors must be true or false",
@@ -1364,14 +1364,14 @@ test_that("Kusto v2 parser rejects malformed envelopes and rows", {
   )
 
   long_row <- table
-  long_row$Rows <- list(list(1L, "one", "extra"))
+  long_row[["Rows"]] <- list(list(1L, "one", "extra"))
   expect_error(
     kusto_parse_response(list(header, long_row, completion)),
     "row width must equal the declared 2 columns",
     fixed = TRUE
   )
   short_row <- table
-  short_row$Rows <- list(list(1L))
+  short_row[["Rows"]] <- list(list(1L))
   expect_error(
     kusto_parse_response(list(header, short_row, completion)),
     "row width must equal the declared 2 columns",
@@ -1407,15 +1407,15 @@ test_that("Kusto v2 parser validates progressive transitions", {
   completion <- kusto_test_completion()
 
   named <- fragment
-  named$Rows <- list(list(value = 1L))
+  named[["Rows"]] <- list(list(value = 1L))
   expect_error(
     kusto_parse_response(list(header, table_header, named, table_completion, completion)),
     "each row must be an array"
   )
   table <- table_header
-  table$FrameType <- "DataTable"
-  table$Columns[[2L]] <- list(ColumnName = "second", ColumnType = "int")
-  table$Rows <- list(list(second = 2L, value = 1L))
+  table[["FrameType"]] <- "DataTable"
+  table[["Columns"]][[2L]] <- list(ColumnName = "second", ColumnType = "int")
+  table[["Rows"]] <- list(list(second = 2L, value = 1L))
   expect_error(kusto_parse_response(list(header, table, completion)), "each row must be an array")
 
   inferred <- lapply(
@@ -1424,7 +1424,7 @@ test_that("Kusto v2 parser validates progressive transitions", {
     function(frame) frame[setdiff(names(frame), "FrameType")]
   )
   result <- kusto_parse_response(inferred, retain_raw_frames = TRUE)
-  expect_identical(result$value, 1L)
+  expect_identical(result[["value"]], 1L)
   expect_identical(attr(result, "kusto_raw_frames"), inferred)
   for (unknown in list("FutureTable", NA_character_, 1L, NULL)) {
     bad <- list(FrameType = unknown, Rows = list(list(42L)))
@@ -1435,7 +1435,7 @@ test_that("Kusto v2 parser validates progressive transitions", {
   }
 
   wrong_fields <- fragment
-  wrong_fields$FieldCount <- 2L
+  wrong_fields[["FieldCount"]] <- 2L
   expect_error(
     kusto_parse_response(list(
       header,
@@ -1448,7 +1448,7 @@ test_that("Kusto v2 parser validates progressive transitions", {
     fixed = TRUE
   )
   bad_operation <- fragment
-  bad_operation$TableFragmentType <- "DataMerge"
+  bad_operation[["TableFragmentType"]] <- "DataMerge"
   expect_error(
     kusto_parse_response(list(
       header,
@@ -1466,7 +1466,7 @@ test_that("Kusto v2 parser validates progressive transitions", {
     fixed = TRUE
   )
   wrong_rows <- table_completion
-  wrong_rows$RowCount <- 2L
+  wrong_rows[["RowCount"]] <- 2L
   expect_error(
     kusto_parse_response(list(
       header,

@@ -10,13 +10,13 @@ test_that("CSV shortcut transforms materialize the expected live Delta rows", {
   fabric_test_use_delta_runtime()
   token <- fabric_test_token_provider()
   fixture <- fabric_test_manifest_item(manifest, "TestLakehouse")
-  item <- fabric_item(manifest$workspace_id, fixture$id, token = token)
+  item <- fabric_item(manifest[["workspace_id"]], fixture[["id"]], token = token)
   name <- paste0(
     "fabricqueryr_csv_transform_",
     gsub("-", "_", .fabric_lakehouse_staging_id())
   )
   source <- paste0("Files/", name)
-  parent <- paste0("Tables/", fixture$schema)
+  parent <- paste0("Tables/", fixture[["schema"]])
   on.exit(
     {
       try(
@@ -31,7 +31,7 @@ test_that("CSV shortcut transforms materialize the expected live Delta rows", {
       )
       try(
         fabric_onelake_delete(
-          manifest$workspace_id,
+          manifest[["workspace_id"]],
           item,
           source,
           recursive = TRUE,
@@ -44,7 +44,7 @@ test_that("CSV shortcut transforms materialize the expected live Delta rows", {
     add = TRUE
   )
   fabric_onelake_upload(
-    manifest$workspace_id,
+    manifest[["workspace_id"]],
     item,
     paste0(source, "/part.csv"),
     source = charToRaw(enc2utf8("id;label\n1;caf\u00e9\n2;two\n")),
@@ -71,12 +71,12 @@ test_that("CSV shortcut transforms materialize the expected live Delta rows", {
     token = token
   )
   result <- fabric_operation_result(operation, timeout = 300)
-  if (!identical(result$value$value[[1L]]$status, "Succeeded")) {
-    stop(jsonlite::toJSON(result$value$value[[1L]]$error, auto_unbox = TRUE))
+  if (!identical(result[["value"]][["value"]][[1L]][["status"]], "Succeeded")) {
+    stop(jsonlite::toJSON(result[["value"]][["value"]][[1L]][["error"]], auto_unbox = TRUE))
   }
-  expect_identical(result$value$value[[1L]]$status, "Succeeded")
+  expect_identical(result[["value"]][["value"]][[1L]][["status"]], "Succeeded")
   observed <- fabric_onelake_shortcut_get(item, parent, name, token = token)
-  expect_identical(observed$raw[[1L]]$transform, transform)
+  expect_identical(observed[["raw"]][[1L]][["transform"]], transform)
   rows <- fabric_test_eventually(
     function() {
       value <- fabric_lakehouse_read_table(
@@ -88,13 +88,13 @@ test_that("CSV shortcut transforms materialize the expected live Delta rows", {
       if (nrow(value) != 2L) {
         return(NULL)
       }
-      value[order(value$id), ]
+      value[order(value[["id"]]), ]
     },
     attempts = 120L,
     delay = 5
   )
-  expect_equal(as.integer(rows$id), 1:2)
-  expect_identical(rows$label, c("caf\u00e9", "two"))
+  expect_equal(as.integer(rows[["id"]]), 1:2)
+  expect_identical(rows[["label"]], c("caf\u00e9", "two"))
 })
 
 for (provider in c(
@@ -111,10 +111,10 @@ for (provider in c(
     test_that(paste("external shortcut validates", provider, "data"), {
       manifest <- fabric_test_manifest()
       fixture <- fabric_test_external_shortcut(provider)
-      parent <- fixture$parentPath %||% "Files"
+      parent <- fixture[["parentPath"]] %||% "Files"
       token <- fabric_test_token_provider()
       lakehouse <- fabric_test_manifest_item(manifest, "TestLakehouse")
-      item <- fabric_item(manifest$workspace_id, lakehouse$id, token = token)
+      item <- fabric_item(manifest[["workspace_id"]], lakehouse[["id"]], token = token)
       name <- paste0("fabricqueryr_external_", .fabric_lakehouse_staging_id())
       on.exit(
         try(
@@ -133,39 +133,39 @@ for (provider in c(
         item,
         parent,
         name,
-        target = fixture$target,
+        target = fixture[["target"]],
         token = token
       )
       observed <- fabric_onelake_shortcut_get(item, parent, name, token = token)
       expect_identical(
-        .fabric_shortcut_raw_target(observed$raw[[1L]]$target),
-        fixture$target
+        .fabric_shortcut_raw_target(observed[["raw"]][[1L]][["target"]]),
+        fixture[["target"]]
       )
-      if (identical(fixture$validation, "table")) {
+      if (identical(fixture[["validation"]], "table")) {
         fabric_test_use_delta_runtime()
         rows <- fabric_test_eventually(function() {
           fabric_lakehouse_read_table(
             item,
             name,
             schema = basename(parent),
-            columns = unlist(fixture$columns),
+            columns = unlist(fixture[["columns"]]),
             token = token,
             verbose = FALSE
           )
         })
         expected <- jsonlite::fromJSON(jsonlite::toJSON(
-          fixture$expectedRows,
+          fixture[["expectedRows"]],
           auto_unbox = TRUE
         ))
         expect_equal(as.data.frame(rows), expected, ignore_attr = TRUE)
       } else {
         bytes <- fabric_onelake_download(
-          manifest$workspace_id,
+          manifest[["workspace_id"]],
           item,
-          paste(parent, name, fixture$file, sep = "/"),
+          paste(parent, name, fixture[["file"]], sep = "/"),
           token = token
         )
-        expect_identical(bytes, charToRaw(enc2utf8(fixture$expectedText)))
+        expect_identical(bytes, charToRaw(enc2utf8(fixture[["expectedText"]])))
       }
     })
   })

@@ -1,7 +1,7 @@
 test_that("catalog enrichment cannot overwrite a contradictory workspace", {
   entry <- lakehouse_table_test_item()
-  entry$hierarchy <- list(workspace = list(id = toupper(entry$workspaceId), displayName = "Team"))
-  expect_identical(.fabric_catalog_entry(entry, "list")$workspaceId, toupper(entry$workspaceId))
+  entry[["hierarchy"]] <- list(workspace = list(id = toupper(entry[["workspaceId"]]), displayName = "Team"))
+  expect_identical(.fabric_catalog_entry(entry, "list")[["workspaceId"]], toupper(entry[["workspaceId"]]))
   for (field in c("workspaceId", "workspace_id")) {
     wrong <- entry
     wrong[[field]] <- lakehouse_table_test_operation
@@ -25,7 +25,7 @@ test_that("shortcut responses respect the requested path and name policy", {
   reply <- shortcut_test_onelake_record(name = "orders_1")
   expect_error(get_shortcut(), class = "fabric_shortcut_protocol_error")
   expect_error(create("Abort"), class = "fabric_shortcut_protocol_error")
-  expect_identical(create("GenerateUniqueName")$name, "orders_1")
+  expect_identical(create("GenerateUniqueName")[["name"]], "orders_1")
 })
 
 test_that("discovery cannot substitute a similarly prefixed field for an ID or endpoint", {
@@ -35,7 +35,7 @@ test_that("discovery cannot substitute a similarly prefixed field for an ID or e
     propertiesBackup = list(workspaceId = catalog_test_workspace_id)
   )))
   lake <- lakehouse_table_test_item()
-  lake$properties <- list(
+  lake[["properties"]] <- list(
     defaultSchemaBackup = "other",
     sqlEndpointProperties = list(
       identifier = catalog_test_item_id, connectionStringOld = "old.example"
@@ -59,10 +59,10 @@ test_that("catalog searches require exact item and workspace identity fields", {
     expect_error(fabric_catalog_search(token = "offline"), class = "fabric_catalog_protocol_error")
   }
   entry <- catalog_test_entry()
-  names(entry$hierarchy$workspace)[1] <- "identifier"
+  names(entry[["hierarchy"]][["workspace"]])[1] <- "identifier"
   expect_error(fabric_catalog_search(token = "offline"), class = "fabric_catalog_protocol_error")
   entry <- catalog_test_entry()
-  names(entry$hierarchy) <- "workspaceBackup"
+  names(entry[["hierarchy"]]) <- "workspaceBackup"
   expect_error(fabric_catalog_search(token = "offline"), class = "fabric_catalog_protocol_error")
 })
 
@@ -74,7 +74,7 @@ test_that("context enrichment ignores similarly named workspace fields", {
     workspaceApiEndpointOld = "https://old.example"
   )
   for (alias in list(NULL, catalog_test_workspace_id)) {
-    item$workspace_id <- alias
+    item[["workspace_id"]] <- alias
     result <- fabric_item(catalog_test_workspace_id, item, detail = FALSE,
                           output = "list", token = "offline")
     expect_identical(result[["workspaceId"]], catalog_test_workspace_id)

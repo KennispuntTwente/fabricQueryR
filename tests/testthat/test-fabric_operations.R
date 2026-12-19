@@ -9,7 +9,7 @@ test_that("immediate 200 and 201 responses use one result contract", {
         `x-ms-request-id` = paste0("request-", calls),
         `x-ms-activity-id` = paste0("activity-", calls)
       ),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -25,18 +25,18 @@ test_that("immediate 200 and 201 responses use one result contract", {
   expect_s3_class(first, "fabric_operation_result")
   expect_s3_class(second, "fabric_operation_result")
   expect_identical(names(first), names(second))
-  expect_equal(first$value$id, "item-1")
-  expect_equal(second$value$id, "item-2")
-  expect_false(first$empty)
-  expect_equal(first$request_id, "request-1")
-  expect_equal(second$activity_id, "activity-2")
-  expect_true(first$operation$immediate)
+  expect_equal(first[["value"]][["id"]], "item-1")
+  expect_equal(second[["value"]][["id"]], "item-2")
+  expect_false(first[["empty"]])
+  expect_equal(first[["request_id"]], "request-1")
+  expect_equal(second[["activity_id"]], "activity-2")
+  expect_true(first[["operation"]][["immediate"]])
   expect_equal(calls, 2L)
 
-  first$operation$credential <- NULL
-  first$operation$.credential_key <- NULL
+  first[["operation"]][["credential"]] <- NULL
+  first[["operation"]][[".credential_key"]] <- NULL
   expect_equal(
-    fabric_operation_result(first$operation)$value$id,
+    fabric_operation_result(first[["operation"]])[["value"]][["id"]],
     "item-1"
   )
 })
@@ -89,11 +89,11 @@ test_that("202 operations honor polling hints and retrieve a separate result", {
   httr2::local_mocked_responses(function(req) {
     response_number <<- response_number + 1L
     calls[[response_number]] <<- list(
-      method = req$method %||% "GET",
-      url = req$url
+      method = req[["method"]] %||% "GET",
+      url = req[["url"]]
     )
     response <- responses[[response_number]]
-    response$url <- req$url
+    response[["url"]] <- req[["url"]]
     response
   })
 
@@ -101,24 +101,24 @@ test_that("202 operations honor polling hints and retrieve a separate result", {
     operation_test_request(),
     fabric_credential(token = "test-token"),
     timeout = 30,
-    .sleep = clock$sleep,
-    .now = clock$now
+    .sleep = clock[["sleep"]],
+    .now = clock[["now"]]
   )
 
   expect_s3_class(result, "fabric_operation_result")
-  expect_equal(result$value$id, "created-item")
-  expect_equal(result$operation_id, operation_test_id)
-  expect_equal(result$request_id, "result-request")
-  expect_false(result$operation$immediate)
-  expect_equal(clock$delays(), c(3, 4))
+  expect_equal(result[["value"]][["id"]], "created-item")
+  expect_equal(result[["operation_id"]], operation_test_id)
+  expect_equal(result[["request_id"]], "result-request")
+  expect_false(result[["operation"]][["immediate"]])
+  expect_equal(clock[["delays"]](), c(3, 4))
   expect_equal(
     vapply(calls, `[[`, character(1), "method"),
     c("POST", "GET", "GET", "GET")
   )
   expect_equal(sum(vapply(calls, `[[`, character(1), "method") == "POST"), 1L)
-  expect_match(calls[[2L]]$url, paste0("/operations/", operation_test_id, "$"))
+  expect_match(calls[[2L]][["url"]], paste0("/operations/", operation_test_id, "$"))
   expect_match(
-    calls[[4L]]$url,
+    calls[[4L]][["url"]],
     paste0("/operations/", operation_test_id, "/result$")
   )
   expect_identical(
@@ -149,14 +149,14 @@ test_that("202 state responses remain active until a state body is available", {
           `x-ms-operation-id` = operation_test_id,
           `Retry-After` = "0"
         ),
-        url = req$url
+        url = req[["url"]]
       ))
     }
     if (calls == 2L) {
       return(operation_test_response(
         status = 202L,
         headers = list(`Retry-After` = "1"),
-        url = req$url
+        url = req[["url"]]
       ))
     }
     if (calls == 3L) {
@@ -165,22 +165,22 @@ test_that("202 state responses remain active until a state body is available", {
         headers = list(
           Location = paste0("/v1/operations/", operation_test_id, "/result")
         ),
-        url = req$url
+        url = req[["url"]]
       ))
     }
-    operation_test_response(body = list(id = "completed"), url = req$url)
+    operation_test_response(body = list(id = "completed"), url = req[["url"]])
   })
 
   result <- .fabric_operation_perform(
     operation_test_request(),
     fabric_credential(token = "test-token"),
     timeout = 10,
-    .sleep = clock$sleep,
-    .now = clock$now
+    .sleep = clock[["sleep"]],
+    .now = clock[["now"]]
   )
 
-  expect_equal(result$value$id, "completed")
-  expect_equal(clock$delays(), 1)
+  expect_equal(result[["value"]][["id"]], "completed")
+  expect_equal(clock[["delays"]](), 1)
   expect_equal(calls, 4L)
 })
 
@@ -191,7 +191,7 @@ test_that("status preserves progress, timestamps, identifiers, and future states
   )
   requested <- NULL
   httr2::local_mocked_responses(function(req) {
-    requested <<- req$url
+    requested <<- req[["url"]]
     operation_test_response(
       body = list(
         status = "PausedForCapacity",
@@ -205,7 +205,7 @@ test_that("status preserves progress, timestamps, identifiers, and future states
         `x-ms-request-id` = "request-id",
         `x-ms-activity-id` = "activity-id"
       ),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -216,16 +216,16 @@ test_that("status preserves progress, timestamps, identifiers, and future states
   )
 
   expect_s3_class(state, "fabric_operation_state")
-  expect_equal(state$status, "PausedForCapacity")
-  expect_equal(state$percent_complete, 42L)
-  expect_s3_class(state$created_time, "POSIXct")
-  expect_equal(format(state$created_time, "%OS3", tz = "UTC"), "00.125")
-  expect_equal(state$request_id, "request-id")
-  expect_equal(state$activity_id, "activity-id")
-  expect_equal(state$retry_after, 7)
-  expect_equal(state$raw$futureField$value, "kept")
-  expect_true("optional" %in% names(state$raw$futureField))
-  expect_null(state$raw$futureField$optional)
+  expect_equal(state[["status"]], "PausedForCapacity")
+  expect_equal(state[["percent_complete"]], 42L)
+  expect_s3_class(state[["created_time"]], "POSIXct")
+  expect_equal(format(state[["created_time"]], "%OS3", tz = "UTC"), "00.125")
+  expect_equal(state[["request_id"]], "request-id")
+  expect_equal(state[["activity_id"]], "activity-id")
+  expect_equal(state[["retry_after"]], 7)
+  expect_equal(state[["raw"]][["futureField"]][["value"]], "kept")
+  expect_true("optional" %in% names(state[["raw"]][["futureField"]]))
+  expect_null(state[["raw"]][["futureField"]][["optional"]])
   expect_equal(requested, location)
 })
 
@@ -244,7 +244,7 @@ test_that("wait reports structured failures and unfamiliar states", {
     operation_test_response(
       body = failed_body,
       headers = list(`x-ms-activity-id` = "failure-activity"),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -256,15 +256,15 @@ test_that("wait reports structured failures and unfamiliar states", {
     ),
     class = "fabric_operation_failed"
   )
-  expect_equal(failure$operation_error$errorCode, "ProvisioningFailed")
-  expect_equal(failure$request_id, "body-request")
-  expect_equal(failure$activity_id, "failure-activity")
-  expect_equal(failure$operation_status$percent_complete, 65L)
+  expect_equal(failure[["operation_error"]][["errorCode"]], "ProvisioningFailed")
+  expect_equal(failure[["request_id"]], "body-request")
+  expect_equal(failure[["activity_id"]], "failure-activity")
+  expect_equal(failure[["operation_status"]][["percent_complete"]], 65L)
 
   httr2::local_mocked_responses(function(req) {
     operation_test_response(
       body = list(status = "PausedForCapacity"),
-      url = req$url
+      url = req[["url"]]
     )
   })
   unknown <- expect_error(
@@ -275,7 +275,7 @@ test_that("wait reports structured failures and unfamiliar states", {
     ),
     class = "fabric_operation_unknown_status"
   )
-  expect_equal(unknown$operation_status$status, "PausedForCapacity")
+  expect_equal(unknown[["operation_status"]][["status"]], "PausedForCapacity")
 })
 
 test_that("wait treats documented Undefined operation state as pending", {
@@ -289,7 +289,7 @@ test_that("wait treats documented Undefined operation state as pending", {
         status = states[[calls]],
         percentComplete = c(0L, 50L, 100L)[[calls]]
       ),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -298,13 +298,13 @@ test_that("wait treats documented Undefined operation state as pending", {
     token = "test-token",
     poll_interval = 0,
     timeout = 10,
-    .sleep = clock$sleep,
-    .now = clock$now
+    .sleep = clock[["sleep"]],
+    .now = clock[["now"]]
   )
 
-  expect_identical(result$status, "Succeeded")
+  expect_identical(result[["status"]], "Succeeded")
   expect_equal(calls, 3L)
-  expect_equal(clock$delays(), c(2, 2))
+  expect_equal(clock[["delays"]](), c(2, 2))
 })
 
 test_that("running operations time out without replaying initiation", {
@@ -319,34 +319,34 @@ test_that("running operations time out without replaying initiation", {
           Location = paste0("/v1/operations/", operation_test_id),
           `x-ms-operation-id` = operation_test_id
         ),
-        url = req$url
+        url = req[["url"]]
       ))
     }
     operation_test_response(
       body = list(status = "Running", percentComplete = 10L),
       headers = list(`Retry-After` = "5"),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
   operation <- .fabric_operation_submit(
     operation_test_request(),
     fabric_credential(token = "test-token"),
-    .now = clock$now
+    .now = clock[["now"]]
   )
   timed_out <- expect_error(
     fabric_operation_wait(
       operation,
       timeout = 3,
-      .sleep = clock$sleep,
-      .now = clock$now
+      .sleep = clock[["sleep"]],
+      .now = clock[["now"]]
     ),
     class = "fabric_operation_timeout"
   )
 
-  expect_equal(timed_out$operation_status$status, "Running")
+  expect_equal(timed_out[["operation_status"]][["status"]], "Running")
   expect_equal(calls, 2L)
-  expect_length(clock$delays(), 0L)
+  expect_length(clock[["delays"]](), 0L)
 })
 
 test_that("non-idempotent initiation is attempted exactly once", {
@@ -357,7 +357,7 @@ test_that("non-idempotent initiation is attempted exactly once", {
       status = 503L,
       body = list(errorCode = "Busy", isRetriable = TRUE),
       headers = list(`Retry-After` = "0"),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -385,7 +385,7 @@ test_that("non-idempotent initiation refreshes once after a 401", {
   httr2::local_mocked_responses(function(req) {
     calls <<- calls + 1L
     if (calls == 1L) {
-      return(operation_test_response(status = 401L, url = req$url))
+      return(operation_test_response(status = 401L, url = req[["url"]]))
     }
     operation_test_response(
       status = 202L,
@@ -396,7 +396,7 @@ test_that("non-idempotent initiation refreshes once after a 401", {
         ),
         `Retry-After` = "2"
       ),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -420,7 +420,7 @@ test_that("operation headers can independently provide Location or ID", {
     } else {
       list(`x-ms-operation-id` = operation_test_id)
     }
-    operation_test_response(status = 202L, headers = headers, url = req$url)
+    operation_test_response(status = 202L, headers = headers, url = req[["url"]])
   })
 
   from_location <- .fabric_operation_submit(
@@ -432,18 +432,18 @@ test_that("operation headers can independently provide Location or ID", {
     fabric_credential(token = "test-token")
   )
 
-  expect_equal(from_location$id, operation_test_id)
-  expect_equal(from_id$id, operation_test_id)
-  expect_equal(from_location$status_url, from_id$status_url)
+  expect_equal(from_location[["id"]], operation_test_id)
+  expect_equal(from_id[["id"]], operation_test_id)
+  expect_equal(from_location[["status_url"]], from_id[["status_url"]])
   expected_result <- paste0(
     "https://api.fabric.microsoft.com/v1/operations/",
     operation_test_id,
     "/result"
   )
-  expect_equal(from_location$result_url, expected_result)
-  expect_equal(from_id$result_url, expected_result)
-  expect_true(from_location$result_expected)
-  expect_true(from_id$result_expected)
+  expect_equal(from_location[["result_url"]], expected_result)
+  expect_equal(from_id[["result_url"]], expected_result)
+  expect_true(from_location[["result_expected"]])
+  expect_true(from_id[["result_expected"]])
 })
 
 test_that("workload-scoped operation locations remain resumable", {
@@ -477,14 +477,14 @@ test_that("workload-scoped operation locations remain resumable", {
     api_base = "https://api.fabric.microsoft.com/v1"
   )
 
-  expect_equal(parsed$status_url, status_url)
-  expect_false(parsed$result_expected)
-  expect_null(parsed$result_url)
-  expect_true(with_result$result_expected)
-  expect_equal(with_result$result_url, paste0(status_url, "/result"))
-  expect_true(from_result$result_expected)
-  expect_equal(from_result$status_url, status_url)
-  expect_equal(from_result$result_url, paste0(status_url, "/result"))
+  expect_equal(parsed[["status_url"]], status_url)
+  expect_false(parsed[["result_expected"]])
+  expect_null(parsed[["result_url"]])
+  expect_true(with_result[["result_expected"]])
+  expect_equal(with_result[["result_url"]], paste0(status_url, "/result"))
+  expect_true(from_result[["result_expected"]])
+  expect_equal(from_result[["status_url"]], status_url)
+  expect_equal(from_result[["result_url"]], paste0(status_url, "/result"))
 })
 
 test_that("custom LRO origins normalize the default HTTPS port", {
@@ -512,8 +512,8 @@ test_that("custom LRO origins normalize the default HTTPS port", {
     api_base = explicit_base
   )
 
-  expect_identical(from_explicit_location$status_url, explicit_location)
-  expect_identical(from_explicit_base$status_url, implicit_location)
+  expect_identical(from_explicit_location[["status_url"]], explicit_location)
+  expect_identical(from_explicit_base[["status_url"]], implicit_location)
   expect_error(
     .fabric_operation_urls(
       operation_id = NULL,
@@ -555,17 +555,17 @@ test_that("workload-scoped operation locations reject unsafe route segments", {
 test_that("a successful bare core operation ID retrieves its result", {
   calls <- character()
   httr2::local_mocked_responses(function(req) {
-    calls <<- c(calls, req$url)
-    if (grepl("/result$", req$url)) {
+    calls <<- c(calls, req[["url"]])
+    if (grepl("/result$", req[["url"]])) {
       return(operation_test_response(
         body = list(id = "created-item", type = "Notebook"),
-        url = req$url
+        url = req[["url"]]
       ))
     }
     operation_test_response(
       body = list(status = "Succeeded", percentComplete = 100L),
       headers = list(`x-ms-operation-id` = operation_test_id),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -576,8 +576,8 @@ test_that("a successful bare core operation ID retrieves its result", {
   )
 
   expect_s3_class(result, "fabric_operation_result")
-  expect_equal(result$value$id, "created-item")
-  expect_true(result$operation$result_expected)
+  expect_equal(result[["value"]][["id"]], "created-item")
+  expect_true(result[["operation"]][["result_expected"]])
   expect_length(calls, 2L)
   expect_match(calls[[1L]], paste0("/operations/", operation_test_id, "$"))
   expect_match(
@@ -608,7 +608,7 @@ test_that("regional Fabric operation locations select the Power BI audience", {
           `x-ms-operation-id` = operation_test_id,
           `Retry-After` = "0"
         ),
-        url = req$url
+        url = req[["url"]]
       ))
     }
     if (calls == 2L) {
@@ -618,12 +618,12 @@ test_that("regional Fabric operation locations select the Power BI audience", {
           Location = paste0(regional, "/result"),
           `x-ms-operation-id` = operation_test_id
         ),
-        url = req$url
+        url = req[["url"]]
       ))
     }
     operation_test_response(
       body = list(id = "regional-result"),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -633,16 +633,16 @@ test_that("regional Fabric operation locations select the Power BI audience", {
     timeout = 10
   )
 
-  expect_equal(result$value$id, "regional-result")
+  expect_equal(result[["value"]][["id"]], "regional-result")
   expect_equal(
     audiences,
     c(
-      .fabric_audience$fabric,
-      .fabric_audience$power_bi,
-      .fabric_audience$power_bi
+      .fabric_audience[["fabric"]],
+      .fabric_audience[["power_bi"]],
+      .fabric_audience[["power_bi"]]
     )
   )
-  expect_equal(result$operation$status_url, regional)
+  expect_equal(result[["operation"]][["status_url"]], regional)
 })
 
 test_that("malformed operation headers and states raise protocol errors", {
@@ -664,7 +664,7 @@ test_that("malformed operation headers and states raise protocol errors", {
 
   for (headers in header_cases) {
     httr2::local_mocked_responses(function(req) {
-      operation_test_response(status = 202L, headers = headers, url = req$url)
+      operation_test_response(status = 202L, headers = headers, url = req[["url"]])
     })
     expect_error(
       .fabric_operation_submit(
@@ -682,7 +682,7 @@ test_that("malformed operation headers and states raise protocol errors", {
   )
   for (body in malformed_bodies) {
     httr2::local_mocked_responses(function(req) {
-      operation_test_response(body = body, url = req$url)
+      operation_test_response(body = body, url = req[["url"]])
     })
     expect_error(
       fabric_operation_status(
@@ -703,13 +703,13 @@ test_that("empty and binary result bodies remain distinguishable", {
       if (calls == 1L) {
         return(operation_test_response(
           body = list(status = "Succeeded", percentComplete = 100L),
-          url = req$url
+          url = req[["url"]]
         ))
       }
       operation_test_response(
         body = body,
         content_type = content_type,
-        url = req$url
+        url = req[["url"]]
       )
     })
     fabric_operation_result(
@@ -726,10 +726,10 @@ test_that("empty and binary result bodies remain distinguishable", {
   empty <- result_for(NULL, "application/octet-stream")
   binary <- result_for(as.raw(c(0L, 1L, 255L)), "application/octet-stream")
 
-  expect_true(empty$empty)
-  expect_null(empty$value)
-  expect_false(binary$empty)
-  expect_identical(binary$value, as.raw(c(0L, 1L, 255L)))
+  expect_true(empty[["empty"]])
+  expect_null(empty[["value"]])
+  expect_false(binary[["empty"]])
+  expect_identical(binary[["value"]], as.raw(c(0L, 1L, 255L)))
   expect_identical(names(empty), names(binary))
 })
 
@@ -737,7 +737,7 @@ test_that("result retrieval can refuse to wait", {
   httr2::local_mocked_responses(function(req) {
     operation_test_response(
       body = list(status = "Running", percentComplete = 5L),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -750,7 +750,7 @@ test_that("result retrieval can refuse to wait", {
     ),
     class = "fabric_operation_not_ready"
   )
-  expect_equal(condition$operation_status$status, "Running")
+  expect_equal(condition[["operation_status"]][["status"]], "Running")
 })
 
 test_that("operation network timeouts must be positive", {
@@ -818,7 +818,7 @@ test_that("non-waiting result retrieval ignores future polling hints", {
     operation_test_response(
       body = list(status = "Running", percentComplete = 5L),
       headers = list(`Retry-After` = "120"),
-      url = req$url
+      url = req[["url"]]
     )
   })
 
@@ -838,7 +838,7 @@ test_that("non-waiting result retrieval ignores future polling hints", {
   )
 
   expect_s3_class(error, "fabric_operation_not_ready")
-  expect_identical(error$operation_status$status, "Running")
+  expect_identical(error[["operation_status"]][["status"]], "Running")
   expect_identical(requests, 1L)
   expect_identical(sleeps, 0L)
 })
@@ -863,16 +863,16 @@ test_that("HTTP deadlines expose operation timeout recovery context", {
     error = identity
   )
   expect_s3_class(error, "fabric_operation_timeout")
-  expect_identical(error$operation, operation)
-  expect_null(error$operation_status)
+  expect_identical(error[["operation"]], operation)
+  expect_null(error[["operation_status"]])
 })
 test_that("operation status and result transport deadlines retain context", {
   for (phase in c("status", "result")) {
     local_mocked_bindings(.httr2_perform = function(req, ...) {
-      if (phase == "status" || grepl("/result$", req$url)) {
+      if (phase == "status" || grepl("/result$", req[["url"]])) {
         rlang::abort("deadline", class = "fabric_http_deadline_error")
       }
-      operation_test_response(body = list(status = "Succeeded"), url = req$url)
+      operation_test_response(body = list(status = "Succeeded"), url = req[["url"]])
     })
     error <- tryCatch(
       fabric_operation_result(
@@ -883,11 +883,11 @@ test_that("operation status and result transport deadlines retain context", {
       error = identity
     )
     expect_s3_class(error, "fabric_operation_timeout")
-    expect_identical(error$operation$id, operation_test_id)
+    expect_identical(error[["operation"]][["id"]], operation_test_id)
     if (phase == "result") {
-      expect_identical(error$operation_status$status, "Succeeded")
+      expect_identical(error[["operation_status"]][["status"]], "Succeeded")
     } else {
-      expect_null(error$operation_status)
+      expect_null(error[["operation_status"]])
     }
   }
 })

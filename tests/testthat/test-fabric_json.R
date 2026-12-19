@@ -12,7 +12,7 @@ test_that("GraphQL and Livy track null records through tibble row selection", {
     expect_identical(attr(x[-1, ], "null_rows"), 1L)
     expect_identical(attr(x[c(2, 2, 1), ], "null_rows"), 1:2)
     expect_identical(attr(x[c(NA_integer_, 2L), ], "null_rows"), 2L)
-    expect_identical(attr(x[is.na(x$id), ], "null_rows"), 1L)
+    expect_identical(attr(x[is.na(x[["id"]]), ], "null_rows"), 1L)
     expect_identical(attr(x[0, ], "null_rows"), integer())
     expect_identical(attr(x["id"], "null_rows"), 2L)
     expect_identical(attr(x[, "id"], "null_rows"), 2L)
@@ -45,7 +45,7 @@ test_that("a join can replace a null row without changing the row count", {
     fabric_livy_parse_output_data(list("application/json" = records), kind = "pyspark")
   )) {
     joined <- dplyr::inner_join(x, tibble::tibble(id = c(1L, 1L, 2L)), by = "id")
-    expect_identical(joined$id, c(1L, 1L, 2L))
+    expect_identical(joined[["id"]], c(1L, 1L, 2L))
     expect_null(attr(joined, "null_rows"))
     expect_identical(attr(dplyr::mutate(x, flag = TRUE), "null_rows"), 2L)
   }
@@ -59,13 +59,13 @@ test_that("Livy slices track missing records inside nested data frames", {
   x <- fabric_livy_parse_output_data(list("application/json" = records), kind = "pyspark")
   check <- function(data) {
     expect_identical(attr(data, "null_rows"), c(1L, 4L))
-    expect_identical(attr(data$child, "null_rows"), c(1L, 3L, 4L))
+    expect_identical(attr(data[["child"]], "null_rows"), c(1L, 3L, 4L))
   }
   i <- c(2L, 1L, 3L, 2L)
-  check(x[i, ]$data)
+  check(x[i, ][["data"]])
   check(x[i, "data", drop = TRUE])
   expect_null(attr(x[i, ], "null_rows"))
-  if (requireNamespace("dplyr", quietly = TRUE)) check(dplyr::slice(x, i)$data)
+  if (requireNamespace("dplyr", quietly = TRUE)) check(dplyr::slice(x, i)[["data"]])
 })
 
 test_that("JSON text cannot open a file named in a response", {
@@ -135,15 +135,15 @@ test_that("a long JSON string cannot hide later numbers", {
     '"output":{"text":', encoded, ',"id":18446744073709551615},"errors":[]}'
   )
   result <- function_parse_response(function_test_response(charToRaw(body)))
-  expect_identical(result$output$id, "18446744073709551615")
-  expect_identical(result$output$text, text)
+  expect_identical(result[["output"]][["id"]], "18446744073709551615")
+  expect_identical(result[["output"]][["text"]], text)
 
   data <- '{"price":123456789012345.123400,"adjustment":-0}'
   value <- paste0('{"text":', encoded, ',"executionData":', data, '}')
   expect_identical(.fabric_job_json_member(value, "executionData"), data)
   tokens <- jsonlite::parse_json(fabric_json_quote_numbers(value))
-  expect_identical(tokens$executionData$price, "123456789012345.123400")
-  expect_identical(tokens$text, text)
+  expect_identical(tokens[["executionData"]][["price"]], "123456789012345.123400")
+  expect_identical(tokens[["text"]], text)
   expect_match(fabric_json_preserve_negative_zero(value), '"adjustment":-0.0', fixed = TRUE)
 })
 
@@ -174,7 +174,7 @@ test_that("shared JSON serialization preserves only numeric negative zero", {
   expect_match(encoded, '"text":["-0","quoted -0 remains text"]', fixed = TRUE)
   decoded <- jsonlite::fromJSON(encoded)
   expect_identical(
-    writeBin(decoded$scalar, raw(), size = 8L),
+    writeBin(decoded[["scalar"]], raw(), size = 8L),
     writeBin(negative_zero, raw(), size = 8L)
   )
 })

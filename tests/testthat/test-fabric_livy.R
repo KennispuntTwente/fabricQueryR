@@ -9,9 +9,9 @@ test_that("Livy reports SQL truncation with inspectable partial data", {
   )
   error <- rlang::catch_cnd(fabric_livy_parse_sql_json(value))
   expect_s3_class(error, "fabric_livy_partial_error")
-  expect_identical(error$partial_data$id, 1L)
-  value$truncated <- FALSE
-  expect_identical(fabric_livy_parse_sql_json(value)$id, 1L)
+  expect_identical(error[["partial_data"]][["id"]], 1L)
+  value[["truncated"]] <- FALSE
+  expect_identical(fabric_livy_parse_sql_json(value)[["id"]], 1L)
 })
 
 test_that("Livy table output reports truncation for decoded and encoded tables", {
@@ -20,11 +20,11 @@ test_that("Livy table output reports truncation for decoded and encoded tables",
   table <- '{"headers":[{"name":"id","type":"int"}],"data":[[1]],"truncated":true}'
   for (value in list(table, jsonlite::parse_json(table, simplifyVector = FALSE))) {
     error <- expect_error(parse(value), class = "fabric_livy_partial_error")
-    expect_identical(error$partial_data$id, 1L)
-    expect_identical(attr(error$partial_data, "spark_schema")[[1L]]$name, "id")
+    expect_identical(error[["partial_data"]][["id"]], 1L)
+    expect_identical(attr(error[["partial_data"]], "spark_schema")[[1L]][["name"]], "id")
   }
-  expect_identical(parse(sub("true", "false", table))$id, 1L)
-  expect_identical(parse(sub("truncated", "truncatedRows", table))$id, 1L)
+  expect_identical(parse(sub("true", "false", table))[["id"]], 1L)
+  expect_identical(parse(sub("truncated", "truncatedRows", table))[["id"]], 1L)
 })
 
 test_that("Livy decodes signed binary arrays including empty and NULL values", {
@@ -97,7 +97,7 @@ test_that("Livy selects identity-aware OAuth audiences", {
       NULL,
       list(auth_type = "client_credentials", password = "secret")
     ),
-    .fabric_audience$power_bi
+    .fabric_audience[["power_bi"]]
   )
   expect_identical(
     fabric_livy_audience("https://custom.test/.default", "token"),
@@ -110,7 +110,7 @@ test_that("Livy selects identity-aware OAuth audiences", {
   expect_identical(fabric_livy_audience(with_sql, "token"), with_sql)
   expect_error(
     fabric_livy_audience(
-      .fabric_audience$livy_delegated,
+      .fabric_audience[["livy_delegated"]],
       NULL,
       list(auth_type = "client_credentials", password = "secret")
     ),
@@ -171,7 +171,7 @@ test_that("Livy activity discovery requests and parses one service page", {
         method = method,
         url = url,
         query = query,
-        audience = credential$livy_audience
+        audience = credential[["livy_audience"]]
       )
       response <- responses[[1L]]
       responses <<- responses[-1L]
@@ -191,22 +191,22 @@ test_that("Livy activity discovery requests and parses one service page", {
   )
 
   expect_s3_class(sessions, "tbl_df")
-  expect_identical(sessions$id, session_id)
-  expect_identical(sessions$state, "idle")
-  expect_identical(sessions$raw[[1L]]$appId, "application-1")
+  expect_identical(sessions[["id"]], session_id)
+  expect_identical(sessions[["state"]], "idle")
+  expect_identical(sessions[["raw"]][[1L]][["appId"]], "application-1")
   expect_identical(attr(sessions, "total_count"), 4L)
   expect_identical(attr(sessions, "page_size"), 1L)
   expect_identical(attr(sessions, "skip"), 2L)
-  expect_identical(batches$id, batch_id)
-  expect_identical(batches$state, "success")
-  expect_identical(batches$raw[[1L]]$schedulerState, "Ended")
-  expect_identical(calls[[1L]]$method, "GET")
-  expect_identical(calls[[1L]]$url, "https://example.test/livy/sessions")
+  expect_identical(batches[["id"]], batch_id)
+  expect_identical(batches[["state"]], "success")
+  expect_identical(batches[["raw"]][[1L]][["schedulerState"]], "Ended")
+  expect_identical(calls[[1L]][["method"]], "GET")
+  expect_identical(calls[[1L]][["url"]], "https://example.test/livy/sessions")
   expect_identical(
-    calls[[1L]]$query,
+    calls[[1L]][["query"]],
     list(`$top` = 1L, `$skip` = 2L, `$count` = "true")
   )
-  expect_identical(calls[[2L]]$url, "https://example.test/livy/batches")
+  expect_identical(calls[[2L]][["url"]], "https://example.test/livy/batches")
 })
 
 test_that("Livy activity discovery rejects malformed pages", {
@@ -296,16 +296,16 @@ test_that("Livy attach reconstructs authenticated handles without POST", {
   )
 
   expect_s3_class(session, "FabricLivySession")
-  expect_identical(session$id, tolower(session_id))
-  expect_identical(session$status()$state, "idle")
+  expect_identical(session[["id"]], tolower(session_id))
+  expect_identical(session[["status"]]()[["state"]], "idle")
   expect_s3_class(batch, "FabricLivyBatch")
-  expect_identical(batch$id, tolower(batch_id))
-  expect_identical(batch$status()$state, "running")
+  expect_identical(batch[["id"]], tolower(batch_id))
+  expect_identical(batch[["status"]]()[["state"]], "running")
   expect_s3_class(hc, "FabricLivySession")
-  expect_identical(hc$id, tolower(hc_id))
-  expect_identical(hc$session_id, underlying_id)
-  expect_identical(hc$repl_id, repl_id)
-  expect_identical(hc$statements()$total_statements, 0L)
+  expect_identical(hc[["id"]], tolower(hc_id))
+  expect_identical(hc[["session_id"]], underlying_id)
+  expect_identical(hc[["repl_id"]], repl_id)
+  expect_identical(hc[["statements"]]()[["total_statements"]], 0L)
   expect_true(all(vapply(calls, `[[`, character(1), "method") == "GET"))
   expect_identical(
     vapply(calls, `[[`, character(1), "url"),
@@ -329,14 +329,14 @@ test_that("Livy attach reconstructs authenticated handles without POST", {
 test_that("Livy attach is the supported recovery path after serialization", {
   batch_id <- "22222222-2222-4222-8222-222222222222"
   credential <- fabric_credential(token = "old-token")
-  old <- FabricLivyBatch$new(
+  old <- FabricLivyBatch[["new"]](
     response = list(id = batch_id, state = "running"),
     url = "https://example.test/livy/batches",
     credential = credential,
     verbose = FALSE
   )
   restored <- unserialize(serialize(old, NULL))
-  expect_error(restored$status(), class = "fabric_livy_credential_error")
+  expect_error(restored[["status"]](), class = "fabric_livy_credential_error")
 
   local_mocked_bindings(
     fabric_livy_json = function(...) list(id = batch_id, state = "success")
@@ -347,7 +347,7 @@ test_that("Livy attach is the supported recovery path after serialization", {
     token = "fresh-token",
     verbose = FALSE
   )
-  expect_identical(attached$status()$state, "success")
+  expect_identical(attached[["status"]]()[["state"]], "success")
   expect_error(
     fabric_livy_batch_attach(
       "https://example.test/livy",
@@ -371,11 +371,11 @@ test_that("custom Livy hosts require an explicit credential", {
   ))
 
   expect_s3_class(session_error, "fabric_custom_endpoint_requires_token")
-  expect_identical(session_error$endpoint_host, "livy.example")
-  expect_identical(session_error$argument, "livy_url")
+  expect_identical(session_error[["endpoint_host"]], "livy.example")
+  expect_identical(session_error[["argument"]], "livy_url")
   expect_s3_class(batch_error, "fabric_custom_endpoint_requires_token")
-  expect_identical(batch_error$endpoint_host, "livy.example")
-  expect_identical(batch_error$argument, "livy_url")
+  expect_identical(batch_error[["endpoint_host"]], "livy.example")
+  expect_identical(batch_error[["argument"]], "livy_url")
 })
 
 test_that("Livy requests use the audience stored on the credential", {
@@ -389,10 +389,10 @@ test_that("Livy requests use the audience stored on the credential", {
   local_mocked_bindings(
     .httr2_perform = function(req, audience, ...) {
       requested <<- audience
-      requested_url <<- req$url
+      requested_url <<- req[["url"]]
       httr2::response(
         status_code = 200L,
-        url = req$url,
+        url = req[["url"]],
         headers = list("content-type" = "application/json"),
         body = charToRaw(paste0(
           '{"value":9007199254740993,',
@@ -409,14 +409,14 @@ test_that("Livy requests use the audience stored on the credential", {
     query = list(`$top` = 10L, `$skip` = 2L, `$count` = "true")
   )
 
-  expect_identical(requested, .fabric_audience$livy_delegated)
+  expect_identical(requested, .fabric_audience[["livy_delegated"]])
   expect_identical(
-    httr2::url_parse(requested_url)$query,
+    httr2::url_parse(requested_url)[["query"]],
     list(`$top` = "10", `$skip` = "2", `$count` = "true")
   )
-  expect_identical(response$value, "9007199254740993")
+  expect_identical(response[["value"]], "9007199254740993")
   expect_identical(
-    unlist(response$uint64, use.names = FALSE),
+    unlist(response[["uint64"]], use.names = FALSE),
     c("18446744073709551615", "18446744073709551614")
   )
 })
@@ -461,8 +461,8 @@ test_that("regular session runs multiple statements and closes", {
         ))
       }
       if (method == "POST" && grepl("/statements$", url)) {
-        id <- if (grepl("first", payload$code)) 1L else 2L
-        return(list(id = id, state = "waiting", code = payload$code))
+        id <- if (grepl("first", payload[["code"]])) 1L else 2L
+        return(list(id = id, state = "waiting", code = payload[["code"]]))
       }
       if (method == "GET" && grepl("/statements/[12]$", url)) {
         id <- sub(".*/", "", url)
@@ -511,34 +511,34 @@ test_that("regular session runs multiple statements and closes", {
   )
   expect_s3_class(session, "FabricLivySession")
   expect_equal(
-    session$url,
+    session[["url"]],
     paste0(
       "https://api.fabric.microsoft.com/livy/sessions/",
       "session-1"
     )
   )
-  expect_false(calls[[1L]]$idempotent)
+  expect_false(calls[[1L]][["idempotent"]])
   expect_equal(
-    calls[[1L]]$payload$conf[["spark.sql.shuffle.partitions"]],
+    calls[[1L]][["payload"]][["conf"]][["spark.sql.shuffle.partitions"]],
     "2"
   )
   expect_match(
-    calls[[1L]]$payload$conf[["spark.fabric.environmentDetails"]],
+    calls[[1L]][["payload"]][["conf"]][["spark.fabric.environmentDetails"]],
     "11111111-1111-4111-8111-111111111111",
     fixed = TRUE
   )
-  expect_equal(calls[[1L]]$payload$tags$owner, "unit-test")
+  expect_equal(calls[[1L]][["payload"]][["tags"]][["owner"]], "unit-test")
 
-  session$wait(timeout = 1, poll_interval = 0)
-  statement <- session$submit(
+  session[["wait"]](timeout = 1, poll_interval = 0)
+  statement <- session[["submit"]](
     "print('first')",
     kind = "pyspark"
   )
-  session$status()
-  expect_identical(session$state, "busy")
-  statement$wait(timeout = 1, poll_interval = 0)
-  first <- statement$result()
-  second <- session$run(
+  session[["status"]]()
+  expect_identical(session[["state"]], "busy")
+  statement[["wait"]](timeout = 1, poll_interval = 0)
+  first <- statement[["result"]]()
+  second <- session[["run"]](
     "print('second')",
     kind = "pyspark",
     timeout = 1,
@@ -546,23 +546,23 @@ test_that("regular session runs multiple statements and closes", {
   )
 
   expect_s3_class(first, "fabric_livy_statement_result")
-  expect_equal(first$id, 1L)
-  expect_equal(first$output$parsed, "result 1")
-  expect_equal(second$id, 2L)
-  expect_equal(second$output$execution_count, 2L)
-  expect_true(is.finite(first$duration_sec))
-  expect_gte(first$duration_sec, 0)
+  expect_equal(first[["id"]], 1L)
+  expect_equal(first[["output"]][["parsed"]], "result 1")
+  expect_equal(second[["id"]], 2L)
+  expect_equal(second[["output"]][["execution_count"]], 2L)
+  expect_true(is.finite(first[["duration_sec"]]))
+  expect_gte(first[["duration_sec"]], 0)
 
-  expect_true(session$close())
-  expect_false(session$close())
-  expect_true(session$closed)
-  expect_error(session$status(), "closed")
+  expect_true(session[["close"]]())
+  expect_false(session[["close"]]())
+  expect_true(session[["closed"]])
+  expect_error(session[["status"]](), "closed")
   delete_calls <- Filter(
-    function(call) identical(call$method, "DELETE"),
+    function(call) identical(call[["method"]], "DELETE"),
     calls
   )
   expect_length(delete_calls, 1L)
-  expect_true(delete_calls[[1L]]$idempotent)
+  expect_true(delete_calls[[1L]][["idempotent"]])
 })
 
 test_that("submit returns an inspectable and cancellable statement", {
@@ -607,20 +607,20 @@ test_that("submit returns an inspectable and cancellable statement", {
     token = "token",
     verbose = FALSE
   )
-  statement <- session$submit(
+  statement <- session[["submit"]](
     "1 + 1",
     kind = "spark",
     source_id = "request-42"
   )
   expect_s3_class(statement, "FabricLivyStatement")
   expect_equal(
-    calls[[2L]]$payload,
+    calls[[2L]][["payload"]],
     list(code = "1 + 1", kind = "spark", sourceId = "request-42")
   )
-  expect_equal(statement$cancel()$msg, "canceled")
-  expect_match(calls[[3L]]$url, "/statements/9/cancel$")
-  expect_length(session$statements()$statements, 1L)
-  session$close()
+  expect_equal(statement[["cancel"]]()[["msg"]], "canceled")
+  expect_match(calls[[3L]][["url"]], "/statements/9/cancel$")
+  expect_length(session[["statements"]]()[["statements"]], 1L)
+  session[["close"]]()
 })
 
 test_that("session statement listing follows the Livy collection contract", {
@@ -646,13 +646,13 @@ test_that("session statement listing follows the Livy collection contract", {
     verbose = FALSE
   )
 
-  result <- session$statements()
+  result <- session[["statements"]]()
 
-  expect_identical(result$total_statements, 3L)
-  expect_equal(vapply(result$statements, `[[`, integer(1), "id"), 1:3)
+  expect_identical(result[["total_statements"]], 3L)
+  expect_equal(vapply(result[["statements"]], `[[`, integer(1), "id"), 1:3)
   expect_length(urls, 1L)
   expect_match(urls, "/statements$")
-  session$close()
+  session[["close"]]()
 })
 
 test_that("statement cancellation supplies the JSON object required by HC", {
@@ -674,9 +674,9 @@ test_that("statement cancellation supplies the JSON object required by HC", {
     token = "test-token",
     verbose = FALSE
   )
-  withr::defer(session$close())
-  statement <- session$submit("print('test')", kind = "pyspark")
-  statement$cancel()
+  withr::defer(session[["close"]]())
+  statement <- session[["submit"]]("print('test')", kind = "pyspark")
+  statement[["cancel"]]()
   expect_length(payloads, 1L)
   expect_identical(
     as.character(jsonlite::toJSON(payloads[[1L]], auto_unbox = TRUE)),
@@ -708,21 +708,21 @@ test_that("statement output byte ranges apply only to individual lookups", {
     token = "token",
     verbose = FALSE
   )
-  statement <- session$submit("print('large output')", kind = "pyspark")
+  statement <- session[["submit"]]("print('large output')", kind = "pyspark")
 
-  result <- statement$status(from = 16L, size = 32L)
+  result <- statement[["status"]](from = 16L, size = 32L)
 
-  expect_identical(result$state, "available")
-  expect_match(calls[[3L]]$url, "/statements/4$")
-  expect_identical(calls[[3L]]$query, list(from = 16L, size = 32L))
-  expect_error(statement$status(from = -1), "from must")
-  expect_error(statement$status(size = 0), "size must")
+  expect_identical(result[["state"]], "available")
+  expect_match(calls[[3L]][["url"]], "/statements/4$")
+  expect_identical(calls[[3L]][["query"]], list(from = 16L, size = 32L))
+  expect_error(statement[["status"]](from = -1), "from must")
+  expect_error(statement[["status"]](size = 0), "size must")
   expect_error(
-    statement$status(refresh = FALSE, from = 0),
+    statement[["status"]](refresh = FALSE, from = 0),
     "require refresh = TRUE",
     fixed = TRUE
   )
-  session$close()
+  session[["close"]]()
 })
 
 test_that("session statement listing rejects inconsistent collections", {
@@ -750,10 +750,10 @@ test_that("session statement listing rejects inconsistent collections", {
   )
 
   expect_error(
-    session$statements(),
+    session[["statements"]](),
     class = "fabric_livy_protocol_error"
   )
-  session$close()
+  session[["close"]]()
 })
 
 test_that("statement errors preserve output and traceback", {
@@ -787,20 +787,20 @@ test_that("statement errors preserve output and traceback", {
     token = "token",
     verbose = FALSE
   )
-  statement <- session$submit("spark.table('missing')", "pyspark")
+  statement <- session[["submit"]]("spark.table('missing')", "pyspark")
   error <- expect_error(
-    statement$wait(timeout = 1, poll_interval = 0),
+    statement[["wait"]](timeout = 1, poll_interval = 0),
     class = "fabric_livy_statement_error"
   )
   expect_match(conditionMessage(error), "table was not found", fixed = TRUE)
-  expect_equal(error$output$ename, "AnalysisException")
-  expect_equal(error$traceback, c("line one", "line two"))
+  expect_equal(error[["output"]][["ename"]], "AnalysisException")
+  expect_equal(error[["traceback"]], c("line one", "line two"))
 
-  result <- statement$result(refresh = FALSE, error_on_failure = FALSE)
-  expect_equal(result$output$status, "error")
-  expect_equal(result$output$evalue, "table was not found")
-  expect_equal(result$output$traceback, c("line one", "line two"))
-  session$close()
+  result <- statement[["result"]](refresh = FALSE, error_on_failure = FALSE)
+  expect_equal(result[["output"]][["status"]], "error")
+  expect_equal(result[["output"]][["evalue"]], "table was not found")
+  expect_equal(result[["output"]][["traceback"]], c("line one", "line two"))
+  session[["close"]]()
 })
 
 test_that("Livy errors use documented service message fields", {
@@ -869,10 +869,10 @@ test_that("statement JSON output is parsed independently of lifecycle", {
     completed_local = as.POSIXct("2026-01-01 00:00:02", tz = "UTC"),
     url = "https://example.test/statements/4"
   )
-  expect_s3_class(result$output$parsed, "tbl_df")
-  expect_equal(result$output$parsed$id, c(1L, 2L))
-  expect_equal(result$output$parsed$value, c("alpha", "beta"))
-  expect_equal(result$duration_sec, 2)
+  expect_s3_class(result[["output"]][["parsed"]], "tbl_df")
+  expect_equal(result[["output"]][["parsed"]][["id"]], c(1L, 2L))
+  expect_equal(result[["output"]][["parsed"]][["value"]], c("alpha", "beta"))
+  expect_equal(result[["duration_sec"]], 2)
 })
 
 test_that("generic statement JSON preserves null values", {
@@ -897,10 +897,10 @@ test_that("generic statement JSON preserves null values", {
     url = "https://example.test/statements/4"
   )
 
-  expect_identical(result$output$parsed$present, "value")
-  expect_null(result$output$parsed$missing)
-  expect_null(result$output$parsed$nested$missing)
-  expect_identical(result$output$parsed$values, c(1L, NA_integer_, 3L))
+  expect_identical(result[["output"]][["parsed"]][["present"]], "value")
+  expect_null(result[["output"]][["parsed"]][["missing"]])
+  expect_null(result[["output"]][["parsed"]][["nested"]][["missing"]])
+  expect_identical(result[["output"]][["parsed"]][["values"]], c(1L, NA_integer_, 3L))
 })
 
 test_that("Livy fallback columns simplify only uniform scalar types", {
@@ -928,8 +928,8 @@ test_that("Livy fallback columns simplify only uniform scalar types", {
   )
   for (case in simplifiable) {
     expect_identical(
-      fabric_livy_simplify_column(case$values),
-      case$expected
+      fabric_livy_simplify_column(case[["values"]]),
+      case[["expected"]]
     )
   }
 
@@ -982,17 +982,17 @@ test_that("the Livy request adapter preserves its HTTP contract", {
   )
 
   expect_true(value)
-  expect_identical(captured$req$method, "DELETE")
-  expect_identical(captured$req$body$data$code, "stop()")
-  expect_s3_class(captured$req$body$data$args, "AsIs")
-  expect_identical(captured$credential, credential)
+  expect_identical(captured[["req"]][["method"]], "DELETE")
+  expect_identical(captured[["req"]][["body"]][["data"]][["code"]], "stop()")
+  expect_s3_class(captured[["req"]][["body"]][["data"]][["args"]], "AsIs")
+  expect_identical(captured[["credential"]], credential)
   expect_identical(
-    captured$audience,
+    captured[["audience"]],
     "https://custom.fabric.example/.default"
   )
-  expect_true(captured$idempotent)
-  expect_identical(captured$accepted_status, c(200L, 404L))
-  expect_identical(captured$deadline, deadline)
+  expect_true(captured[["idempotent"]])
+  expect_identical(captured[["accepted_status"]], c(200L, 404L))
+  expect_identical(captured[["deadline"]], deadline)
 })
 
 test_that("bodyless Livy mutations carry an explicit zero-length body", {
@@ -1006,7 +1006,7 @@ test_that("bodyless Livy mutations carry an explicit zero-length body", {
     }
     httr2::response(
       status_code = 200L,
-      url = req$url,
+      url = req[["url"]],
       headers = list("content-type" = "application/json"),
       body = body
     )
@@ -1024,12 +1024,12 @@ test_that("bodyless Livy mutations carry an explicit zero-length body", {
     credential
   )
 
-  expect_identical(response$state, "idle")
+  expect_identical(response[["state"]], "idle")
   expect_true(ok)
   expect_length(requests, 2L)
   for (request in requests) {
-    expect_identical(request$body$type, "raw")
-    expect_length(request$body$data, 0L)
+    expect_identical(request[["body"]][["type"]], "raw")
+    expect_length(request[["body"]][["data"]], 0L)
   }
 })
 
@@ -1070,9 +1070,9 @@ test_that("Livy wraps malformed successful response bodies", {
       error = identity
     )
     expect_s3_class(error, "fabric_livy_protocol_error")
-    expect_s3_class(error$parent, "fabric_livy_decode_error")
-    expect_identical(error$response_metadata$status, 200L)
-    expect_null(error$response_metadata$body)
+    expect_s3_class(error[["parent"]], "fabric_livy_decode_error")
+    expect_identical(error[["response_metadata"]][["status"]], 200L)
+    expect_null(error[["response_metadata"]][["body"]])
   }
   http_error <- tryCatch(
     fabric_livy_json("GET", url, credential),
@@ -1109,12 +1109,12 @@ test_that("Livy table MIME output is parsed into a tibble", {
     url = "https://example.test/statements/5"
   )
 
-  expect_s3_class(result$output$parsed, "tbl_df")
+  expect_s3_class(result[["output"]][["parsed"]], "tbl_df")
   expect_equal(
-    result$output$parsed$id,
+    result[["output"]][["parsed"]][["id"]],
     c("9007199254740993", "-9007199254740993")
   )
-  expect_equal(result$output$parsed$label, c("alpha", "beta"))
+  expect_equal(result[["output"]][["parsed"]][["label"]], c("alpha", "beta"))
 })
 
 test_that("Livy raw JSON boundaries preserve Spark BIGINT values", {
@@ -1124,7 +1124,7 @@ test_that("Livy raw JSON boundaries preserve Spark BIGINT values", {
   )
   parsed_table <- fabric_livy_parse_table(raw_table)
   expect_identical(
-    parsed_table$id,
+    parsed_table[["id"]],
     c("9007199254740993", "-9007199254740993")
   )
 
@@ -1134,7 +1134,7 @@ test_that("Livy raw JSON boundaries preserve Spark BIGINT values", {
     '"data":[[9007199254740993]]}'
   )
   parsed_sql <- fabric_livy_parse_sql_json(raw_sql)
-  expect_identical(parsed_sql$id, "9007199254740993")
+  expect_identical(parsed_sql[["id"]], "9007199254740993")
 
   raw_decimal <- paste0(
     '{"schema":{"type":"struct","fields":[',
@@ -1143,7 +1143,7 @@ test_that("Livy raw JSON boundaries preserve Spark BIGINT values", {
   )
   parsed_decimal <- fabric_livy_parse_sql_json(raw_decimal)
   expect_identical(
-    parsed_decimal$amount,
+    parsed_decimal[["amount"]],
     c("12345678901234567890.123456789012345", NA_character_)
   )
 
@@ -1154,7 +1154,7 @@ test_that("Livy raw JSON boundaries preserve Spark BIGINT values", {
   )
   parsed_integer <- fabric_livy_parse_sql_json(raw_integer)
   expect_identical(
-    parsed_integer$value,
+    parsed_integer[["value"]],
     c(-2147483648, 2147483647, NA_real_)
   )
   for (value in c("-2147483649", "2147483648", "1.5")) {
@@ -1173,11 +1173,11 @@ test_that("Livy JSON numbers preserve exact BIGINT and DOUBLE values", {
     '[-1000000000000001,-1.2345678901234567],[null,null]]}'
   ))
   expect_identical(
-    parsed$id,
+    parsed[["id"]],
     c("1000000000000001", "-1000000000000001", NA_character_)
   )
   expect_identical(
-    parsed$ratio,
+    parsed[["ratio"]],
     c(1.2345678901234567, -1.2345678901234567, NA_real_)
   )
 })
@@ -1187,7 +1187,7 @@ test_that("Livy rejects fractional and out-of-range integers without rounding", 
     fabric_livy_parse_sql_json(paste0(
       '{"schema":{"type":"struct","fields":[{"name":"id","type":"', type,
       '"}]},"data":[[', token, '],[null]]}'
-    ))$id
+    ))[["id"]]
   }
   for (kind in c("byte", "short", "int", "integer", "long", "bigint")) {
     expect_error(parse("1.999999999999999999", kind), class = "fabric_livy_protocol_error")
@@ -1210,12 +1210,12 @@ test_that("Livy preserves and checks integer leaves in nested Spark SQL results"
       '"type":{"type":"array","elementType":{"type":"map","valueType":',
       '{"type":"struct","fields":[{"name":"id","type":"', type, '"}]}}}}]},',
       '"data":[[[{"key":{"id":', token, '}},null]]]}'
-    ))$items[[1L]]
+    ))[["items"]][[1L]]
   }
   for (token in c("9007199254740993", "9007199254740993.0", "9.007199254740993e15")) {
     expect_identical(parse(token), list(list(key = list(id = "9007199254740993")), NULL))
   }
-  expect_identical(parse("1.2e1", "int")[[1L]]$key$id, 12L)
+  expect_identical(parse("1.2e1", "int")[[1L]][["key"]][["id"]], 12L)
   expect_identical(parse("null"), list(list(key = list(id = NULL)), NULL))
   for (token in c("1.75", "1.999999999999999999", "9223372036854775808", "-9223372036854775809")) {
     expect_error(parse(token), class = "fabric_livy_protocol_error")
@@ -1244,8 +1244,8 @@ test_that("Livy distinguishes user JSON from incomplete SQL schemas by statement
     )
   }
   result <- run("pyspark")
-  expect_identical(result$output$parsed, list(schema = value$schema, data = 1:2, x = 30L))
-  expect_identical(result$output$data[["application/json"]], value)
+  expect_identical(result[["output"]][["parsed"]], list(schema = value[["schema"]], data = 1:2, x = 30L))
+  expect_identical(result[["output"]][["data"]][["application/json"]], value)
   expect_error(run("sql"), "schema fields must be an array", class = "fabric_livy_protocol_error")
 })
 
@@ -1255,7 +1255,7 @@ test_that("a complete user schema does not turn non-SQL JSON into a table", {
     '"data":[[1.230]],"label":"keep"}'
   )
   httr2::local_mocked_responses(function(req) {
-    body <- if (grepl("/statements", req$url, fixed = TRUE)) {
+    body <- if (grepl("/statements", req[["url"]], fixed = TRUE)) {
       paste0(
         '{"id":1,"state":"available","output":{"status":"ok","data":',
         '{"application/json":', payload, '}}}'
@@ -1264,27 +1264,27 @@ test_that("a complete user schema does not turn non-SQL JSON into a table", {
       '{"id":"s","state":"idle"}'
     }
     httr2::response(
-      status_code = 200L, url = req$url,
+      status_code = 200L, url = req[["url"]],
       headers = list("content-type" = "application/json"), body = charToRaw(body)
     )
   })
   session <- fabric_livy_session(
     "https://example.test/livy/sessions", token = "test", verbose = FALSE
   )
-  withr::defer(session$close())
+  withr::defer(session[["close"]]())
   for (kind in c("pyspark", "spark", "sparkr")) {
-    statement <- session$submit("example", kind = kind)
+    statement <- session[["submit"]]("example", kind = kind)
     for (refresh in c(FALSE, TRUE)) {
-      output <- statement$result(refresh = refresh)$output
-      expect_identical(output$parsed$label, "keep")
-      expect_identical(output$data[["application/json"]]$data[[1L]][[1L]], 1.23)
+      output <- statement[["result"]](refresh = refresh)[["output"]]
+      expect_identical(output[["parsed"]][["label"]], "keep")
+      expect_identical(output[["data"]][["application/json"]][["data"]][[1L]][[1L]], 1.23)
     }
   }
-  sql <- session$submit("example", kind = "sql")
-  expect_identical(sql$result()$output$parsed$amount, "1.230")
+  sql <- session[["submit"]]("example", kind = "sql")
+  expect_identical(sql[["result"]]()[["output"]][["parsed"]][["amount"]], "1.230")
   payload <- sub("[[1.230]]", "[1]", payload, fixed = TRUE)
-  expect_identical(session$submit("example", kind = "pyspark")$result()$output$parsed$data, 1L)
-  expect_error(sql$result(), class = "fabric_livy_protocol_error")
+  expect_identical(session[["submit"]]("example", kind = "pyspark")[["result"]]()[["output"]][["parsed"]][["data"]], 1L)
+  expect_error(sql[["result"]](), class = "fabric_livy_protocol_error")
 })
 
 test_that("Spark result detection requires exact JSON keys", {
@@ -1294,14 +1294,14 @@ test_that("Spark result detection requires exact JSON keys", {
   )
   decode <- function(json) {
     wire <- paste0('{"output":{"data":{"application/json":', json, '}}}')
-    fabric_livy_parse_output_data(fabric_livy_decode_json(wire)$output$data)
+    fabric_livy_parse_output_data(fabric_livy_decode_json(wire)[["output"]][["data"]])
   }
-  expect_identical(decode(payload)$amount, "1.230")
+  expect_identical(decode(payload)[["amount"]], "1.230")
   for (key in c("schema", "type", "data")) {
     ordinary <- sub(paste0('"', key, '"'), paste0('"', key, 'Version"'), payload)
     result <- decode(ordinary)
-    expect_identical(result$note, "keep me")
-    rows <- if (key == "data") result$dataVersion else result$data
+    expect_identical(result[["note"]], "keep me")
+    rows <- if (key == "data") result[["dataVersion"]] else result[["data"]]
     expect_identical(rows[[1L]], 1.23)
   }
 })
@@ -1313,16 +1313,16 @@ test_that("Livy distinguishes user JSON fields from typed table headers", {
       '{"output":{"status":"ok","data":{"application/json":', payload,
       ',"application/vnd.test+json":{"nested":', payload, '}}}}'
     )
-    data <- fabric_livy_decode_json(wire)$output$data
-    expect_identical(data[["application/json"]]$data[[1L]][[1L]], 1.23)
-    expect_identical(data[["application/vnd.test+json"]]$nested, data[["application/json"]])
+    data <- fabric_livy_decode_json(wire)[["output"]][["data"]]
+    expect_identical(data[["application/json"]][["data"]][[1L]][[1L]], 1.23)
+    expect_identical(data[["application/vnd.test+json"]][["nested"]], data[["application/json"]])
   }
   wire <- paste0(
     '{"output":{"data":{"application/vnd.livy.table.v1+json":', payload, '}}}'
   )
-  data <- fabric_livy_decode_json(wire)$output$data
-  expect_identical(fabric_livy_parse_output_data(data)$id, "1.230")
-  expect_identical(fabric_livy_parse_table(payload)$id, "1.230")
+  data <- fabric_livy_decode_json(wire)[["output"]][["data"]]
+  expect_identical(fabric_livy_parse_output_data(data)[["id"]], "1.230")
+  expect_identical(fabric_livy_parse_table(payload)[["id"]], "1.230")
 })
 
 test_that("Livy HTTP decoding preserves numeric DECIMAL tokens", {
@@ -1337,7 +1337,7 @@ test_that("Livy HTTP decoding preserves numeric DECIMAL tokens", {
     .httr2_perform = function(req, ...) {
       httr2::response(
         status_code = 200L,
-        url = req$url,
+        url = req[["url"]],
         headers = list("content-type" = "application/json"),
         body = charToRaw(body)
       )
@@ -1349,13 +1349,13 @@ test_that("Livy HTTP decoding preserves numeric DECIMAL tokens", {
     "https://api.fabric.test/v1/workspaces/w/livyApi/versions/2023-12-01/sessions/1/statements/2",
     fabric_credential(token = "test-token")
   )
-  parsed <- fabric_livy_parse_output_data(response$output$data)
+  parsed <- fabric_livy_parse_output_data(response[["output"]][["data"]])
 
   expect_identical(
-    parsed$amount,
+    parsed[["amount"]],
     "12345678901234567890.123456789012345"
   )
-  expect_identical(parsed$ratio, 1.25)
+  expect_identical(parsed[["ratio"]], 1.25)
 })
 
 test_that("Livy table conversion follows the declared Spark schema", {
@@ -1385,28 +1385,28 @@ test_that("Livy table conversion follows the declared Spark schema", {
     )
   ))
 
-  expect_s3_class(parsed$all_null_date, "Date")
-  expect_true(all(is.na(parsed$all_null_date)))
-  expect_identical(parsed$long, c("9007199254740993", "-1"))
+  expect_s3_class(parsed[["all_null_date"]], "Date")
+  expect_true(all(is.na(parsed[["all_null_date"]])))
+  expect_identical(parsed[["long"]], c("9007199254740993", "-1"))
   expect_identical(
-    parsed$amount,
+    parsed[["amount"]],
     c("12345678901234567890.123456789012345", "-0.0100")
   )
-  expect_s3_class(parsed$at, "POSIXct")
+  expect_s3_class(parsed[["at"]], "POSIXct")
   expect_equal(
-    format(parsed$at[[1L]], "%Y-%m-%d %H:%M:%OS3", tz = "UTC"),
+    format(parsed[["at"]][[1L]], "%Y-%m-%d %H:%M:%OS3", tz = "UTC"),
     "2026-08-10 12:30:01.125"
   )
   expect_identical(
-    parsed$local_at,
+    parsed[["local_at"]],
     c("2026-08-10 12:30:01.125", NA_character_)
   )
-  expect_true(is.nan(parsed$measurement[[1L]]))
-  expect_identical(parsed$measurement[[2L]], Inf)
-  expect_identical(rawToChar(parsed$bytes[[1L]]), "abc")
-  expect_null(parsed$bytes[[2L]])
-  expect_identical(parsed$nested[[1L]][[1L]], "9007199254740993")
-  expect_identical(attr(parsed, "spark_schema")[[2L]]$type, "BIGINT_TYPE")
+  expect_true(is.nan(parsed[["measurement"]][[1L]]))
+  expect_identical(parsed[["measurement"]][[2L]], Inf)
+  expect_identical(rawToChar(parsed[["bytes"]][[1L]]), "abc")
+  expect_null(parsed[["bytes"]][[2L]])
+  expect_identical(parsed[["nested"]][[1L]][[1L]], "9007199254740993")
+  expect_identical(attr(parsed, "spark_schema")[[2L]][["type"]], "BIGINT_TYPE")
 
   empty <- fabric_livy_parse_table(list(
     headers = list(
@@ -1415,9 +1415,9 @@ test_that("Livy table conversion follows the declared Spark schema", {
     ),
     data = list()
   ))
-  expect_identical(empty$id, character())
-  expect_s3_class(empty$day, "Date")
-  expect_length(empty$day, 0L)
+  expect_identical(empty[["id"]], character())
+  expect_s3_class(empty[["day"]], "Date")
+  expect_length(empty[["day"]], 0L)
   expect_length(attr(empty, "spark_schema"), 2L)
 })
 
@@ -1456,8 +1456,8 @@ test_that("Fabric SQL nulls remain distinguishable from textual NaN", {
     data = list(list(NULL, "2026-08-10T12:30:01.125"))
   ))
 
-  expect_identical(parsed$nan_value, NA_real_)
-  expect_identical(parsed$local_at, "2026-08-10 12:30:01.125")
+  expect_identical(parsed[["nan_value"]], NA_real_)
+  expect_identical(parsed[["local_at"]], "2026-08-10 12:30:01.125")
 })
 
 test_that("Spark SQL JSON output is parsed into a tibble", {
@@ -1489,8 +1489,8 @@ test_that("Spark SQL JSON output is parsed into a tibble", {
     url = "https://example.test/statements/6"
   )
 
-  expect_s3_class(result$output$parsed, "tbl_df")
-  expect_identical(result$output$parsed$fabricqueryr_sql_value, 42L)
+  expect_s3_class(result[["output"]][["parsed"]], "tbl_df")
+  expect_identical(result[["output"]][["parsed"]][["fabricqueryr_sql_value"]], 42L)
 })
 
 test_that("Livy preserves duplicate SQL aliases and joined columns by position", {
@@ -1657,22 +1657,22 @@ test_that("high-concurrency sessions use HC and REPL endpoints", {
     token = "token",
     verbose = FALSE
   )
-  expect_equal(calls[[1L]]$payload$sessionTag, "packed-work")
-  expect_equal(calls[[1L]]$payload$artifactName, "TestLakehouse")
-  expect_false(calls[[1L]]$idempotent)
+  expect_equal(calls[[1L]][["payload"]][["sessionTag"]], "packed-work")
+  expect_equal(calls[[1L]][["payload"]][["artifactName"]], "TestLakehouse")
+  expect_false(calls[[1L]][["idempotent"]])
 
-  session$wait(timeout = 1, poll_interval = 0)
-  statement <- session$submit("print(1)", "pyspark")
+  session[["wait"]](timeout = 1, poll_interval = 0)
+  statement <- session[["submit"]]("print(1)", "pyspark")
   expect_s3_class(statement, "FabricLivyStatement")
   expect_match(
-    calls[[3L]]$url,
+    calls[[3L]][["url"]],
     paste0(
       "/highConcurrencySessions/shared-session/",
       "repls/isolated-repl/statements$"
     )
   )
-  expect_error(session$reset_timeout(), "not supported")
-  session$close()
+  expect_error(session[["reset_timeout"]](), "not supported")
+  session[["close"]]()
 })
 
 test_that("session reset timeout sends an explicit JSON payload", {
@@ -1693,10 +1693,10 @@ test_that("session reset timeout sends an explicit JSON payload", {
     token = "token",
     verbose = FALSE
   )
-  expect_identical(session$reset_timeout(), session)
-  expect_equal(reset_url, paste0(session$url, "/reset-timeout"))
+  expect_identical(session[["reset_timeout"]](), session)
+  expect_equal(reset_url, paste0(session[["url"]], "/reset-timeout"))
   expect_identical(reset_payload, structure(list(), names = character()))
-  session$close()
+  session[["close"]]()
 })
 
 test_that("closing an auto-terminated Livy session accepts 404", {
@@ -1718,18 +1718,18 @@ test_that("closing an auto-terminated Livy session accepts 404", {
   )
 
   deadline <- Sys.time() + 5
-  expect_true(session$close(deadline = deadline))
+  expect_true(session[["close"]](deadline = deadline))
   expect_identical(accepted, 404L)
   expect_identical(received_deadline, deadline)
-  expect_true(session$closed)
+  expect_true(session[["closed"]])
 })
 
 test_that("fabric_livy_query closes temporary session after failure", {
   closed <- FALSE
   fake_session <- new.env(parent = emptyenv())
-  fake_session$wait <- function(...) invisible(fake_session)
-  fake_session$run <- function(...) rlang::abort("spark failed")
-  fake_session$close <- function(deadline = NULL) {
+  fake_session[["wait"]] <- function(...) invisible(fake_session)
+  fake_session[["run"]] <- function(...) rlang::abort("spark failed")
+  fake_session[["close"]] <- function(deadline = NULL) {
     closed <<- TRUE
     TRUE
   }
@@ -1753,9 +1753,9 @@ test_that("fabric_livy_query closes temporary session after failure", {
 test_that("fabric_livy_query warns without losing a successful result", {
   result <- structure(list(state = "available"), class = "livy-result")
   fake_session <- new.env(parent = emptyenv())
-  fake_session$wait <- function(...) invisible(fake_session)
-  fake_session$run <- function(...) result
-  fake_session$close <- function(deadline = NULL) rlang::abort("delete failed")
+  fake_session[["wait"]] <- function(...) invisible(fake_session)
+  fake_session[["run"]] <- function(...) result
+  fake_session[["close"]] <- function(deadline = NULL) rlang::abort("delete failed")
   local_mocked_bindings(
     fabric_livy_session = function(...) fake_session
   )
@@ -1779,10 +1779,10 @@ test_that("fabric_livy_query retains execution and bounded cleanup failures", {
   skip_on_cran()
   cleanup_deadline <- NULL
   fake_session <- new.env(parent = emptyenv())
-  fake_session$url <- "https://api.fabric.microsoft.com/livy/sessions/42"
-  fake_session$wait <- function(...) invisible(fake_session)
-  fake_session$run <- function(...) rlang::abort("spark failed")
-  fake_session$close <- function(deadline = NULL) {
+  fake_session[["url"]] <- "https://api.fabric.microsoft.com/livy/sessions/42"
+  fake_session[["wait"]] <- function(...) invisible(fake_session)
+  fake_session[["run"]] <- function(...) rlang::abort("spark failed")
+  fake_session[["close"]] <- function(deadline = NULL) {
     cleanup_deadline <<- deadline
     rlang::abort("delete failed")
   }
@@ -1801,17 +1801,17 @@ test_that("fabric_livy_query retains execution and bounded cleanup failures", {
     class = "fabric_livy_execution_cleanup_error"
   )
 
-  expect_match(conditionMessage(error$parent), "spark failed", fixed = TRUE)
-  expect_s3_class(error$cleanup_error, "fabric_livy_cleanup_error")
+  expect_match(conditionMessage(error[["parent"]]), "spark failed", fixed = TRUE)
+  expect_s3_class(error[["cleanup_error"]], "fabric_livy_cleanup_error")
   expect_match(
-    conditionMessage(error$cleanup_error),
+    conditionMessage(error[["cleanup_error"]]),
     "delete failed",
     fixed = TRUE
   )
   expect_s3_class(cleanup_deadline, "POSIXct")
   expect_gt(cleanup_deadline, Sys.time())
   expect_lte(cleanup_deadline, Sys.time() + 5)
-  expect_identical(error$session_url, fake_session$url)
+  expect_identical(error[["session_url"]], fake_session[["url"]])
 })
 
 test_that("batch jobs expose success logs and structured results", {
@@ -1864,21 +1864,21 @@ test_that("batch jobs expose success logs and structured results", {
     verbose = FALSE
   )
   expect_s3_class(batch, "FabricLivyBatch")
-  expect_match(calls[[1L]]$url, "/batches$")
-  expect_false(calls[[1L]]$idempotent)
-  expect_equal(calls[[1L]]$payload$args, "success")
+  expect_match(calls[[1L]][["url"]], "/batches$")
+  expect_false(calls[[1L]][["idempotent"]])
+  expect_equal(calls[[1L]][["payload"]][["args"]], "success")
   expect_equal(
-    calls[[1L]]$payload$conf[["spark.targetLakehouse"]],
+    calls[[1L]][["payload"]][["conf"]][["spark.targetLakehouse"]],
     "22222222-2222-4222-8222-222222222222"
   )
 
-  batch$wait(timeout = 1, poll_interval = 0)
-  result <- batch$result(refresh = FALSE)
+  batch[["wait"]](timeout = 1, poll_interval = 0)
+  result <- batch[["result"]](refresh = FALSE)
   expect_s3_class(result, "fabric_livy_batch_result")
-  expect_equal(result$result, "Succeeded")
-  expect_equal(result$app_id, "application-1")
+  expect_equal(result[["result"]], "Succeeded")
+  expect_equal(result[["app_id"]], "application-1")
   expect_match(
-    paste(batch$logs(refresh = FALSE), collapse = "\n"),
+    paste(batch[["logs"]](refresh = FALSE), collapse = "\n"),
     "FABRICQUERYR_BATCH_SUCCESS"
   )
 })
@@ -1890,7 +1890,7 @@ test_that("Livy vector fields remain JSON arrays when length one", {
       request <<- req
       httr2::response(
         status_code = 200L,
-        url = req$url,
+        url = req[["url"]],
         headers = list("content-type" = "application/json"),
         body = charToRaw('{"id":"batch-1","state":"starting"}')
       )
@@ -1908,13 +1908,13 @@ test_that("Livy vector fields remain JSON arrays when length one", {
     )
   )
 
-  expect_s3_class(request$body$data$args, "AsIs")
-  expect_s3_class(request$body$data$jars, "AsIs")
-  expect_false(inherits(request$body$data$file, "AsIs"))
+  expect_s3_class(request[["body"]][["data"]][["args"]], "AsIs")
+  expect_s3_class(request[["body"]][["data"]][["jars"]], "AsIs")
+  expect_false(inherits(request[["body"]][["data"]][["file"]], "AsIs"))
   expect_equal(
     as.character(jsonlite::toJSON(
-      request$body$data,
-      auto_unbox = request$body$params$auto_unbox
+      request[["body"]][["data"]],
+      auto_unbox = request[["body"]][["params"]][["auto_unbox"]]
     )),
     '{"file":"fixture.py","args":["success"],"jars":["dependency.jar"]}'
   )
@@ -1956,16 +1956,16 @@ test_that("batch failures and cancellation preserve service details", {
     verbose = FALSE
   )
   error <- expect_error(
-    batch$wait(timeout = 1, poll_interval = 0),
+    batch[["wait"]](timeout = 1, poll_interval = 0),
     class = "fabric_livy_batch_error"
   )
   expect_match(conditionMessage(error), "intentional batch failure")
-  expect_equal(error$logs[[1L]], "driver log")
-  expect_length(error$error_info, 1L)
+  expect_equal(error[["logs"]][[1L]], "driver log")
+  expect_length(error[["error_info"]], 1L)
 
-  expect_true(batch$cancel())
-  expect_true(batch$cancel_requested)
-  expect_match(mode, paste0("^DELETE ", batch$url, "$"))
+  expect_true(batch[["cancel"]]())
+  expect_true(batch[["cancel_requested"]])
+  expect_match(mode, paste0("^DELETE ", batch[["url"]], "$"))
   expect_identical(accepted, 404L)
 })
 
@@ -1995,26 +1995,26 @@ test_that("batch timeout can request cancellation", {
     verbose = FALSE
   )
   error <- expect_error(
-    batch$wait(
+    batch[["wait"]](
       timeout = 0,
       poll_interval = 0,
       cancel_on_timeout = TRUE
     ),
     class = "fabric_livy_timeout_error"
   )
-  expect_s3_class(error$batch, "fabric_livy_batch_metadata")
-  expect_identical(error$batch$id, batch$id)
-  expect_identical(error$batch$url, batch$url)
-  expect_identical(error$handle, batch)
-  expect_identical(error$kind, "batch")
-  expect_identical(error$last_state, "starting")
-  expect_identical(error$last_response, batch$response)
+  expect_s3_class(error[["batch"]], "fabric_livy_batch_metadata")
+  expect_identical(error[["batch"]][["id"]], batch[["id"]])
+  expect_identical(error[["batch"]][["url"]], batch[["url"]])
+  expect_identical(error[["handle"]], batch)
+  expect_identical(error[["kind"]], "batch")
+  expect_identical(error[["last_state"]], "starting")
+  expect_identical(error[["last_response"]], batch[["response"]])
   expect_true(cancelled)
-  expect_true(batch$cancel_requested)
+  expect_true(batch[["cancel_requested"]])
   expect_s3_class(cancel_deadline, "POSIXct")
   expect_gt(cancel_deadline, Sys.time())
-  expect_true(error$cancel_accepted)
-  expect_null(error$cancel_error)
+  expect_true(error[["cancel_accepted"]])
+  expect_null(error[["cancel_error"]])
 })
 
 test_that("batch timeout retains a bounded cleanup cancellation failure", {
@@ -2043,16 +2043,16 @@ test_that("batch timeout retains a bounded cleanup cancellation failure", {
   )
 
   error <- expect_error(
-    batch$wait(timeout = 0, cancel_on_timeout = TRUE),
+    batch[["wait"]](timeout = 0, cancel_on_timeout = TRUE),
     class = "fabric_livy_timeout_error"
   )
-  expect_false(error$cancel_accepted)
+  expect_false(error[["cancel_accepted"]])
   expect_match(
-    conditionMessage(error$cancel_error),
+    conditionMessage(error[["cancel_error"]]),
     "cancellation deadline exhausted",
     fixed = TRUE
   )
-  expect_s3_class(error$cancel_error, "fabric_livy_cancellation_error")
+  expect_s3_class(error[["cancel_error"]], "fabric_livy_cancellation_error")
   expect_false(
     grepl(
       "sentinel-cancel-secret",
@@ -2060,8 +2060,8 @@ test_that("batch timeout retains a bounded cleanup cancellation failure", {
       fixed = TRUE
     )
   )
-  expect_identical(error$handle, batch)
-  expect_false(batch$cancel_requested)
+  expect_identical(error[["handle"]], batch)
+  expect_false(batch[["cancel_requested"]])
 })
 
 test_that("statement wait polls through cancelling until cancelled", {
@@ -2089,18 +2089,18 @@ test_that("statement wait polls through cancelling until cancelled", {
     token = "token",
     verbose = FALSE
   )
-  statement <- session$submit("print(1)", "pyspark")
-  statement$wait(
+  statement <- session[["submit"]]("print(1)", "pyspark")
+  statement[["wait"]](
     timeout = 1,
     poll_interval = 0,
     error_on_failure = FALSE
   )
 
-  expect_identical(statement$state, "cancelled")
+  expect_identical(statement[["state"]], "cancelled")
   expect_identical(calls, 4L)
-  result <- statement$result(refresh = FALSE, error_on_failure = FALSE)
-  expect_identical(result$state, "cancelled")
-  session$close()
+  result <- statement[["result"]](refresh = FALSE, error_on_failure = FALSE)
+  expect_identical(result[["state"]], "cancelled")
+  session[["close"]]()
 })
 
 test_that("top-level batch waiting cancels on timeout and exposes its handle", {
@@ -2133,13 +2133,13 @@ test_that("top-level batch waiting cancels on timeout and exposes its handle", {
     class = "fabric_livy_timeout_error"
   )
 
-  expect_s3_class(error$batch, "fabric_livy_batch_metadata")
-  expect_identical(error$batch$id, "slow-batch")
-  expect_true(error$batch$cancel_requested)
-  expect_s3_class(error$handle, "FabricLivyBatch")
-  expect_identical(error$handle$status(refresh = FALSE)$id, "slow-batch")
+  expect_s3_class(error[["batch"]], "fabric_livy_batch_metadata")
+  expect_identical(error[["batch"]][["id"]], "slow-batch")
+  expect_true(error[["batch"]][["cancel_requested"]])
+  expect_s3_class(error[["handle"]], "FabricLivyBatch")
+  expect_identical(error[["handle"]][["status"]](refresh = FALSE)[["id"]], "slow-batch")
   expect_identical(calls, c("POST", "DELETE"))
-  expect_identical(error$handle$status()$state, "running")
+  expect_identical(error[["handle"]][["status"]]()[["state"]], "running")
   expect_identical(calls, c("POST", "DELETE", "GET"))
 })
 
@@ -2162,7 +2162,7 @@ test_that("Livy handles and timeout errors do not serialize credentials", {
     )
   )
   handles <- lapply(credentials, function(credential) {
-    FabricLivyBatch$new(
+    FabricLivyBatch[["new"]](
       response = list(id = "batch-id", state = "starting"),
       url = "https://example.test/livy/batches",
       credential = credential,
@@ -2185,19 +2185,19 @@ test_that("Livy handles and timeout errors do not serialize credentials", {
     fabric_livy_abort_timeout(
       "batch",
       handles[[1L]],
-      handles[[1L]]$response
+      handles[[1L]][["response"]]
     ),
     error = identity
   )
   serialized_error <- rawToChar(serialize(error, NULL, ascii = TRUE))
-  expect_s3_class(error$batch, "fabric_livy_batch_metadata")
-  expect_identical(error$batch$id, "batch-id")
-  expect_identical(error$handle, handles[[1L]])
+  expect_s3_class(error[["batch"]], "fabric_livy_batch_metadata")
+  expect_identical(error[["batch"]][["id"]], "batch-id")
+  expect_identical(error[["handle"]], handles[[1L]])
   expect_false(grepl(secrets[["static"]], serialized_error, fixed = TRUE))
 
   restored_error <- unserialize(serialize(error, NULL))
   credential_error <- rlang::catch_cnd(
-    restored_error$handle$status(),
+    restored_error[["handle"]][["status"]](),
     classes = "error"
   )
   expect_s3_class(credential_error, "fabric_livy_credential_error")
@@ -2209,7 +2209,7 @@ test_that("Livy handles and timeout errors do not serialize credentials", {
 
   restored <- unserialize(serialize(handles[[1L]], NULL))
   expect_error(
-    restored$status(),
+    restored[["status"]](),
     "no longer has an in-process credential",
     class = "fabric_livy_credential_error"
   )
@@ -2233,7 +2233,7 @@ test_that("Livy polling sleep is clamped to the remaining budget", {
 
 test_that("Lakehouse records without a Livy endpoint explain how to supply it", {
   lakehouse <- r6_test_record()
-  for (record in list(lakehouse, lakehouse$as_list())) {
+  for (record in list(lakehouse, lakehouse[["as_list"]]())) {
     expect_error(
       fabric_livy_query(record, code = "print(1 + 2)", verbose = FALSE),
       "supply livy_url copied from Lakehouse settings > Livy endpoint",
@@ -2499,11 +2499,11 @@ test_that("session run validates polling before submitting a statement", {
   expect_identical(posts, 1L)
 
   expect_error(
-    session$run("print(1)", timeout = Inf),
+    session[["run"]]("print(1)", timeout = Inf),
     "timeout"
   )
   expect_identical(posts, 1L)
-  session$close()
+  session[["close"]]()
 })
 
 test_that("batch result validates error_on_failure before refresh", {
@@ -2525,24 +2525,24 @@ test_that("batch result validates error_on_failure before refresh", {
     verbose = FALSE
   )
 
-  expect_error(batch$result(error_on_failure = NA), "must be TRUE or FALSE")
+  expect_error(batch[["result"]](error_on_failure = NA), "must be TRUE or FALSE")
   expect_identical(gets, 0L)
 })
 
 test_that("Livy result methods latch terminal completion times", {
   credential <- livy_test_credential()
-  batch <- FabricLivyBatch$new(
+  batch <- FabricLivyBatch[["new"]](
     response = list(id = "batch", state = "success", result = "Succeeded"),
     url = "https://example.test/batches",
     credential = credential,
     verbose = FALSE
   )
-  first_batch <- batch$result(refresh = FALSE)
-  second_batch <- batch$result(refresh = FALSE)
-  expect_s3_class(batch$completed_local, "POSIXct")
-  expect_identical(first_batch$completed_local, second_batch$completed_local)
+  first_batch <- batch[["result"]](refresh = FALSE)
+  second_batch <- batch[["result"]](refresh = FALSE)
+  expect_s3_class(batch[["completed_local"]], "POSIXct")
+  expect_identical(first_batch[["completed_local"]], second_batch[["completed_local"]])
 
-  statement <- FabricLivyStatement$new(
+  statement <- FabricLivyStatement[["new"]](
     session = new.env(parent = emptyenv()),
     response = list(
       id = 1L,
@@ -2553,16 +2553,16 @@ test_that("Livy result methods latch terminal completion times", {
     credential = credential,
     verbose = FALSE
   )
-  first_statement <- statement$result(refresh = FALSE)
-  second_statement <- statement$result(refresh = FALSE)
-  expect_s3_class(statement$completed_local, "POSIXct")
+  first_statement <- statement[["result"]](refresh = FALSE)
+  second_statement <- statement[["result"]](refresh = FALSE)
+  expect_s3_class(statement[["completed_local"]], "POSIXct")
   expect_identical(
-    first_statement$completed_local,
-    second_statement$completed_local
+    first_statement[["completed_local"]],
+    second_statement[["completed_local"]]
   )
   expect_identical(
-    first_statement$duration_sec,
-    second_statement$duration_sec
+    first_statement[["duration_sec"]],
+    second_statement[["duration_sec"]]
   )
 })
 
@@ -2576,14 +2576,14 @@ test_that("Livy handles print concise summaries without credentials", {
     token = "never-print-this-token",
     verbose = FALSE
   )
-  statement <- FabricLivyStatement$new(
+  statement <- FabricLivyStatement[["new"]](
     session = session,
     response = list(id = 7L, state = "waiting"),
     url = "https://example.test/livy/sessions/session/statements/7",
     credential = credential,
     verbose = FALSE
   )
-  batch <- FabricLivyBatch$new(
+  batch <- FabricLivyBatch[["new"]](
     response = list(id = "batch", state = "running"),
     url = "https://example.test/livy/batches",
     credential = credential,
@@ -2635,7 +2635,7 @@ test_that("Livy count-only responses still yield the requested activity page", {
       skip = 3L,
       token = "token"
     )
-    expect_identical(page$id, "activity-id")
+    expect_identical(page[["id"]], "activity-id")
     expect_equal(attr(page, "total_count"), 12)
     expect_identical(attr(page, "skip"), 3L)
     expect_identical(
@@ -2658,13 +2658,13 @@ test_that("Livy does not retry genuinely empty or exhausted pages", {
     calls <- 0L
     local_mocked_bindings(fabric_livy_json = function(...) {
       calls <<- calls + 1L
-      list(items = list(), totalCountOfMatchedItems = case$total)
+      list(items = list(), totalCountOfMatchedItems = case[["total"]])
     })
     page <- fabric_livy_sessions(
       "https://example.test/livy",
       token = "token",
-      skip = case$skip,
-      count = case$count
+      skip = case[["skip"]],
+      count = case[["count"]]
     )
     expect_equal(nrow(page), 0L)
     expect_identical(calls, 1L)
@@ -2702,10 +2702,10 @@ test_that("session waits stop on all documented terminal states", {
       verbose = FALSE
     )
     expect_error(
-      session$wait(timeout = 1, poll_interval = 0),
+      session[["wait"]](timeout = 1, poll_interval = 0),
       class = "fabric_livy_session_error"
     )
-    session$close()
+    session[["close"]]()
   }
 
   check_terminal("success")
@@ -2728,7 +2728,7 @@ test_that("idle Livy sessions with explicit Fabric errors are not ready", {
       fabricSessionStateInfo = list(error = list(message = "failed"))
     )
     local_mocked_bindings(fabric_livy_json = function(...) response)
-    session <- FabricLivySession$new(
+    session <- FabricLivySession[["new"]](
       response = response,
       livy_url = "https://example.test/livy/sessions",
       high_concurrency = hc,
@@ -2736,7 +2736,7 @@ test_that("idle Livy sessions with explicit Fabric errors are not ready", {
       verbose = FALSE
     )
     expect_error(
-      session$wait(timeout = 1, poll_interval = 0),
+      session[["wait"]](timeout = 1, poll_interval = 0),
       class = "fabric_livy_session_error"
     )
   }
@@ -2790,10 +2790,10 @@ test_that("session wait continues through an Uncertain intermediate result", {
     verbose = FALSE
   )
 
-  expect_invisible(session$wait(timeout = 1, poll_interval = 0))
-  expect_identical(session$state, "idle")
+  expect_invisible(session[["wait"]](timeout = 1, poll_interval = 0))
+  expect_identical(session[["state"]], "idle")
   expect_length(responses, 0L)
-  session$close()
+  session[["close"]]()
 })
 test_that("generic Livy JSON preserves doubles throughout their finite range", {
   values <- c(
@@ -2801,17 +2801,17 @@ test_that("generic Livy JSON preserves doubles throughout their finite range", {
     1,
     pi,
     1 / 3,
-    1 - .Machine$double.eps / 2,
-    1 + .Machine$double.eps,
+    1 - .Machine[["double.eps"]] / 2,
+    1 + .Machine[["double.eps"]],
     2^53 - 1,
     2^53,
     2^53 + 2,
     1.2345678901234567e-100,
     1.2345678901234567e100,
-    .Machine$double.xmin,
-    .Machine$double.xmin * (1 - .Machine$double.eps),
-    .Machine$double.xmin * .Machine$double.eps,
-    .Machine$double.xmax
+    .Machine[["double.xmin"]],
+    .Machine[["double.xmin"]] * (1 - .Machine[["double.eps"]]),
+    .Machine[["double.xmin"]] * .Machine[["double.eps"]],
+    .Machine[["double.xmax"]]
   )
   values <- c(values, -values)
 
@@ -2826,8 +2826,8 @@ test_that("generic Livy JSON preserves doubles across exponents", {
   exponents <- seq(-1000, 1000, by = 20)
   values <- c(
     pi / 4 * 2^exponents,
-    (1 + .Machine$double.eps) * 2^exponents,
-    -(1 - .Machine$double.eps / 2) * 2^exponents
+    (1 + .Machine[["double.eps"]]) * 2^exponents,
+    -(1 - .Machine[["double.eps"]] / 2) * 2^exponents
   )
 
   expect_identical(fabric_livy_parse_json(values), values)
@@ -2837,10 +2837,10 @@ test_that("generic Livy JSON preserves nested numeric and exact text values", {
   value <- list(
     fraction = pi,
     nested = list(
-      adjacent = c(1 - .Machine$double.eps / 2, 1 + .Machine$double.eps),
+      adjacent = c(1 - .Machine[["double.eps"]] / 2, 1 + .Machine[["double.eps"]]),
       large = 2^53 + 2,
-      smallest = .Machine$double.xmin * .Machine$double.eps,
-      largest = .Machine$double.xmax,
+      smallest = .Machine[["double.xmin"]] * .Machine[["double.eps"]],
+      largest = .Machine[["double.xmax"]],
       missing = NULL
     ),
     integer = 1L,
@@ -2875,10 +2875,10 @@ test_that("generic Livy MIME output preserves tabular double precision", {
   values <- c(
     pi,
     1 / 3,
-    1 + .Machine$double.eps,
+    1 + .Machine[["double.eps"]],
     2^53 + 2,
-    .Machine$double.xmin * .Machine$double.eps,
-    .Machine$double.xmax
+    .Machine[["double.xmin"]] * .Machine[["double.eps"]],
+    .Machine[["double.xmax"]]
   )
   rows <- lapply(seq_along(values), function(index) {
     list(id = index, value = values[[index]], opposite = -values[[index]])
@@ -2904,7 +2904,7 @@ test_that("generic Livy MIME output preserves tabular double precision", {
       url = "https://example.test/statements/4"
     )
 
-    expect_identical(result$output$parsed, expected)
+    expect_identical(result[["output"]][["parsed"]], expected)
   }
 })
 
@@ -2933,12 +2933,12 @@ test_that("generic Livy MIME retains mixed numeric arrays without character coer
         "https://example.test/statements/4"
       )
       expected <- list(numeric_test_decode(token), "text", NULL, TRUE)
-      expect_identical(result$output$parsed, expected)
+      expect_identical(result[["output"]][["parsed"]], expected)
       expect_identical(
-        writeBin(result$output$parsed[[1L]], raw()),
+        writeBin(result[["output"]][["parsed"]][[1L]], raw()),
         writeBin(expected[[1L]], raw())
       )
-      expect_identical(result$output$data[[mime]], response$output$data[[mime]])
+      expect_identical(result[["output"]][["data"]][[mime]], response[["output"]][["data"]][[mime]])
     }
   }
 })
@@ -2950,12 +2950,12 @@ test_that("generic Livy arrays retain protected integer and decimal text beside 
     '[9223372036854775807,1.7976931348623157e308]]}'
   ))
   result <- fabric_livy_parse_json(value)
-  expect_identical(result$values, list("9007199254740993", pi, NULL))
+  expect_identical(result[["values"]], list("9007199254740993", pi, NULL))
   expect_identical(
-    result$nested,
+    result[["nested"]],
     list(
-      list("12345678901234567890.123456789012345678", 1 + .Machine$double.eps),
-      list("9223372036854775807", .Machine$double.xmax)
+      list("12345678901234567890.123456789012345678", 1 + .Machine[["double.eps"]]),
+      list("9223372036854775807", .Machine[["double.xmax"]])
     )
   )
   expect_identical(
@@ -2975,25 +2975,25 @@ test_that("generic Livy record arrays keep mixed list columns and missing cells"
   ))
   result <- fabric_livy_parse_json(value)
   expect_s3_class(result, "tbl_df")
-  expect_identical(result$id, 1:4)
-  expect_identical(result$value, list(pi, "text", NULL, NULL))
+  expect_identical(result[["id"]], 1:4)
+  expect_identical(result[["value"]], list(pi, "text", NULL, NULL))
   expect_identical(
-    result$nested$value,
-    list(1 + .Machine$double.eps, "label", NULL, NULL)
+    result[["nested"]][["value"]],
+    list(1 + .Machine[["double.eps"]], "label", NULL, NULL)
   )
-  expect_identical(result$array, list(1L, 2L, NULL, NULL))
+  expect_identical(result[["array"]], list(1L, 2L, NULL, NULL))
 })
 
 test_that("generic Livy JSON keeps scalar and array positions and identifies null rows", {
   parse <- function(doc) {
     wire <- paste0('{"output":{"data":{"application/json":', doc, '}}}')
-    fabric_livy_parse_output_data(fabric_livy_decode_json(wire)$output$data)
+    fabric_livy_parse_output_data(fabric_livy_decode_json(wire)[["output"]][["data"]])
   }
   expect_identical(parse('[1,[2]]'), list(1L, list(2L)))
   expect_identical(parse('[[1],2]'), list(list(1L), 2L))
-  expect_identical(parse('[{"id":[1]},{"id":1}]')$id, list(list(1L), 1L))
+  expect_identical(parse('[{"id":[1]},{"id":1}]')[["id"]], list(list(1L), 1L))
   records <- parse('[{"id":123},null,{"id":null}]')
-  expect_identical(records$id, c(123L, NA_integer_, NA_integer_))
+  expect_identical(records[["id"]], c(123L, NA_integer_, NA_integer_))
   expect_identical(attr(records, "null_rows"), 2L)
   expect_null(attr(parse('[{"id":null}]'), "null_rows"))
 })
@@ -3007,7 +3007,7 @@ test_that("generic Livy JSON keeps empty arrays, objects and nulls distinct", {
   result <- fabric_livy_parse_output_data(list("application/json" = value))
   expect_s3_class(result, "tbl_df")
   empty_object <- structure(list(), names = character())
-  expect_identical(result$value, list(list(), empty_object, NULL, list(id = 7L)))
+  expect_identical(result[["value"]], list(list(), empty_object, NULL, list(id = 7L)))
 
   for (json in c('[[],{"id":7}]', '[{},{"id":7}]', '[{"":1},{"id":7}]')) {
     decoded <- fabric_livy_decode_json(json)
@@ -3027,28 +3027,28 @@ test_that("generic Livy simplification keeps compatible vectors and matrices usa
   ))
   result <- fabric_livy_parse_json(value)
   expect_identical(
-    result$numbers,
-    c(1, 1 + .Machine$double.eps, NA_real_, .Machine$double.xmax)
+    result[["numbers"]],
+    c(1, 1 + .Machine[["double.eps"]], NA_real_, .Machine[["double.xmax"]])
   )
-  expect_identical(result$integers, c(1L, NA_integer_, 3L))
-  expect_identical(result$logical, c(TRUE, NA, FALSE))
-  expect_identical(result$matrix, matrix(c(1, 3, 2, 4), nrow = 2L))
-  expect_identical(result$mixed_matrix, list(1:2, c("a", "b")))
+  expect_identical(result[["integers"]], c(1L, NA_integer_, 3L))
+  expect_identical(result[["logical"]], c(TRUE, NA, FALSE))
+  expect_identical(result[["matrix"]], matrix(c(1, 3, 2, 4), nrow = 2L))
+  expect_identical(result[["mixed_matrix"]], list(1:2, c("a", "b")))
   expect_identical(
-    result$cube,
+    result[["cube"]],
     array(c(1L, 5L, 3L, 7L, 2L, 6L, 4L, 8L), dim = c(2L, 2L, 2L))
   )
   expect_identical(
-    result$bigints,
+    result[["bigints"]],
     c("9007199254740993", NA_character_, "9007199254740995")
   )
   expect_identical(
-    result$strings,
-    list(1 + .Machine$double.eps, "Inf", "NaN", "NA")
+    result[["strings"]],
+    list(1 + .Machine[["double.eps"]], "Inf", "NaN", "NA")
   )
-  expect_identical(result$nulls, list(NULL, NULL))
-  expect_identical(result$empty, list())
-  expect_null(result$missing)
+  expect_identical(result[["nulls"]], list(NULL, NULL))
+  expect_identical(result[["empty"]], list())
+  expect_null(result[["missing"]])
 })
 test_that("Livy retains application flow through stored credentials", {
   credential <- fabric_credential(
@@ -3058,16 +3058,16 @@ test_that("Livy retains application flow through stored credentials", {
   )
   expect_identical(
     fabric_livy_audience(NULL, credential),
-    .fabric_audience$power_bi
+    .fabric_audience[["power_bi"]]
   )
   fixed <- fabric_credential(token = "synthetic")
-  fabric_get_token(fixed, .fabric_audience$fabric)
+  fabric_get_token(fixed, .fabric_audience[["fabric"]])
   expect_identical(
     fabric_get_token(fixed, fabric_livy_audience(NULL, fixed)),
     "synthetic"
   )
   error <- tryCatch(
-    fabric_get_token(fixed, .fabric_audience$storage),
+    fabric_get_token(fixed, .fabric_audience[["storage"]]),
     error = identity
   )
   expect_s3_class(error, "fabric_multi_audience_auth_error")
@@ -3089,9 +3089,9 @@ test_that("Livy restores decimal leaves in arrays maps and structs", {
     ',null]}],[null,null,null]]}'
   )
   parsed <- fabric_livy_parse_sql_json(raw)
-  expect_identical(parsed$a, list(list(decimal, NULL), NULL))
-  expect_identical(parsed$m, list(list(x = decimal, missing = NULL), NULL))
-  expect_identical(parsed$s, list(list(nested = list(decimal, NULL)), NULL))
+  expect_identical(parsed[["a"]], list(list(decimal, NULL), NULL))
+  expect_identical(parsed[["m"]], list(list(x = decimal, missing = NULL), NULL))
+  expect_identical(parsed[["s"]], list(list(nested = list(decimal, NULL)), NULL))
 })
 test_that("invalid Livy code cannot allocate a session", {
   requests <- 0L
@@ -3122,9 +3122,9 @@ test_that("struct fields named schema and values keep their own decimal types", 
       if (extra) paste0(',"amount":', decimal),
       '}]]}'
     )
-    result <- fabric_livy_parse_sql_json(raw)$s[[1L]]
-    expect_identical(result$values, list(decimal, NULL))
-    if (extra) expect_identical(result$amount, decimal)
+    result <- fabric_livy_parse_sql_json(raw)[["s"]][[1L]]
+    expect_identical(result[["values"]], list(decimal, NULL))
+    if (extra) expect_identical(result[["amount"]], decimal)
   }
 })
 
@@ -3137,8 +3137,8 @@ test_that("Livy restores decimal tokens in Fabric struct envelopes", {
   )
   result <- fabric_livy_parse_sql_json(raw)
   expect_identical(
-    result$s[[1]]$values[[1]],
+    result[["s"]][[1]][["values"]][[1]],
     "12345678901234567890.123456789012345"
   )
-  expect_identical(result$s[[1]]$schema[[1]]$dataType$precision, 38L)
+  expect_identical(result[["s"]][[1]][["schema"]][[1]][["dataType"]][["precision"]], 38L)
 })
