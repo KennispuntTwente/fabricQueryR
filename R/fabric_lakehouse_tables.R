@@ -1262,7 +1262,19 @@ fabric_lakehouse_write_table <- function(
       identical(.fabric_onelake_table_storage_target(candidate), location)
     }, logical(1))]
   }
-  if (length(matches) == 1L) fabric_records[[matches]] else list()
+  if (length(matches) != 1L) return(list())
+  candidate <- fabric_records[[matches]]
+  # A bare name can occur in multiple schemas, even when Fabric lists
+  # only one of them. A shortcut may legitimately point to another schema
+  # when the OneLake record confirms that same storage location.
+  if (identical(candidate[["name"]], record[["name"]])) {
+    location <- .fabric_onelake_table_storage_target(candidate)
+    if (!is.null(location$schema) && !identical(location$schema, schema_name) &&
+        !identical(location, .fabric_onelake_table_storage_target(record))) {
+      return(list())
+    }
+  }
+  candidate
 }
 
 # Bind normalized table rows into a stable tibble, including empty list columns

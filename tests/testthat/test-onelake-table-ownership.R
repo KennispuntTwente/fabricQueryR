@@ -97,6 +97,31 @@ test_that("a similar field cannot change the schema after catalog validation", {
   }
 })
 
+test_that("a single unqualified Fabric table cannot replace a different schema's metadata", {
+  item <- lakehouse_table_test_item("sales")
+  path <- function(schema) {
+    paste("https://onelake.dfs.fabric.microsoft.com", item$workspaceId, item$id,
+          "Tables", schema, "orders", sep = "/")
+  }
+  candidate <- list(name = "orders", location = path("finance"), type = "Managed")
+  entry <- list(name = "orders", schema_name = "sales", storage_location = path("sales"))
+  local_mocked_bindings(
+    .fabric_lakehouse_fabric_inventory = function(...) list(candidate),
+    .httr2_json = function(...) list(tables = list(entry))
+  )
+  inventory <- function() {
+    fabric_lakehouse_tables(item, schema = "sales", detail = FALSE, token = function(...) "test")
+  }
+  row <- inventory()
+  expect_length(row$fabric_raw[[1L]], 0L)
+  expect_identical(row$location, path("sales"))
+  entry$storage_location <- path("finance")
+  entry$table_type <- "External"
+  expect_identical(inventory()$fabric_raw[[1L]], candidate)
+  candidate <- list(nameBackup = "orders", location = path("finance"))
+  expect_length(inventory()$fabric_raw[[1L]], 0L)
+})
+
 test_that("table listings, details and existence checks reject contradictory metadata", {
   item <- lakehouse_table_test_item()
   entry <- list(name = "orders", schema_name = "sales", catalog_name = item$id)

@@ -209,6 +209,7 @@ Warehouse, or mirrored database, even when both have a table with the same name.
 This also works with `$sql_read_table()` and rows converted to lists.
 Lakehouse reads keep a shortcut's local name even when another table
 shares the name of its target.
+Listings no longer borrow a same-named table's location from another schema.
 
 * `fabric_warehouse_read_table()` uses the schema in raw OneLake table
 records so it doesn't read a same-named table in `dbo`.
