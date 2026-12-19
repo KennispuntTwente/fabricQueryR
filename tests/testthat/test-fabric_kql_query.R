@@ -900,6 +900,22 @@ test_that("Kusto v2 type metadata produces stable R columns", {
   )
 })
 
+test_that("KQL datetime columns apply explicit offsets and reject trailing text", {
+  stamp <- "2026-01-15T12:34:56"
+  times <- kusto_datetime_column(list(
+    paste0(stamp, "Z"), NULL, paste0(stamp, ".125+03:00"),
+    paste0(stamp, "-05:30"), stamp, paste0(stamp, "z")
+  ))
+  expect_identical(attr(times, "tzone"), "UTC")
+  expect_equal(as.numeric(times) - as.numeric(times[1L]),
+               c(0, NA, -10800 + 0.125, 19800, 0, 0))
+  for (suffix in c("junk", "Zextra", ".1Z\n", "+03:60", "+25:00", "+03:00Z")) {
+    expect_error(kusto_datetime_column(list(NULL, paste0(stamp, suffix))),
+                 class = "fabric_kql_protocol_error")
+  }
+  expect_length(kusto_datetime_column(list()), 0L)
+})
+
 test_that("KQL keeps decimal digits and scale in complete and progressive tables", {
   json <- paste0(
     '[{"FrameType":"DataSetHeader","Version":"v2.0","IsProgressive":true},',

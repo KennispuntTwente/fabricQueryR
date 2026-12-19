@@ -137,6 +137,8 @@ This also applies to IDs nested in Spark arrays, maps, and structs.
 
 * KQL now reads results sent in parts even when the response omits
 the part labels. Unrecognized parts raise an error so rows aren't skipped.
+KQL also applies time zone offsets when converting timestamps to UTC and
+rejects unexpected text after a timestamp.
 
 * `fabric_kql_write_table()` checks staging settings and column names
 before creating a table so an invalid write doesn't leave an empty table.
