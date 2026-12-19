@@ -1785,24 +1785,10 @@ kusto_integer_column <- function(values, type) {
 # result tibbles
 kusto_datetime_column <- function(values) {
   text <- kusto_character_column(values)
-  # strptime() accepts a valid prefix even if it leaves an offset unread.
-  pattern <- paste0(
-    "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?",
-    "(?:[Zz]|[+-](?:(?:0\\d|1[0-3]):?[0-5]\\d|14:?00))?\\z"
-  )
-  invalid <- function() {
+  out <- .fabric_parse_utc_time(text)
+  if (any(!is.na(text) & is.na(out))) {
     .fabric_abort("Kusto returned an invalid datetime value", class = "fabric_kql_protocol_error")
   }
-  if (any(!is.na(text) & !grepl(pattern, text, perl = TRUE))) invalid()
-  clean <- sub("[Zz]$", "", text)
-  offset <- grepl("[+-]\\d{2}:?\\d{2}$", clean)
-  format <- "%Y-%m-%dT%H:%M:%OS"
-  if (any(offset)) {
-    clean[offset] <- sub("([+-]\\d{2}):(\\d{2})$", "\\1\\2", clean[offset])
-    format <- ifelse(offset, paste0(format, "%z"), format)
-  }
-  out <- as.POSIXct(strptime(clean, format = format, tz = "UTC"), tz = "UTC")
-  if (any(!is.na(text) & is.na(out))) invalid()
   out
 }
 

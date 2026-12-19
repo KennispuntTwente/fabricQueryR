@@ -3201,7 +3201,7 @@ print.fabric_job_instance <- function(x, ...) {
   paste(unique(as.character(values)), collapse = ": ")
 }
 
-# Parse one Fabric timestamp `value`. Returns a UTC date-time or `NA` for missing
+# Parse one Fabric timestamp. Returns a UTC date-time or NULL for missing
 # input while preserving fractional-second timestamps
 .fabric_job_time <- function(value) {
   if (is.null(value)) {
@@ -3218,15 +3218,7 @@ print.fabric_job_instance <- function(x, ...) {
       class = "fabric_job_protocol_error"
     )
   }
-  text <- value
-  if (grepl("(Z|[+-]\\d{2}:?\\d{2})$", text)) {
-    text <- sub("Z$", "+0000", text)
-    text <- sub("([+-]\\d{2}):(\\d{2})$", "\\1\\2", text)
-    format <- "%Y-%m-%dT%H:%M:%OS%z"
-  } else {
-    format <- "%Y-%m-%dT%H:%M:%OS"
-  }
-  parsed <- as.POSIXct(text, format = format, tz = "UTC")
+  parsed <- .fabric_parse_utc_time(trimws(value))
   if (is.na(parsed)) {
     .fabric_abort(
       paste0("Fabric returned an invalid job timestamp: ", value),

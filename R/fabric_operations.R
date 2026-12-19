@@ -1354,10 +1354,7 @@ fabric_operation_result <- function(
       operation = operation
     )
   }
-  parsed <- tryCatch(
-    .fabric_job_time(value),
-    fabric_job_protocol_error = function(error) NA_real_
-  )
+  parsed <- .fabric_parse_utc_time(trimws(value))
   if (is.na(parsed)) {
     .fabric_operation_abort_protocol(
       paste0("Fabric operation state contained invalid ", field),

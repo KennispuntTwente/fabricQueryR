@@ -41,6 +41,9 @@ for review so the notebook won't run immediately.
 in returned links. Jobs and refreshes also check that the link identifies
 the run. Check history before retrying an accepted submission.
 
+* Jobs, refreshes and long-running operations now keep the correct UTC
+time when a timestamp ends in spaces and flag unexpected trailing text.
+
 * `fabric_job_status()` can now look up a data pipeline run by ID without
 you having to know which Fabric API started it.
 

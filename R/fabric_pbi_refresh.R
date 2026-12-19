@@ -1790,18 +1790,7 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
   ) {
     return(NULL)
   }
-  normalized <- sub("Z$", "+0000", value, ignore.case = TRUE)
-  normalized <- sub("([+-][0-9]{2}):([0-9]{2})$", "\\1\\2", normalized)
-  has_offset <- grepl("[+-][0-9]{4}$", normalized)
-  parsed <- as.POSIXct(
-    normalized,
-    format = if (has_offset) {
-      "%Y-%m-%dT%H:%M:%OS%z"
-    } else {
-      "%Y-%m-%dT%H:%M:%OS"
-    },
-    tz = "UTC"
-  )
+  parsed <- .fabric_parse_utc_time(trimws(value))
   if (is.na(parsed)) {
     .fabric_abort(
       paste0("Power BI returned an invalid refresh timestamp: ", value),
