@@ -22,7 +22,8 @@
   keeps ordinary JSON fields from PySpark, SparkR, and Scala even when
   the result looks like a Spark SQL table. You can tell nested arrays
   from single values, empty arrays from empty objects, and missing
-  records from records with missing fields.
+  records from records with missing fields. Arrays of missing values
+  also keep their length on R 4.1 to 4.3.
 
 - Spark SQL keeps nested decimals exact even when the data includes
   fields named `schema` and `values`.
@@ -106,7 +107,8 @@
 
 - [`fabric_catalog_search()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_catalog_search.md)
   checks the number and length of item types before sending a search.
-  The help now explains how to filter by workspace.
+  The help shows how to limit results to one workspace with
+  `Hierarchy/Workspace/Id`.
 
 - [`fabric_sql_connection_info()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_sql_connection_info.md)
   and KQL functions such as
@@ -116,8 +118,9 @@
   point to `$details()` or `fabric_item(detail = TRUE)` when a
   discovered item lacks the endpoint needed to connect.
 
-- Item records accept both `workspaceId` and `workspace_id`. If they
-  disagree, the operation stops before it can use the wrong workspace.
+- Item records accept both `workspaceId` and `workspace_id`. Conflicting
+  workspace IDs now stop the operation, including when one is in the
+  item’s properties or the supplied workspace record.
 
 - [`fabric_items()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_items.md),
   [`fabric_item()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_item.md),
@@ -138,7 +141,10 @@
 - `FabricLakehouse`, `FabricWarehouse`, `FabricWarehouseSnapshot`, and
   `FabricMirroredDatabase` objects use the database named in the SQL
   connection string, even over a private connection. A snapshot keeps
-  its own database when it shares a server with the live Warehouse.
+  its own database when it shares a server with the live Warehouse. SQL
+  connections reject conflicting details in a record so a stale database
+  name can’t redirect a query or write. To choose another database or
+  port, pass `database` or `port` explicitly.
 
 - [`fabric_kql_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_kql_query.md)
   preserves all digits and trailing zeros in decimal columns, even when
@@ -146,16 +152,21 @@
   integer IDs exact and flag fractional values in integer columns. This
   also applies to IDs nested in Spark arrays, maps, and structs.
 
+- KQL now reads results sent in parts even when the response omits the
+  part labels. Unrecognized parts raise an error so rows aren’t skipped.
+
 - [`fabric_kql_write_table()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_kql_write_table.md)
   checks staging settings and column names before creating a table so an
   invalid write doesn’t leave an empty table. When staging in OneLake,
   each write reserves a new folder so cleanup leaves existing files
-  alone. If Kusto reports unexpected files, invalid file counts, or
-  conflicting results, the staged files stay available for review.
+  alone. If Kusto reports files that can’t be matched to the upload,
+  invalid counts, or conflicting results, the staged files stay
+  available for review.
 
 - KQL functions now catch conflicting database names and cluster
-  addresses before you read, export, or write data in the wrong place. A
-  table selected with
+  addresses before you read, export, or write data in the wrong place.
+  Writes also check that the schema lookup and upload use the same
+  cluster. A table selected with
   [`fabric_kql_tables()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_kql_tables.md)
   stays tied to its source even when two databases share a name or you
   convert the row to a list. Accented letters now count as one character
@@ -187,9 +198,16 @@
 
 ### JSON results
 
+- KQL and Livy reject malformed table rows so values can’t end up under
+  the wrong column names.
+
+- Combining GraphQL results no longer reports the first result’s
+  pagination and errors as if they applied to all rows.
+
 - GraphQL and Livy now keep track of missing records when you filter or
   reorder rows, so you can still tell them apart from records with
-  missing fields.
+  missing fields. This also works for nested Livy records. Joins no
+  longer mark unrelated rows as missing.
 
 - Long text in a result no longer causes later IDs and decimal values to
   lose digits.
@@ -212,12 +230,13 @@
 
 - Lakehouse reads, loads, and writes now use the same default schema
   whether you supply a name, ID, or lightweight discovery result, even
-  after converting the result to a list or a single-row data frame. You
-  can also mix names and IDs when reading a listed table or choosing a
-  schema. With a fixed OneLake token, use both IDs and supply the
-  schema, or pass a detailed Lakehouse. In Lakehouses without schemas,
-  listed tables and shortcuts open directly under `Tables/`, even when
-  the catalog lists them under `dbo`.
+  after converting the result to a list or a single-row data frame.
+  Conflicting defaults stop the operation so you can’t read one table
+  and overwrite another. You can also mix names and IDs when reading a
+  listed table or choosing a schema. With a fixed OneLake token, use
+  both IDs and supply the schema, or pass a detailed Lakehouse. In
+  Lakehouses without schemas, listed tables and shortcuts open directly
+  under `Tables/`, even when the catalog lists them under `dbo`.
 
 - Table reads and lookups now catch selections from another Lakehouse,
   Warehouse, or mirrored database, even when both have a table with the

@@ -89,6 +89,8 @@ fields are all null. Positions follow row selection with <code>[</code> and
 operations without a row index can discard this attribute.</p>
 <p>A successful result has class <code>fabric_graphql_rows</code> and reports completion,
 page count, path, and GraphQL errors in its printed header and attributes.
+Check these before combining results. Row binding returns a plain tibble
+because each collection has its own pagination and errors.
 Use <code>attr(rows, "errors")</code> to inspect partial GraphQL errors. If pagination
 stopped before <code>next_cursor</code> reported completion, including at <code>max_pages</code>,
 the function raises <code>fabric_graphql_collection_error</code>; its <code>partial_data</code>

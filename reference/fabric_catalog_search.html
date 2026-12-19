@@ -81,7 +81,8 @@ long. These are converted to a <code>Type eq ... or Type eq ...</code> filter.</
 
 <dt id="arg-filter">filter<a class="anchor" aria-label="anchor" href="#arg-filter"></a></dt>
 <dd><p>Optional raw catalog filter string. Combine <code>Type</code> and
-<code>WorkspaceId</code> conditions using <code>eq</code>, <code>ne</code>, <code>and</code>, <code>or</code>, and parentheses.
+<code>Hierarchy/Workspace/Id</code> conditions using <code>eq</code>, <code>ne</code>, <code>and</code>, <code>or</code>, and
+parentheses.
 Fabric accepts up to 12 workspace GUIDs per filter. Supply either <code>types</code>
 or <code>filter</code>.</p></dd>
 
@@ -170,6 +171,12 @@ of silently returning partial results or looping indefinitely.</p>
 <span class="r-in"><span><span class="co"># `$onelake_list()` calls fabric_onelake_list()</span></span></span>
 <span class="r-in"><span><span class="va">lakehouse</span> <span class="op">&lt;-</span> <span class="va">entries</span><span class="op">[[</span><span class="fl">1L</span><span class="op">]</span><span class="op">]</span></span></span>
 <span class="r-in"><span><span class="va">lakehouse</span><span class="op">$</span><span class="fu">onelake_list</span><span class="op">(</span>path <span class="op">=</span> <span class="st">"Tables"</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Find Warehouses in the same workspace</span></span></span>
+<span class="r-in"><span><span class="fu">fabric_catalog_search</span><span class="op">(</span>filter <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  <span class="st">"Type eq 'Warehouse' and Hierarchy/Workspace/Id eq '%s'"</span>,</span></span>
+<span class="r-in"><span>  <span class="va">lakehouse</span><span class="op">$</span><span class="va">workspaceId</span></span></span>
+<span class="r-in"><span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>
     </div>
