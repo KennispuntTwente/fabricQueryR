@@ -122,6 +122,9 @@
   workspace IDs now stop the operation, including when one is in the
   item’s properties or the supplied workspace record.
 
+- The package now reads Fabric responses by exact field name so a
+  similarly named field can’t stand in for a missing one.
+
 - [`fabric_items()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_items.md),
   [`fabric_item()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_item.md),
   and `$details()` clear stale discovery errors when a retry succeeds
