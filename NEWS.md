@@ -210,6 +210,8 @@ require a single write mode. Shortcuts also require a single conflict policy.
 When creating a shortcut, you now get an error if Fabric reports a
 different connection, OneLake item, storage account, bucket, table or
 folder. File paths and shortcut names are checked with their original case.
+For ADLS Gen2, Azure Blob Storage, and OneDrive or SharePoint shortcuts,
+include the container in `subpath` so Fabric can locate the folder.
 
 * Lakehouse reads, loads, and writes now use the same default schema
 whether you supply a name, ID, or lightweight discovery result, even

@@ -25,10 +25,10 @@
 #'   key such as `oneLake`, `adlsGen2`, `amazonS3`, `azureBlobStorage`,
 #'   `googleCloudStorage`, `oneDriveSharePoint`, `s3Compatible`, or `dataverse`.
 #'   Connection-backed targets must include the documented required fields, use
-#'   a Fabric connection ID, and must not embed credentials. Local checks cover
-#'   structure, required fields, identifier shape, and generic URL safety; they
-#'   do not verify source-specific host/path rules or that a connection refers
-#'   to the supplied location. A raw `oneLake` target may also include its
+#'   a Fabric connection ID, and must not embed credentials. For ADLS Gen2,
+#'   Azure Blob Storage, and OneDrive or SharePoint, include the container in
+#'   `subpath`, for example `"/container/orders"`. Fabric checks the location
+#'   against the connection. A raw `oneLake` target may also include its
 #'   documented optional `connectionId`. Fabric service validation is
 #'   authoritative.
 #' @param target_workspace Workspace containing a OneLake `target`. May be
@@ -922,11 +922,11 @@ fabric_onelake_shortcut_delete <- function(
 .fabric_shortcut_external_target <- function(details, type) {
   required <- switch(
     type,
-    adlsGen2 = c("connectionId", "location"),
-    amazonS3 = c("connectionId", "location"),
-    azureBlobStorage = c("connectionId", "location"),
+    adlsGen2 = ,
+    azureBlobStorage = ,
+    oneDriveSharePoint = c("connectionId", "location", "subpath"),
+    amazonS3 = ,
     googleCloudStorage = c("connectionId", "location"),
-    oneDriveSharePoint = c("connectionId", "location"),
     s3Compatible = c("connectionId", "location", "bucket"),
     dataverse = c(
       "connectionId",
@@ -969,12 +969,22 @@ fabric_onelake_shortcut_delete <- function(
     details[["location"]],
     paste0(type, " location")
   )
-  if (!is.null(details[["subpath"]])) {
+  needs_container <- "subpath" %in% required
+  if (needs_container || !is.null(details[["subpath"]])) {
     details[["subpath"]] <- .fabric_shortcut_target_string(
       details[["subpath"]],
       paste0(type, " subpath"),
-      allow_empty = TRUE
+      allow_empty = !needs_container
     )
+    if (needs_container) {
+      container <- sub("/.*$", "", sub("^/", "", details[["subpath"]]))
+      if (!nzchar(trimws(container))) {
+        .fabric_abort(
+          paste0(type, " subpath must include a container"),
+          class = c("fabric_shortcut_target_error", "fabric_shortcut_error")
+        )
+      }
+    }
   }
   if (identical(type, "s3Compatible")) {
     details[["bucket"]] <- .fabric_shortcut_target_string(

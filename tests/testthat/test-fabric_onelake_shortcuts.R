@@ -297,6 +297,27 @@ test_that("a shortcut must match the requested external resource and local path"
   expect_error(create(), class = "fabric_shortcut_protocol_error")
 })
 
+test_that("container-based shortcuts need a container before submission", {
+  local_mocked_bindings(.httr2_json = function(...) stop("Unexpected request"))
+  details <- list(connectionId = shortcut_test_connection_id, location = "https://example.com")
+  for (kind in c("adlsGen2", "azureBlobStorage", "oneDriveSharePoint")) {
+    for (path in list(NULL, "", "/", "//orders", "/  /orders", " ")) {
+      details[["subpath"]] <- path
+      expect_error(
+        fabric_onelake_shortcut_create(
+          shortcut_test_item(), "Files", "orders", stats::setNames(list(details), kind),
+          token = "offline"
+        ),
+        class = "fabric_shortcut_target_error"
+      )
+    }
+    for (path in c("container", "/container", "/Shared Documents/orders")) {
+      details[["subpath"]] <- path
+      expect_identical(.fabric_shortcut_external_target(details, kind), details)
+    }
+  }
+})
+
 test_that("bulk shortcut creation submits validated transforms as an LRO", {
   request <- NULL
   operation_id <- "66666666-6666-4666-8666-666666666666"
@@ -761,7 +782,8 @@ test_that("shortcut validation stops unsafe requests locally", {
       target = list(
         azureBlobStorage = list(
           connectionId = shortcut_test_connection_id,
-          location = "http://account.blob.core.windows.net"
+          location = "http://account.blob.core.windows.net",
+          subpath = "/container"
         )
       ),
       target_path = NULL
@@ -786,6 +808,7 @@ test_that("shortcut validation stops unsafe requests locally", {
         oneDriveSharePoint = list(
           connectionId = shortcut_test_connection_id,
           location = "https://example.sharepoint.com",
+          subpath = "/Shared Documents",
           updateFabricItemSensitivity = "yes"
         )
       ),
