@@ -1038,9 +1038,9 @@ fabric_add_workspace_context <- function(
   record$workspaceDisplayName <- record[["workspaceDisplayName"]] %||%
     fabric_record_value(workspace, "displayName") %||%
     previous[["workspaceDisplayName"]] %||% workspace[["displayName"]]
-  record$workspaceType <- record[["workspaceType"]] %||%
-    fabric_record_value(workspace$raw, "type", "workspaceType") %||%
-    previous[["workspaceType"]]
+  record$workspaceType <- fabric_record_workspace_type(record) %||%
+    fabric_record_workspace_type(workspace$raw, workspace = TRUE) %||%
+    fabric_record_workspace_type(previous)
   record$workspaceTenantId <- record[["workspaceTenantId"]] %||%
     fabric_record_value(workspace$raw, "tenantId", "tenant_id") %||%
     previous[["workspaceTenantId"]]
@@ -1116,6 +1116,21 @@ fabric_record_values <- function(record, fields, label, class) {
     }
   }
   values
+}
+
+fabric_record_workspace_type <- function(record, workspace = FALSE) {
+  # Fabric and Power BI use different names for the same workspace kinds.
+  normalize <- function(value) {
+    value <- tolower(value)
+    value[value == "personalgroup"] <- "personal"
+    value[value == "adminworkspace"] <- "workspace"
+    value
+  }
+  fields <- c(if (workspace) "type", "workspaceType", "workspace_type")
+  fabric_record_identity(
+    record, fields, "workspace type", normalize,
+    c("fabric_pbi_target_conflict", "fabric_workspace_target_conflict")
+  )
 }
 
 fabric_default_schema <- function(record) {
@@ -1350,7 +1365,7 @@ fabric_resolve_workspace <- function(
   supplied <- fabric_as_record(workspace)
   if (!is.null(supplied)) {
     supplied_id <- fabric_workspace_record_id(supplied)
-    supplied_type <- fabric_record_value(supplied, "type", "workspaceType")
+    supplied_type <- fabric_record_workspace_type(supplied, workspace = TRUE)
     if (
       !is.character(supplied_id) ||
         length(supplied_id) != 1L ||
@@ -1758,7 +1773,7 @@ fabric_add_derived_targets <- function(record, api_base) {
     # Semantic models need an XMLA-style server plus the model catalog name
     workspace_name <- record[["workspaceDisplayName"]]
     if (!is.null(workspace_name) && !is.na(workspace_name)) {
-      workspace_type <- tolower(record[["workspaceType"]] %||% "")
+      workspace_type <- tolower(fabric_record_workspace_type(record) %||% "")
       personal <- workspace_type %in% c("personal", "personalgroup")
 
       server <- if (personal) {

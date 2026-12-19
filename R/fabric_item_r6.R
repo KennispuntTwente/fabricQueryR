@@ -1343,7 +1343,7 @@ FabricSemanticModel <- R6::R6Class(
         "Refresh workspace ID", "this semantic model's workspace"
       )
       # My Workspace handles have no workspace ID to compare.
-      type <- tolower(private$value("workspaceType", "workspace_type") %||% "")
+      type <- tolower(fabric_record_workspace_type(private$record) %||% "")
       if (
         (type %in% c("personal", "personalgroup") && isFALSE(handle$my_workspace)) ||
           (type %in% c("workspace", "adminworkspace") && isTRUE(handle$my_workspace))

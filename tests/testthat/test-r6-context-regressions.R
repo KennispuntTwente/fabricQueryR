@@ -60,6 +60,22 @@ test_that("personal semantic models use My Workspace routes through R6 and lists
   }
 })
 
+test_that("queries and refreshes agree on personal and shared workspace aliases", {
+  httr2::local_mocked_responses(function(req) fail("unexpected Power BI request"))
+  record <- pbi_refresh_test_model()
+  record$workspaceType <- "Personal"
+  record$workspace_type <- "PersonalGroup"
+  expect_true(pbi_resolve_my_workspace(record, FALSE))
+  record$workspace_type <- "Workspace"
+  model <- FabricSemanticModel$new(record, credential = fabric_credential(token = "mock"))
+  expect_error(model$dax_query("EVALUATE ROW()"), class = "fabric_pbi_target_conflict")
+  expect_error(model$refresh(mode = "enhanced"), class = "fabric_pbi_target_conflict")
+  expect_error(
+    model$refresh_cancel(pbi_refresh_test_handle(my_workspace = TRUE)),
+    class = "fabric_pbi_target_conflict"
+  )
+})
+
 test_that("a shared semantic model cannot be redirected to My Workspace", {
   httr2::local_mocked_responses(function(req) fail("unexpected Power BI request"))
   record <- pbi_refresh_test_model()

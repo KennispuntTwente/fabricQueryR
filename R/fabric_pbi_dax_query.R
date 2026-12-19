@@ -1651,7 +1651,7 @@ pbi_dax_response_array <- function(value, name) {
 
 # A missing workspace type can be supplied by the caller after discovery.
 pbi_resolve_my_workspace <- function(discovered, my_workspace) {
-  type <- tolower(fabric_record_value(discovered, "workspaceType", "workspace_type") %||% "")
+  type <- tolower(fabric_record_workspace_type(discovered) %||% "")
   if (my_workspace && type %in% c("workspace", "adminworkspace")) {
     .fabric_abort(
       "my_workspace = TRUE conflicts with the semantic model's shared workspace",

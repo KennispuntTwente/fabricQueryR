@@ -109,8 +109,8 @@ lists and clears the private connection label when the SQL endpoint changes.
 * `fabric_pbi_dax_query()`, `fabric_pbi_refresh()`, and `$details()` work with
 `FabricSemanticModel` objects in My Workspace. For queries and refreshes, use
 `my_workspace = TRUE` when discovery omits the workspace type.
-Power BI name lookups now require a matching name and a valid ID so
-similarly named fields can't redirect a query or refresh.
+Power BI checks names and IDs and flags conflicting workspace types
+so queries and refreshes go to the intended model.
 
 * `FabricLakehouse`, `FabricWarehouse`, `FabricWarehouseSnapshot`, and
 `FabricMirroredDatabase` objects use the database named in the SQL connection
