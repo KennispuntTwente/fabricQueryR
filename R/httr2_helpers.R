@@ -45,7 +45,7 @@
       return(63L)
     }
     if (inherits(current, c("curl_error", "fabric_http_transport_error"))) {
-      for (code in list(current$code, current$curl_code)) {
+      for (code in list(current[["code"]], current[["curl_code"]])) {
         if (
           is.numeric(code) &&
             length(code) == 1L &&
@@ -59,7 +59,7 @@
         }
       }
     }
-    current <- current$parent
+    current <- current[["parent"]]
   }
   NULL
 }
@@ -89,10 +89,10 @@
 
 .httr2_abort_transport <- function(error) {
   .fabric_abort(
-    error$message,
+    error[["message"]],
     class = setdiff(class(error), c("error", "condition")),
-    transport_class = error$transport_class,
-    curl_code = error$curl_code,
+    transport_class = error[["transport_class"]],
+    curl_code = error[["curl_code"]],
     call = NULL,
     .trace = FALSE
   )
@@ -126,7 +126,7 @@
       is.na(max_tries) ||
       !is.finite(max_tries) ||
       max_tries < 1 ||
-      max_tries > .Machine$integer.max ||
+      max_tries > .Machine[["integer.max"]] ||
       max_tries != floor(max_tries)
   ) {
     .fabric_abort(
@@ -174,7 +174,7 @@
   }
 
   fabric_require_trusted_credential_endpoint(
-    req$url,
+    req[["url"]],
     credential,
     audience
   )
@@ -247,8 +247,8 @@
     }
 
     timeout_limits <- c(request_timeout, remaining)
-    if (!is.null(req$options$timeout_ms)) {
-      timeout_limits <- c(timeout_limits, req$options$timeout_ms / 1000)
+    if (!is.null(req[["options"]][["timeout_ms"]])) {
+      timeout_limits <- c(timeout_limits, req[["options"]][["timeout_ms"]] / 1000)
     }
 
     timeout_limits <- timeout_limits[is.finite(timeout_limits)]
@@ -287,7 +287,7 @@
       if (
         status == 401L &&
           !is.null(credential) &&
-          isTRUE(credential$refreshable) &&
+          isTRUE(credential[["refreshable"]]) &&
           !refresh_attempted &&
           attempt < max_tries
       ) {
@@ -463,7 +463,7 @@
     }
     page_number <- page_number + 1L
     seen_urls <- .httr2_pagination_guard(
-      req$url,
+      req[["url"]],
       seen_urls,
       page_number,
       max_pages
@@ -569,7 +569,7 @@
       offset_pagination <- FALSE
       next
     }
-    continuation_token <- continuation_values$continuationToken
+    continuation_token <- continuation_values[["continuationToken"]]
     if (!is.null(continuation_token) && nzchar(continuation_token)) {
       continuation_token <- utils::URLdecode(continuation_token)
       next_url <- url
@@ -694,7 +694,7 @@
   tryCatch(
     expr,
     fabric_http_error = function(error) {
-      if (identical(error$status, 404L) && isTRUE(error$error_code %in% codes)) {
+      if (identical(error[["status"]], 404L) && isTRUE(error[["error_code"]] %in% codes)) {
         return(NULL)
       }
       .fabric_rethrow(error)
@@ -722,7 +722,7 @@
     httr2::resp_header(resp, "request-id")
   act <- httr2::resp_header(resp, "x-ms-activity-id") %||%
     httr2::resp_header(resp, "activity-id")
-  endpoint <- .httr2_redact(resp$url %||% resp$request$url)
+  endpoint <- .httr2_redact(resp[["url"]] %||% resp[["request"]][["url"]])
   body <- .httr2_body_preview(resp)
 
   # Decode structured errors when possible but keep text-only responses valid
@@ -829,7 +829,7 @@
   })
   names(redacted_headers) <- tolower(names(headers))
   list(
-    endpoint = .httr2_redact(resp$url %||% resp$request$url),
+    endpoint = .httr2_redact(resp[["url"]] %||% resp[["request"]][["url"]]),
     status = httr2::resp_status(resp),
     content_type = httr2::resp_content_type(resp),
     headers = redacted_headers,
@@ -910,9 +910,9 @@
 # Return explicit or scheme-default port text for same-origin comparison
 .httr2_normalized_port <- function(parsed) {
   as.character(
-    parsed$port %||%
+    parsed[["port"]] %||%
       switch(
-        tolower(parsed$scheme %||% ""),
+        tolower(parsed[["scheme"]] %||% ""),
         http = "80",
         https = "443",
         NA_character_
@@ -927,12 +927,12 @@
   origin <- httr2::url_parse(origin_url)
   next_url <- httr2::url_parse(candidate)
   same_origin <- identical(
-    tolower(origin$scheme %||% ""),
-    tolower(next_url$scheme %||% "")
+    tolower(origin[["scheme"]] %||% ""),
+    tolower(next_url[["scheme"]] %||% "")
   ) &&
     identical(
-      tolower(origin$hostname %||% ""),
-      tolower(next_url$hostname %||% "")
+      tolower(origin[["hostname"]] %||% ""),
+      tolower(next_url[["hostname"]] %||% "")
     ) &&
     identical(
       .httr2_normalized_port(origin),
@@ -969,7 +969,7 @@
       is.na(max_pages) ||
       !is.finite(max_pages) ||
       max_pages < 1 ||
-      max_pages > .Machine$integer.max ||
+      max_pages > .Machine[["integer.max"]] ||
       max_pages != floor(max_pages)
   ) {
     .fabric_abort(

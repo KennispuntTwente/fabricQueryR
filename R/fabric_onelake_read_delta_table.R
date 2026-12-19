@@ -237,19 +237,19 @@ fabric_onelake_read_delta_table <- function(
     api_base = api_base
   )
   fabric_require_explicit_custom_token(
-    resolved$target$dfs_base,
+    resolved[["target"]][["dfs_base"]],
     token,
     "dfs_base",
-    allowed_hosts = .fabric_audience_hosts$storage
+    allowed_hosts = .fabric_audience_hosts[["storage"]]
   )
-  table_uri <- fabric_delta_target_uri(resolved$target)
+  table_uri <- fabric_delta_target_uri(resolved[["target"]])
   fabric_require_trusted_credential_endpoint(
-    resolved$target$dfs_base,
+    resolved[["target"]][["dfs_base"]],
     credential,
-    .fabric_audience$storage,
+    .fabric_audience[["storage"]],
     "dfs_base"
   )
-  storage_endpoint <- fabric_delta_storage_endpoint(resolved$target)
+  storage_endpoint <- fabric_delta_storage_endpoint(resolved[["target"]])
   inform(verbose, "Opening Delta table {.path {resolved$table_dir}}")
 
   # 3 Read with one authentication retry -----------------------------------------------------------
@@ -262,7 +262,7 @@ fabric_onelake_read_delta_table <- function(
   read_once <- function(force_refresh = FALSE) {
     bearer_token <- fabric_get_token(
       credential,
-      .fabric_audience$storage,
+      .fabric_audience[["storage"]],
       force_refresh = force_refresh
     )
     last_bearer_token <<- bearer_token
@@ -285,7 +285,7 @@ fabric_onelake_read_delta_table <- function(
   attempt <- tryCatch(read_once(), error = identity)
   if (
     inherits(attempt, "error") &&
-      isTRUE(credential$refreshable) &&
+      isTRUE(credential[["refreshable"]]) &&
       fabric_delta_is_authentication_error(attempt)
   ) {
     inform(verbose, "Refreshing the OneLake token and retrying")
@@ -312,7 +312,7 @@ fabric_onelake_read_delta_table <- function(
   } else {
     inform(verbose, "Staged a disk-backed Arrow stream", type = "success")
   }
-  attempt$value
+  attempt[["value"]]
 }
 
 #' Inspect the optional Python Delta runtime
@@ -464,12 +464,12 @@ fabric_delta_config <- function(initialize = FALSE) {
     tryCatch({
       if (!initialized) {
         reticulate::py_require(
-          packages = requirements$packages,
-          python_version = requirements$python_version
+          packages = requirements[["packages"]],
+          python_version = requirements[["python_version"]]
         )
-      } else if (isTRUE(reticulate::py_config()$ephemeral)) {
+      } else if (isTRUE(reticulate::py_config()[["ephemeral"]])) {
         # An active managed session can add packages but cannot switch Python.
-        missing <- setdiff(requirements$packages, reticulate::py_require()$packages)
+        missing <- setdiff(requirements[["packages"]], reticulate::py_require()[["packages"]])
         if (length(missing)) reticulate::py_require(packages = missing)
       }
       reticulate::py_config()
@@ -498,17 +498,17 @@ fabric_delta_config <- function(initialize = FALSE) {
     )
 
     if (all(available)) {
-      if (is.null(.delta_python$deltalake)) {
-        .delta_python$deltalake <- reticulate::import("deltalake", convert = FALSE)
-        .delta_python$nanoarrow <- reticulate::import("nanoarrow", convert = FALSE)
-        .delta_python$builtins <- reticulate::import_builtins(convert = FALSE)
+      if (is.null(.delta_python[["deltalake"]])) {
+        .delta_python[["deltalake"]] <- reticulate::import("deltalake", convert = FALSE)
+        .delta_python[["nanoarrow"]] <- reticulate::import("nanoarrow", convert = FALSE)
+        .delta_python[["builtins"]] <- reticulate::import_builtins(convert = FALSE)
       }
       versions <- list(
         deltalake = reticulate::py_to_r(
-          .delta_python$deltalake$`__version__`
+          .delta_python[["deltalake"]][["__version__"]]
         ),
         nanoarrow = reticulate::py_to_r(
-          .delta_python$nanoarrow$`__version__`
+          .delta_python[["nanoarrow"]][["__version__"]]
         )
       )
     }
@@ -520,11 +520,11 @@ fabric_delta_config <- function(initialize = FALSE) {
 
   config <- list(
     initialized = initialized,
-    python = if (is.null(discovered)) NULL else discovered$python,
+    python = if (is.null(discovered)) NULL else discovered[["python"]],
     python_version = if (is.null(discovered)) {
       NULL
     } else {
-      as.character(discovered$version)
+      as.character(discovered[["version"]])
     },
     requirements = requirements,
     available = available,
@@ -540,7 +540,7 @@ fabric_delta_config <- function(initialize = FALSE) {
 # even when the selected environment cannot run the reader
 fabric_delta_check_runtime <- function(config) {
   problems <- character()
-  if (numeric_version(config$python_version) < .fabric_delta_min_python) {
+  if (numeric_version(config[["python_version"]]) < .fabric_delta_min_python) {
     problems <- c(
       problems,
       "x" = paste0(
@@ -550,7 +550,7 @@ fabric_delta_check_runtime <- function(config) {
       )
     )
   }
-  missing <- names(config$available)[!config$available]
+  missing <- names(config[["available"]])[!config[["available"]]]
   if (length(missing)) {
     problems <- c(
       problems,
@@ -563,11 +563,11 @@ fabric_delta_check_runtime <- function(config) {
   } else {
     # An existing interpreter may ignore py_require() and have an older API.
     for (name in c("DeltaTable", "QueryBuilder")) {
-      if (!reticulate::py_has_attr(.delta_python$deltalake, name)) {
+      if (!reticulate::py_has_attr(.delta_python[["deltalake"]], name)) {
         problems <- c(
           problems,
           "x" = paste0(
-            "Installed deltalake ", config$versions$deltalake,
+            "Installed deltalake ", config[["versions"]][["deltalake"]],
             " lacks ", name, ", which is required to read Delta tables."
           )
         )
@@ -582,9 +582,9 @@ fabric_delta_check_runtime <- function(config) {
       "The Python Delta runtime is not ready.",
       "i" = paste0(
         "Selected Python ",
-        config$python_version,
+        config[["python_version"]],
         ": ",
-        config$python
+        config[["python"]]
       ),
       problems,
       fabric_delta_setup_guidance(config)
@@ -607,11 +607,11 @@ fabric_delta_setup_guidance <- function(config = NULL) {
   )
   if (
     !is.null(config) &&
-      numeric_version(config$python_version) >= .fabric_delta_min_python
+      numeric_version(config[["python_version"]]) >= .fabric_delta_min_python
   ) {
     install <- paste0(
       "system2(",
-      encodeString(config$python, quote = '"'),
+      encodeString(config[["python"]], quote = '"'),
       ', c("-m", "pip", "install", ',
       paste(
         encodeString(.fabric_delta_python_packages, quote = '"'),
@@ -775,7 +775,7 @@ fabric_delta_resolve_public_target <- function(
   needs_schema <- is_lakehouse && is.null(schema) &&
     .fabric_lakehouse_needs_schema(lakehouse_record)
   mixed_ids <- xor(fabric_is_guid(workspace_name), fabric_is_guid(lakehouse_name))
-  can_resolve <- !is.null(credential) && credential$type %in% c("AzureAuth", "callback")
+  can_resolve <- !is.null(credential) && credential[["type"]] %in% c("AzureAuth", "callback")
   if (needs_schema || (is_lakehouse && mixed_ids && can_resolve)) {
     # Never send a fixed OneLake token to the Fabric metadata API.
     if (!can_resolve) {
@@ -797,10 +797,10 @@ fabric_delta_resolve_public_target <- function(
     if (needs_schema) {
       schema <- .fabric_lakehouse_default_schema(target, credential)
     }
-    workspace_target <- target$workspace_record %||% target$workspace_id
+    workspace_target <- target[["workspace_record"]] %||% target[["workspace_id"]]
     if (is.null(lakehouse_record)) {
       # Use the same item we just looked up, even if its display name changes.
-      lakehouse_target <- target$lakehouse_id
+      lakehouse_target <- target[["lakehouse_id"]]
     }
   }
   if (identical(schema, "")) {
@@ -910,7 +910,7 @@ fabric_delta_validate_columns <- function(columns) {
 #' @noRd
 # Uses a resolved OneLake `target`; returns the ABFSS URI passed to delta-rs
 fabric_delta_target_uri <- function(target) {
-  host <- httr2::url_parse(target$dfs_base)$hostname
+  host <- httr2::url_parse(target[["dfs_base"]])[["hostname"]]
   if (is.null(host) || !nzchar(host)) {
     .fabric_abort("The resolved OneLake target has no DFS host")
   }
@@ -923,13 +923,13 @@ fabric_delta_target_uri <- function(target) {
   }
 
   if (
-    !fabric_is_guid(target$workspace) &&
-      grepl("[^A-Za-z0-9_-]", target$workspace)
+    !fabric_is_guid(target[["workspace"]]) &&
+      grepl("[^A-Za-z0-9_-]", target[["workspace"]])
   ) {
     .fabric_abort(
       c(
         "The workspace display name is not valid in an ABFSS authority.",
-        "x" = paste("Workspace:", target$workspace),
+        "x" = paste("Workspace:", target[["workspace"]]),
         "i" = paste0(
           "Supply discovery records or paired workspace and item GUIDs when ",
           "the workspace name contains spaces or other special characters."
@@ -940,17 +940,17 @@ fabric_delta_target_uri <- function(target) {
   }
   prefix <- paste0(
     "abfss://",
-    utils::URLencode(target$workspace, reserved = TRUE),
+    utils::URLencode(target[["workspace"]], reserved = TRUE),
     "@",
     host,
     "/",
-    utils::URLencode(target$item, reserved = TRUE, repeated = TRUE)
+    utils::URLencode(target[["item"]], reserved = TRUE, repeated = TRUE)
   )
 
-  if (!nzchar(target$path)) {
+  if (!nzchar(target[["path"]])) {
     return(prefix)
   }
-  paste0(prefix, "/", onelake_encode_path(target$path))
+  paste0(prefix, "/", onelake_encode_path(target[["path"]]))
 }
 
 #' Return a custom OneLake storage endpoint for delta-rs
@@ -958,7 +958,7 @@ fabric_delta_target_uri <- function(target) {
 #' @noRd
 # Uses a resolved OneLake `target`; returns a custom endpoint or `NULL`
 fabric_delta_storage_endpoint <- function(target) {
-  host <- httr2::url_parse(target$dfs_base)$hostname
+  host <- httr2::url_parse(target[["dfs_base"]])[["hostname"]]
   if (
     grepl("^(?:[a-z0-9]+-)?api[.]onelake[.]fabric[.]microsoft[.]com$", host)
   ) {
@@ -1021,10 +1021,10 @@ fabric_delta_python_reader <- function(
   if (!is.null(bearer_token) || !is.null(storage_endpoint)) {
     option_values <- list(use_fabric_endpoint = "true")
     if (!is.null(bearer_token)) {
-      option_values$bearer_token <- bearer_token
+      option_values[["bearer_token"]] <- bearer_token
     }
     if (!is.null(storage_endpoint)) {
-      option_values$azure_storage_endpoint <- storage_endpoint
+      option_values[["azure_storage_endpoint"]] <- storage_endpoint
     }
     storage_options <- do.call(
       reticulate::dict,
@@ -1033,25 +1033,25 @@ fabric_delta_python_reader <- function(
   }
   args <- list(table_uri = table_uri)
   if (!is.null(storage_options)) {
-    args$storage_options <- storage_options
+    args[["storage_options"]] <- storage_options
   }
 
   if (!is.null(version)) {
-    args$version <- .delta_python$builtins$int(
+    args[["version"]] <- .delta_python[["builtins"]][["int"]](
       fabric_delta_whole_number_text(version)
     )
   }
 
-  table <- do.call(.delta_python$deltalake$DeltaTable, args)
+  table <- do.call(.delta_python[["deltalake"]][["DeltaTable"]], args)
   features <- fabric_delta_check_protocol(
-    table$protocol(),
-    schema = table$schema(),
+    table[["protocol"]](),
+    schema = table[["schema"]](),
     columns = columns
   )
-  builder <- .delta_python$deltalake$QueryBuilder()
+  builder <- .delta_python[["deltalake"]][["QueryBuilder"]]()
   fabric_delta_configure_query(builder, features)
-  builder$register("fabric_delta_table", table)
-  reader <- builder$execute(fabric_delta_query(columns, limit))
+  builder[["register"]]("fabric_delta_table", table)
+  reader <- builder[["execute"]](fabric_delta_query(columns, limit))
   attr(reader, "fabric_delta_table") <- table
   attr(reader, "fabric_delta_query_builder") <- builder
   reader
@@ -1066,7 +1066,7 @@ fabric_delta_check_protocol <- function(
   schema = NULL,
   columns = NULL
 ) {
-  features <- reticulate::py_to_r(protocol$reader_features)
+  features <- reticulate::py_to_r(protocol[["reader_features"]])
   features <- if (is.null(features)) character() else as.character(features)
   normalized <- gsub("[^a-z0-9]", "", tolower(features))
   unsupported <- unname(.fabric_delta_unsupported_reader_features[
@@ -1137,12 +1137,12 @@ fabric_delta_check_protocol <- function(
 # Return top-level fields whose Delta type contains Variant. The Python schema
 # supplies its canonical Delta JSON, so no physical Parquet fields are exposed.
 fabric_delta_variant_columns <- function(schema) {
-  schema_json <- reticulate::py_to_r(schema$to_json())
+  schema_json <- reticulate::py_to_r(schema[["to_json"]]())
   decoded <- try(
     fabric_json_parse(schema_json, simplifyVector = FALSE),
     silent = TRUE
   )
-  fields <- if (inherits(decoded, "try-error")) NULL else decoded$fields
+  fields <- if (inherits(decoded, "try-error")) NULL else decoded[["fields"]]
   if (!is.list(fields)) {
     .fabric_abort(
       "The Delta reader returned a malformed table schema",
@@ -1151,7 +1151,7 @@ fabric_delta_variant_columns <- function(schema) {
   }
   vapply(
     Filter(
-      function(field) fabric_delta_type_contains_variant(field$type),
+      function(field) fabric_delta_type_contains_variant(field[["type"]]),
       fields
     ),
     `[[`,
@@ -1169,15 +1169,15 @@ fabric_delta_type_contains_variant <- function(type) {
     return(FALSE)
   }
   switch(
-    tolower(type$type %||% ""),
+    tolower(type[["type"]] %||% ""),
     struct = any(vapply(
-      type$fields %||% list(),
-      function(field) fabric_delta_type_contains_variant(field$type),
+      type[["fields"]] %||% list(),
+      function(field) fabric_delta_type_contains_variant(field[["type"]]),
       logical(1)
     )),
-    array = fabric_delta_type_contains_variant(type$elementType),
-    map = fabric_delta_type_contains_variant(type$keyType) ||
-      fabric_delta_type_contains_variant(type$valueType),
+    array = fabric_delta_type_contains_variant(type[["elementType"]]),
+    map = fabric_delta_type_contains_variant(type[["keyType"]]) ||
+      fabric_delta_type_contains_variant(type[["valueType"]]),
     FALSE
   )
 }
@@ -1196,10 +1196,10 @@ fabric_delta_configure_query <- function(builder, features) {
   # round-robin scan can deliver batches from one file concurrently and apply
   # the right mask positions to the wrong rows. Keep deletion-vector scans in
   # one execution partition until delta-rs associates masks with row offsets
-  setting <- builder$execute(
+  setting <- builder[["execute"]](
     "SET datafusion.execution.target_partitions = '1'"
   )
-  setting$read_all()
+  setting[["read_all"]]()
   invisible(builder)
 }
 
@@ -1249,7 +1249,7 @@ fabric_delta_quote_identifier <- function(value) {
 #' @noRd
 # Uses a Python Arrow `reader`; returns an R nanoarrow stream for result handling
 fabric_delta_reader_stream <- function(reader, collect = FALSE) {
-  source_schema <- nanoarrow::as_nanoarrow_schema(reader$schema)
+  source_schema <- nanoarrow::as_nanoarrow_schema(reader[["schema"]])
   target_schema <- fabric_delta_normalize_schema(
     source_schema,
     collect = collect
@@ -1263,7 +1263,7 @@ fabric_delta_reader_stream <- function(reader, collect = FALSE) {
   table <- attr(reader, "fabric_delta_table", exact = TRUE)
   if (!is.null(table)) {
     attr(stream, "fabric_delta_snapshot_version") <- as.double(
-      reticulate::py_to_r(table$version())
+      reticulate::py_to_r(table[["version"]]())
     )
   }
   stream
@@ -1375,11 +1375,11 @@ fabric_delta_is_timestamp_ntz_format <- function(format) {
 # Uses an Arrow `schema`; returns a normalized schema for streaming or collect
 fabric_delta_normalize_schema <- function(schema, collect = FALSE) {
   children <- lapply(
-    schema$children,
+    schema[["children"]],
     fabric_delta_normalize_schema,
     collect = collect
   )
-  dictionary <- schema$dictionary
+  dictionary <- schema[["dictionary"]]
   if (!is.null(dictionary)) {
     dictionary <- fabric_delta_normalize_schema(
       dictionary,
@@ -1387,7 +1387,7 @@ fabric_delta_normalize_schema <- function(schema, collect = FALSE) {
     )
   }
 
-  format <- schema$format
+  format <- schema[["format"]]
   format <- switch(
     format,
     "vu" = "u",
@@ -1429,14 +1429,14 @@ fabric_delta_normalize_schema <- function(schema, collect = FALSE) {
 # Uses an Arrow `schema`; returns invisibly or rejects unsupported nested collect
 fabric_delta_validate_collect_schema <- function(schema) {
   unsupported <- vapply(
-    schema$children,
+    schema[["children"]],
     function(child) {
-      if (!is.null(child$dictionary)) {
-        child <- child$dictionary
+      if (!is.null(child[["dictionary"]])) {
+        child <- child[["dictionary"]]
       }
-      startsWith(child$format, "+") ||
+      startsWith(child[["format"]], "+") ||
         identical(
-          child$metadata[["ARROW:extension:name"]] %||% "",
+          child[["metadata"]][["ARROW:extension:name"]] %||% "",
           "arrow.parquet.variant"
         )
     },
@@ -1447,7 +1447,7 @@ fabric_delta_validate_collect_schema <- function(schema) {
     return(invisible(schema))
   }
 
-  column_names <- names(schema$children)[unsupported]
+  column_names <- names(schema[["children"]])[unsupported]
   .fabric_abort(
     c(
       "Nested and extension Delta columns cannot be collected to a tibble.",

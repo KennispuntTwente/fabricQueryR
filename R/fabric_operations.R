@@ -140,8 +140,8 @@ fabric_operation_status <- function(
   # callers see the same state shape for synchronous and asynchronous work
 
   .fabric_operation_read_state(
-    context$operation,
-    context$credential,
+    context[["operation"]],
+    context[["credential"]],
     respect_retry_after = respect_retry_after,
     .sleep = .sleep,
     .now = .now
@@ -264,10 +264,10 @@ fabric_operation_result <- function(
       !is.null(token) ||
       length(auth_args) > 0L
   )
-  if (isTRUE(context$operation$immediate)) {
+  if (isTRUE(context[["operation"]][["immediate"]])) {
     return(.fabric_operation_result_object(
-      context$operation$.result,
-      context$operation
+      context[["operation"]][[".result"]],
+      context[["operation"]]
     ))
   }
 
@@ -289,29 +289,29 @@ fabric_operation_result <- function(
   } else {
     tryCatch(
       .fabric_operation_read_state(
-        context$operation,
-        context$credential,
+        context[["operation"]],
+        context[["credential"]],
         respect_retry_after = FALSE,
         deadline = deadline,
         .sleep = .sleep,
         .now = .now
       ),
       fabric_http_deadline_error = function(error) {
-        .fabric_operation_abort_timeout(context$operation, NULL)
+        .fabric_operation_abort_timeout(context[["operation"]], NULL)
       }
     )
   }
 
-  if (!identical(state$status, "Succeeded")) {
-    if (identical(state$status, "Failed")) {
+  if (!identical(state[["status"]], "Succeeded")) {
+    if (identical(state[["status"]], "Failed")) {
       .fabric_operation_abort_failure(state)
     }
     .fabric_abort(
       paste0(
         "Fabric operation ",
-        state$id %||% "<unknown>",
+        state[["id"]] %||% "<unknown>",
         " is not ready for result retrieval (status ",
-        state$status,
+        state[["status"]],
         ")"
       ),
       class = c("fabric_operation_not_ready", "fabric_operation_error"),
@@ -324,39 +324,39 @@ fabric_operation_result <- function(
   # The result body may be JSON, binary, or empty; all three become the same
   # stable result envelope used for an immediate 200 or 201 response
 
-  if (isFALSE(state$operation$result_expected)) {
+  if (isFALSE(state[["operation"]][["result_expected"]])) {
     return(.fabric_operation_result_object(
       list(
-        value = state$raw,
+        value = state[["raw"]],
         content_type = "application/json",
         empty = FALSE,
         status_code = 200L,
-        request_id = state$request_id,
-        activity_id = state$activity_id,
-        completed_at = state$last_updated_time %||% .now()
+        request_id = state[["request_id"]],
+        activity_id = state[["activity_id"]],
+        completed_at = state[["last_updated_time"]] %||% .now()
       ),
-      state$operation
+      state[["operation"]]
     ))
   }
-  if (is.null(state$operation$result_url)) {
+  if (is.null(state[["operation"]][["result_url"]])) {
     .fabric_operation_abort_protocol(
       "The operation expects a result but has no result endpoint",
-      operation = state$operation
+      operation = state[["operation"]]
     )
   }
 
   response <- tryCatch(
     .httr2_perform(
-      httr2::request(state$operation$result_url),
-      credential = context$credential,
-      audience = .fabric_operation_audience(state$operation$result_url),
+      httr2::request(state[["operation"]][["result_url"]]),
+      credential = context[["credential"]],
+      audience = .fabric_operation_audience(state[["operation"]][["result_url"]]),
       idempotent = TRUE,
       deadline = deadline,
       .sleep = .sleep,
       .now = .now
     ),
     fabric_http_deadline_error = function(error) {
-      .fabric_operation_abort_timeout(state$operation, state)
+      .fabric_operation_abort_timeout(state[["operation"]], state)
     }
   )
   if (httr2::resp_status(response) != 200L) {
@@ -366,12 +366,12 @@ fabric_operation_result <- function(
         httr2::resp_status(response),
         " from the operation result endpoint"
       ),
-      operation = state$operation,
+      operation = state[["operation"]],
       response = response
     )
   }
   cached <- .fabric_operation_decode_result(response, .now = .now)
-  .fabric_operation_result_object(cached, state$operation)
+  .fabric_operation_result_object(cached, state[["operation"]])
 }
 
 # Submit one request that may follow Fabric's long-running-operation protocol
@@ -395,7 +395,7 @@ fabric_operation_result <- function(
     .fabric_abort("`request` must be an httr2 request")
   }
   base <- if (is.null(api_base)) {
-    .fabric_operation_api_base(request$url)
+    .fabric_operation_api_base(request[["url"]])
   } else {
     fabric_api_base(api_base)
   }
@@ -409,7 +409,7 @@ fabric_operation_result <- function(
   response <- .httr2_perform(
     request,
     credential = credential,
-    audience = .fabric_audience$fabric,
+    audience = .fabric_audience[["fabric"]],
     idempotent = idempotent,
     max_tries = if (isTRUE(idempotent)) 4L else 2L
   )
@@ -445,8 +445,8 @@ fabric_operation_result <- function(
         api_base = base,
         immediate = TRUE,
         .result = .fabric_operation_decode_result(response, .now = .now),
-        credential = credential_reference$reference,
-        .credential_key = credential_reference$key,
+        credential = credential_reference[["reference"]],
+        .credential_key = credential_reference[["key"]],
         .credential_required = !is.null(credential)
       ),
       class = "fabric_operation"
@@ -463,19 +463,19 @@ fabric_operation_result <- function(
   urls <- .fabric_operation_urls(
     operation_id = operation_id,
     location = location,
-    current_url = request$url,
+    current_url = request[["url"]],
     api_base = base,
     result_expected = result_expected
   )
   retry_after <- .httr2_retry_after(response)
   structure(
     list(
-      id = urls$id,
-      .scope = urls$scope,
-      location = urls$location,
-      status_url = urls$status_url,
-      result_url = urls$result_url,
-      result_expected = urls$result_expected,
+      id = urls[["id"]],
+      .scope = urls[["scope"]],
+      location = urls[["location"]],
+      status_url = urls[["status_url"]],
+      result_url = urls[["result_url"]],
+      result_expected = urls[["result_expected"]],
       retry_after = retry_after,
       submitted_at = submitted_at,
       next_poll_at = if (is.null(retry_after)) {
@@ -486,8 +486,8 @@ fabric_operation_result <- function(
       api_base = base,
       immediate = FALSE,
       .result = NULL,
-      credential = credential_reference$reference,
-      .credential_key = credential_reference$key,
+      credential = credential_reference[["reference"]],
+      .credential_key = credential_reference[["key"]],
       .credential_required = !is.null(credential)
     ),
     class = "fabric_operation"
@@ -533,9 +533,9 @@ fabric_operation_result <- function(
   .sleep,
   .now
 ) {
-  operation <- context$operation
+  operation <- context[["operation"]]
   last_state <- NULL
-  progress <- .fabric_poll_progress("Fabric operation", operation$id)
+  progress <- .fabric_poll_progress("Fabric operation", operation[["id"]])
 
   repeat {
     if (.now() >= deadline) {
@@ -544,7 +544,7 @@ fabric_operation_result <- function(
     state <- tryCatch(
       .fabric_operation_read_state(
         operation,
-        context$credential,
+        context[["credential"]],
         respect_retry_after = TRUE,
         deadline = deadline,
         .sleep = .sleep,
@@ -554,28 +554,28 @@ fabric_operation_result <- function(
         .fabric_operation_abort_timeout(operation, last_state)
       }
     )
-    operation <- state$operation
+    operation <- state[["operation"]]
     last_state <- state
-    .fabric_poll_progress_update(progress, state$status)
+    .fabric_poll_progress_update(progress, state[["status"]])
 
-    if (identical(state$status, "Succeeded")) {
+    if (identical(state[["status"]], "Succeeded")) {
       .fabric_poll_progress_done(progress)
       return(state)
     }
-    if (identical(state$status, "Failed")) {
+    if (identical(state[["status"]], "Failed")) {
       if (isTRUE(error_on_failure)) {
         .fabric_operation_abort_failure(state)
       }
       .fabric_poll_progress_done(progress)
       return(state)
     }
-    if (!state$status %in% .fabric_operation_active_states) {
+    if (!state[["status"]] %in% .fabric_operation_active_states) {
       .fabric_abort(
         paste0(
           "Fabric operation ",
-          state$id %||% "<unknown>",
+          state[["id"]] %||% "<unknown>",
           " returned an unfamiliar wait status: ",
-          state$status
+          state[["status"]]
         ),
         class = c(
           "fabric_operation_unknown_status",
@@ -587,7 +587,7 @@ fabric_operation_result <- function(
     }
 
     delay <- max(
-      state$retry_after %||% .fabric_operation_poll_fallback,
+      state[["retry_after"]] %||% .fabric_operation_poll_fallback,
       poll_interval %||% 0
     )
     remaining <- as.numeric(difftime(deadline, .now(), units = "secs"))
@@ -598,7 +598,7 @@ fabric_operation_result <- function(
 
     # The retry delay has now been consumed, so the next reader must not sleep
     # for the same service hint a second time
-    operation$next_poll_at <- NULL
+    operation[["next_poll_at"]] <- NULL
   }
 }
 
@@ -612,20 +612,20 @@ fabric_operation_result <- function(
   .sleep,
   .now
 ) {
-  if (isTRUE(operation$immediate)) {
-    completed_at <- operation$.result$completed_at %||% operation$submitted_at
+  if (isTRUE(operation[["immediate"]])) {
+    completed_at <- operation[[".result"]][["completed_at"]] %||% operation[["submitted_at"]]
     return(structure(
       list(
-        id = operation$id,
+        id = operation[["id"]],
         status = "Succeeded",
         percent_complete = 100,
-        created_time = operation$submitted_at,
+        created_time = operation[["submitted_at"]],
         last_updated_time = completed_at,
         error = NULL,
         retry_after = NULL,
-        location = operation$location,
-        request_id = operation$.result$request_id,
-        activity_id = operation$.result$activity_id,
+        location = operation[["location"]],
+        request_id = operation[[".result"]][["request_id"]],
+        activity_id = operation[[".result"]][["activity_id"]],
         raw = list(status = "Succeeded", percentComplete = 100),
         operation = operation
       ),
@@ -633,9 +633,9 @@ fabric_operation_result <- function(
     ))
   }
 
-  if (isTRUE(respect_retry_after) && !is.null(operation$next_poll_at)) {
+  if (isTRUE(respect_retry_after) && !is.null(operation[["next_poll_at"]])) {
     delay <- as.numeric(difftime(
-      operation$next_poll_at,
+      operation[["next_poll_at"]],
       .now(),
       units = "secs"
     ))
@@ -651,9 +651,9 @@ fabric_operation_result <- function(
   }
 
   response <- .httr2_perform(
-    httr2::request(operation$status_url),
+    httr2::request(operation[["status_url"]]),
     credential = credential,
-    audience = .fabric_operation_audience(operation$status_url),
+    audience = .fabric_operation_audience(operation[["status_url"]]),
     idempotent = TRUE,
     deadline = deadline,
     .sleep = .sleep,
@@ -673,13 +673,13 @@ fabric_operation_result <- function(
   }
   operation <- .fabric_operation_update_urls(operation, response)
   retry_after <- .httr2_retry_after(response)
-  operation$retry_after <- retry_after
-  operation$next_poll_at <- if (is.null(retry_after)) {
+  operation[["retry_after"]] <- retry_after
+  operation[["next_poll_at"]] <- if (is.null(retry_after)) {
     NULL
   } else {
     .now() + retry_after
   }
-  body <- if (status_code == 202L && !length(response$body %||% base::raw())) {
+  body <- if (status_code == 202L && !length(response[["body"]] %||% base::raw())) {
     list(status = "Running")
   } else {
     .fabric_operation_json_body(response, "operation state")
@@ -690,8 +690,8 @@ fabric_operation_result <- function(
 # Convert a decoded state response into the public operation-state record
 # Returns progress, timestamps, identifiers, structured failure, and raw fields
 .fabric_operation_state <- function(body, operation, response, retry_after) {
-  status <- body$status %||% body$Status
-  if (is.null(operation$result_url) && is.numeric(status)) {
+  status <- body[["status"]] %||% body[["Status"]]
+  if (is.null(operation[["result_url"]]) && is.numeric(status)) {
     numeric_status <- c(
       "1" = "NotStarted",
       "2" = "Running",
@@ -728,7 +728,7 @@ fabric_operation_result <- function(
     )
   }
 
-  progress <- body$percentComplete %||% body$PercentComplete
+  progress <- body[["percentComplete"]] %||% body[["PercentComplete"]]
   if (
     !is.null(progress) &&
       (!is.numeric(progress) ||
@@ -750,12 +750,12 @@ fabric_operation_result <- function(
   error <- if (is.list(safe_error)) safe_error else NULL
   request_id <- httr2::resp_header(response, "x-ms-request-id") %||%
     httr2::resp_header(response, "request-id") %||%
-    error$requestId
+    error[["requestId"]]
   activity_id <- httr2::resp_header(response, "x-ms-activity-id") %||%
     httr2::resp_header(response, "activity-id")
-  created_time <- body$createdTimeUtc %||% body$CreatedTimeUtc
-  updated_time <- body$lastUpdatedTimeUtc %||% body$LastUpdatedTimeUtc
-  if (is.null(operation$result_url)) {
+  created_time <- body[["createdTimeUtc"]] %||% body[["CreatedTimeUtc"]]
+  updated_time <- body[["lastUpdatedTimeUtc"]] %||% body[["LastUpdatedTimeUtc"]]
+  if (is.null(operation[["result_url"]])) {
     if (identical(created_time, "")) {
       created_time <- NULL
     }
@@ -763,7 +763,7 @@ fabric_operation_result <- function(
   }
   structure(
     list(
-      id = operation$id,
+      id = operation[["id"]],
       status = status,
       percent_complete = progress,
       created_time = .fabric_operation_time(
@@ -779,7 +779,7 @@ fabric_operation_result <- function(
       error = error,
       retry_after = retry_after,
       location = httr2::resp_header(response, "location") %||%
-        operation$location,
+        operation[["location"]],
       request_id = request_id,
       activity_id = activity_id,
       raw = safe_body,
@@ -803,14 +803,14 @@ fabric_operation_result <- function(
 ) {
   if (inherits(operation, c("fabric_operation_state", "fabric_operation_result"))) {
     if (!is.null(operation[["id"]]) &&
-        !identical(tolower(operation[["id"]]), tolower(operation$operation$id))) {
+        !identical(tolower(operation[["id"]]), tolower(operation[["operation"]][["id"]]))) {
       .fabric_operation_abort_protocol("The operation and its result have different IDs")
     }
-    operation <- operation$operation
+    operation <- operation[["operation"]]
   }
 
   if (inherits(operation, "fabric_operation")) {
-    credential <- if (isTRUE(operation$immediate) && !isTRUE(override_auth)) {
+    credential <- if (isTRUE(operation[["immediate"]]) && !isTRUE(override_auth)) {
       NULL
     } else if (isTRUE(override_auth)) {
       fabric_credential(
@@ -823,28 +823,28 @@ fabric_operation_result <- function(
       .fabric_operation_credential(operation)
     }
     handle <- operation
-    handle$api_base <- fabric_api_base(operation$api_base %||% api_base)
-    if (!isTRUE(handle$immediate)) {
+    handle[["api_base"]] <- fabric_api_base(operation[["api_base"]] %||% api_base)
+    if (!isTRUE(handle[["immediate"]])) {
       urls <- .fabric_operation_urls(
-        operation_id = handle$id,
-        location = handle$result_url %||% handle$status_url,
-        current_url = handle$status_url,
+        operation_id = handle[["id"]],
+        location = handle[["result_url"]] %||% handle[["status_url"]],
+        current_url = handle[["status_url"]],
         scope = .fabric_operation_scope(handle),
-        api_base = handle$api_base,
-        result_expected = handle$result_expected
+        api_base = handle[["api_base"]],
+        result_expected = handle[["result_expected"]]
       )
-      handle$.scope <- urls$scope
-      handle$status_url <- urls$status_url
-      handle$result_url <- urls$result_url
-      handle$result_expected <- urls$result_expected
+      handle[[".scope"]] <- urls[["scope"]]
+      handle[["status_url"]] <- urls[["status_url"]]
+      handle[["result_url"]] <- urls[["result_url"]]
+      handle[["result_expected"]] <- urls[["result_expected"]]
     } else {
-      handle$result_expected <- FALSE
+      handle[["result_expected"]] <- FALSE
     }
     if (isTRUE(override_auth)) {
       reference <- .fabric_operation_credential_reference(credential)
-      handle$credential <- reference$reference
-      handle$.credential_key <- reference$key
-      handle$.credential_required <- !is.null(credential)
+      handle[["credential"]] <- reference[["reference"]]
+      handle[[".credential_key"]] <- reference[["key"]]
+      handle[[".credential_required"]] <- !is.null(credential)
     }
     return(list(operation = handle, credential = credential))
   }
@@ -892,20 +892,20 @@ fabric_operation_result <- function(
   reference <- .fabric_operation_credential_reference(credential)
   handle <- structure(
     list(
-      id = urls$id,
-      .scope = urls$scope,
-      location = urls$location,
-      status_url = urls$status_url,
-      result_url = urls$result_url,
-      result_expected = urls$result_expected,
+      id = urls[["id"]],
+      .scope = urls[["scope"]],
+      location = urls[["location"]],
+      status_url = urls[["status_url"]],
+      result_url = urls[["result_url"]],
+      result_expected = urls[["result_expected"]],
       retry_after = NULL,
       submitted_at = NULL,
       next_poll_at = NULL,
       api_base = base,
       immediate = FALSE,
       .result = NULL,
-      credential = reference$reference,
-      .credential_key = reference$key,
+      credential = reference[["reference"]],
+      .credential_key = reference[["key"]],
       .credential_required = TRUE
     ),
     class = "fabric_operation"
@@ -943,13 +943,13 @@ fabric_operation_result <- function(
       api_base
     )
   }
-  returned <- fabric_route_scope(parsed$url)
+  returned <- fabric_route_scope(parsed[["url"]])
   if (fabric_scope_conflict(returned, scope)) {
     .fabric_operation_abort_protocol(
       "The operation Location belongs to a different workspace or item"
     )
   }
-  id <- operation_id %||% parsed$id
+  id <- operation_id %||% parsed[["id"]]
   if (is.null(id)) {
     .fabric_operation_abort_protocol(
       paste0(
@@ -958,28 +958,28 @@ fabric_operation_result <- function(
       )
     )
   }
-  if (!is.null(parsed) && !identical(tolower(parsed$id), tolower(id))) {
+  if (!is.null(parsed) && !identical(tolower(parsed[["id"]]), tolower(id))) {
     .fabric_operation_abort_protocol(
       "Fabric returned different operation IDs in Location and x-ms-operation-id"
     )
   }
 
   default_status <- paste0(api_base, "/operations/", id)
-  status_url <- if (!is.null(parsed) && !isTRUE(parsed$is_result)) {
-    parsed$url
+  status_url <- if (!is.null(parsed) && !isTRUE(parsed[["is_result"]])) {
+    parsed[["url"]]
   } else if (!is.null(parsed)) {
-    sub("/result/?$", "", parsed$url, ignore.case = TRUE)
+    sub("/result/?$", "", parsed[["url"]], ignore.case = TRUE)
   } else {
     default_status
   }
   expects_result <- result_expected %||%
     (is.null(parsed) ||
-      identical(parsed$kind, "core") ||
-      isTRUE(parsed$is_result))
+      identical(parsed[["kind"]], "core") ||
+      isTRUE(parsed[["is_result"]]))
   if (
     isTRUE(expects_result) &&
       !is.null(parsed) &&
-      identical(parsed$kind, "state_only")
+      identical(parsed[["kind"]], "state_only")
   ) {
     .fabric_operation_abort_protocol(
       "A state-only workload operation cannot provide a separate result"
@@ -993,7 +993,7 @@ fabric_operation_result <- function(
   list(
     id = id,
     scope = utils::modifyList(scope, returned),
-    location = if (is.null(parsed)) location else parsed$url,
+    location = if (is.null(parsed)) location else parsed[["url"]],
     status_url = status_url,
     result_url = result_url,
     result_expected = expects_result
@@ -1028,12 +1028,12 @@ fabric_operation_result <- function(
     try(httr2::url_parse(candidate), silent = TRUE)
   }
   base <- httr2::url_parse(api_base)
-  host <- if (inherits(parsed, "try-error")) "" else parsed$hostname %||% ""
+  host <- if (inherits(parsed, "try-error")) "" else parsed[["hostname"]] %||% ""
   official <- fabric_host_matches(host, "api.fabric.microsoft.com") ||
     fabric_host_matches(host, "analysis.windows.net")
   same_custom_origin <- !inherits(parsed, "try-error") &&
-    identical(tolower(parsed$scheme %||% ""), tolower(base$scheme %||% "")) &&
-    identical(tolower(host), tolower(base$hostname %||% "")) &&
+    identical(tolower(parsed[["scheme"]] %||% ""), tolower(base[["scheme"]] %||% "")) &&
+    identical(tolower(host), tolower(base[["hostname"]] %||% "")) &&
     identical(.httr2_normalized_port(parsed), .httr2_normalized_port(base))
   guid <- "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
   core_route <- if (inherits(parsed, "try-error")) {
@@ -1041,14 +1041,14 @@ fabric_operation_result <- function(
   } else {
     regexec(
       paste0("^/(?:v1/)?operations/(", guid, ")(/result)?/?$"),
-      parsed$path %||% "",
+      parsed[["path"]] %||% "",
       ignore.case = TRUE
     )
   }
   core_match <- if (is.null(core_route)) {
     character()
   } else {
-    regmatches(parsed$path, core_route)[[1L]]
+    regmatches(parsed[["path"]], core_route)[[1L]]
   }
   lakehouse_route <- if (inherits(parsed, "try-error")) {
     NULL
@@ -1063,14 +1063,14 @@ fabric_operation_result <- function(
         guid,
         ")/?$"
       ),
-      parsed$path %||% "",
+      parsed[["path"]] %||% "",
       ignore.case = TRUE
     )
   }
   lakehouse_match <- if (is.null(lakehouse_route)) {
     character()
   } else {
-    regmatches(parsed$path, lakehouse_route)[[1L]]
+    regmatches(parsed[["path"]], lakehouse_route)[[1L]]
   }
   scoped_route <- if (inherits(parsed, "try-error")) {
     NULL
@@ -1083,14 +1083,14 @@ fabric_operation_result <- function(
         guid,
         ")(/result)?/?$"
       ),
-      parsed$path %||% "",
+      parsed[["path"]] %||% "",
       ignore.case = TRUE
     )
   }
   scoped_match <- if (is.null(scoped_route)) {
     character()
   } else {
-    regmatches(parsed$path, scoped_route)[[1L]]
+    regmatches(parsed[["path"]], scoped_route)[[1L]]
   }
   match <- if (length(core_match) >= 2L) {
     core_match
@@ -1107,13 +1107,13 @@ fabric_operation_result <- function(
     "workload_scoped"
   }
   valid <- !inherits(parsed, "try-error") &&
-    identical(tolower(parsed$scheme %||% ""), "https") &&
+    identical(tolower(parsed[["scheme"]] %||% ""), "https") &&
     nzchar(host) &&
-    !nzchar(parsed$username %||% "") &&
-    !nzchar(parsed$password %||% "") &&
-    (parsed$port %||% "") %in% c("", "443") &&
-    length(parsed$query %||% list()) == 0L &&
-    !nzchar(parsed$fragment %||% "") &&
+    !nzchar(parsed[["username"]] %||% "") &&
+    !nzchar(parsed[["password"]] %||% "") &&
+    (parsed[["port"]] %||% "") %in% c("", "443") &&
+    length(parsed[["query"]] %||% list()) == 0L &&
+    !nzchar(parsed[["fragment"]] %||% "") &&
     length(match) >= 2L &&
     (official || same_custom_origin)
   if (!valid) {
@@ -1133,8 +1133,8 @@ fabric_operation_result <- function(
 
 # Retain known parent IDs even across a hop to a core operations URL.
 .fabric_operation_scope <- function(operation) {
-  current <- fabric_route_scope(operation$status_url)
-  scope <- operation$.scope %||% current
+  current <- fabric_route_scope(operation[["status_url"]])
+  scope <- operation[[".scope"]] %||% current
   owner <- list(
     workspace_id = operation[["workspace_id"]],
     item_id = operation[["lakehouse_id"]] %||% operation[["item_id"]]
@@ -1149,9 +1149,9 @@ fabric_operation_result <- function(
 .fabric_operation_update_urls <- function(operation, response) {
   location <- httr2::resp_header(response, "location")
   operation_id <- httr2::resp_header(response, "x-ms-operation-id") %||%
-    operation$id
+    operation[["id"]]
   if (is.null(location) || !nzchar(location)) {
-    if (!identical(tolower(operation_id), tolower(operation$id))) {
+    if (!identical(tolower(operation_id), tolower(operation[["id"]]))) {
       .fabric_operation_abort_protocol(
         "Fabric changed x-ms-operation-id while polling an operation",
         operation = operation,
@@ -1163,23 +1163,23 @@ fabric_operation_result <- function(
   urls <- .fabric_operation_urls(
     operation_id = operation_id,
     location = location,
-    current_url = operation$status_url,
+    current_url = operation[["status_url"]],
     scope = .fabric_operation_scope(operation),
-    api_base = operation$api_base,
-    result_expected = operation$result_expected
+    api_base = operation[["api_base"]],
+    result_expected = operation[["result_expected"]]
   )
-  if (!identical(tolower(urls$id), tolower(operation$id))) {
+  if (!identical(tolower(urls[["id"]]), tolower(operation[["id"]]))) {
     .fabric_operation_abort_protocol(
       "Fabric changed the operation ID while polling",
       operation = operation,
       response = response
     )
   }
-  operation$.scope <- urls$scope
-  operation$location <- urls$location
-  operation$status_url <- urls$status_url
-  operation$result_url <- urls$result_url
-  operation$result_expected <- urls$result_expected
+  operation[[".scope"]] <- urls[["scope"]]
+  operation[["location"]] <- urls[["location"]]
+  operation[["status_url"]] <- urls[["status_url"]]
+  operation[["result_url"]] <- urls[["result_url"]]
+  operation[["result_expected"]] <- urls[["result_expected"]]
   operation
 }
 
@@ -1190,14 +1190,14 @@ fabric_operation_result <- function(
   if (inherits(parsed, "try-error")) {
     .fabric_abort("The operation URL is not a valid URL")
   }
-  if (fabric_host_matches(parsed$hostname, "analysis.windows.net")) {
+  if (fabric_host_matches(parsed[["hostname"]], "analysis.windows.net")) {
     return(.fabric_api_base)
   }
-  port <- parsed$port %||% ""
+  port <- parsed[["port"]] %||% ""
   origin <- paste0(
-    parsed$scheme,
+    parsed[["scheme"]],
     "://",
-    parsed$hostname,
+    parsed[["hostname"]],
     if (nzchar(port)) paste0(":", port) else ""
   )
   fabric_api_base(origin)
@@ -1207,10 +1207,10 @@ fabric_operation_result <- function(
 # Returns the Power BI audience for regional clusters and Fabric otherwise
 .fabric_operation_audience <- function(url) {
   parsed <- httr2::url_parse(url)
-  if (fabric_host_matches(parsed$hostname, "analysis.windows.net")) {
-    .fabric_audience$power_bi
+  if (fabric_host_matches(parsed[["hostname"]], "analysis.windows.net")) {
+    .fabric_audience[["power_bi"]]
   } else {
-    .fabric_audience$fabric
+    .fabric_audience[["fabric"]]
   }
 }
 
@@ -1237,7 +1237,7 @@ fabric_operation_result <- function(
 # Decode an immediate or asynchronous result response without retaining secrets
 # Returns cached value and response metadata used by the public result envelope
 .fabric_operation_decode_result <- function(response, .now = Sys.time) {
-  raw <- if (is.null(response$body) || !length(response$body)) {
+  raw <- if (is.null(response[["body"]]) || !length(response[["body"]])) {
     base::raw()
   } else {
     httr2::resp_body_raw(response)
@@ -1284,13 +1284,13 @@ fabric_operation_result <- function(
 .fabric_operation_result_object <- function(cached, operation) {
   structure(
     list(
-      value = cached$value,
-      content_type = cached$content_type,
-      empty = cached$empty,
-      status_code = cached$status_code,
-      request_id = cached$request_id,
-      activity_id = cached$activity_id,
-      operation_id = operation$id,
+      value = cached[["value"]],
+      content_type = cached[["content_type"]],
+      empty = cached[["empty"]],
+      status_code = cached[["status_code"]],
+      request_id = cached[["request_id"]],
+      activity_id = cached[["activity_id"]],
+      operation_id = operation[["id"]],
       operation = operation
     ),
     class = "fabric_operation_result"
@@ -1313,10 +1313,10 @@ fabric_operation_result <- function(
 # Resolve an operation handle's credential or explain how to replace a lost one
 # Returns a fabric credential or NULL for deliberately unauthenticated test handles
 .fabric_operation_credential <- function(operation) {
-  if (!isTRUE(operation$.credential_required)) {
+  if (!isTRUE(operation[[".credential_required"]])) {
     return(NULL)
   }
-  stored <- operation$credential
+  stored <- operation[["credential"]]
   if (inherits(stored, "fabric_credential")) {
     return(stored)
   }
@@ -1370,19 +1370,19 @@ fabric_operation_result <- function(
 # Raise a typed failure using the service's structured error and identifiers
 # This function does not return and keeps the last state available to the caller
 .fabric_operation_abort_failure <- function(state) {
-  detail <- .fabric_job_failure_text(state$error)
+  detail <- .fabric_job_failure_text(state[["error"]])
   .fabric_abort(
     paste0(
       "Fabric operation ",
-      state$id %||% "<unknown>",
+      state[["id"]] %||% "<unknown>",
       " failed",
       if (nzchar(detail)) paste0(": ", detail) else ""
     ),
     class = c("fabric_operation_failed", "fabric_operation_error"),
     operation_status = state,
-    operation_error = state$error,
-    request_id = state$request_id,
-    activity_id = state$activity_id
+    operation_error = state[["error"]],
+    request_id = state[["request_id"]],
+    activity_id = state[["activity_id"]]
   )
 }
 
@@ -1392,7 +1392,7 @@ fabric_operation_result <- function(
   .fabric_abort(
     paste0(
       "Timed out waiting for Fabric operation ",
-      operation$id %||% "<unknown>"
+      operation[["id"]] %||% "<unknown>"
     ),
     class = c("fabric_operation_timeout", "fabric_operation_error"),
     operation = operation,

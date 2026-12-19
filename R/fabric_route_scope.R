@@ -7,7 +7,7 @@ fabric_route_scope <- function(url) {
   scope <- list()
   jobs <- match("jobs", parts)
   if (!is.na(jobs) && identical(parts[jobs + 2L], "schedules")) {
-    scope$job_type <- parts[jobs + 1L]
+    scope[["job_type"]] <- parts[jobs + 1L]
   }
   collections <- c(
     "items", "lakehouses", "warehouses", "mirroreddatabases", "notebooks",
@@ -17,11 +17,11 @@ fabric_route_scope <- function(url) {
   start <- which(parts %in% c("workspaces", "groups", collections))[1L]
   if (is.na(start)) return(scope)
   if (parts[start] %in% c("workspaces", "groups")) {
-    if (fabric_is_guid(parts[start + 1L])) scope$workspace_id <- parts[start + 1L]
+    if (fabric_is_guid(parts[start + 1L])) scope[["workspace_id"]] <- parts[start + 1L]
     start <- start + 2L
   }
   if (parts[start] %in% collections && fabric_is_guid(parts[start + 1L])) {
-    scope$item_id <- parts[start + 1L]
+    scope[["item_id"]] <- parts[start + 1L]
   }
   scope
 }

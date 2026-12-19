@@ -99,6 +99,9 @@ when a discovered item lacks the endpoint needed to connect.
 workspace IDs now stop the operation, including when one is in the
 item's properties or the supplied workspace record.
 
+* The package now reads Fabric responses by exact field name so a
+similarly named field can't stand in for a missing one.
+
 * `fabric_items()`, `fabric_item()`, and `$details()` clear stale discovery
 errors when a retry succeeds and report the latest error when it fails.
 Discovery, jobs, and Lakehouse loads reject conflicting details so a run

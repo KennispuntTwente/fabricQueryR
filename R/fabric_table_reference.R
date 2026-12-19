@@ -67,24 +67,24 @@ fabric_table_reference <- function(table, schema = NULL, service = "onelake") {
   # Also recognize inventories saved before the shared reference was added.
   sql <- attr(raw, "fabric_sql_source", exact = TRUE)
   kusto <- attr(metadata, "fabric_kql_source", exact = TRUE)
-  is_kql <- identical(source$kind, "kql") || !is.null(kusto) ||
+  is_kql <- identical(source[["kind"]], "kql") || !is.null(kusto) ||
     (is.list(raw) && !is.null(raw[["DatabaseName"]]) && !is.null(raw[["TableName"]]))
-  is_catalog <- (source$kind %||% "") %in% c("onelake", "sql") || !is.null(sql) ||
+  is_catalog <- (source[["kind"]] %||% "") %in% c("onelake", "sql") || !is.null(sql) ||
     (is.list(metadata) && !is.null(metadata[["item_id"]]))
   if ((service == "kql" && is_catalog) || (service != "kql" && is_kql)) {
     fabric_table_conflict("The table belongs to a different service.", service)
   }
   if (!is.null(source)) {
-    if (!identical(name, source$name) ||
-        (!is.null(listed_schema) && !identical(listed_schema, source$schema)) ||
-        (!is.null(schema) && !identical(schema, source$schema) &&
-         !(identical(schema, "") && identical(source$schema, "dbo")))) {
+    if (!identical(name, source[["name"]]) ||
+        (!is.null(listed_schema) && !identical(listed_schema, source[["schema"]])) ||
+        (!is.null(schema) && !identical(schema, source[["schema"]]) &&
+         !(identical(schema, "") && identical(source[["schema"]], "dbo")))) {
       fabric_table_conflict("The name or schema conflicts with the selected table.", service)
     }
-    listed_schema <- source$schema
+    listed_schema <- source[["schema"]]
   }
   list(
     name = name, schema = schema %||% listed_schema, record = record,
-    owner = source$owner %||% sql %||% kusto
+    owner = source[["owner"]] %||% sql %||% kusto
   )
 }

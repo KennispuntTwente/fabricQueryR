@@ -378,8 +378,8 @@ fabric_pbi_dax_query <- function(
       credential = credential,
       api_base = api_base
     )
-    workspace_id <- ids$group_id
-    dataset_id <- ids$dataset_id
+    workspace_id <- ids[["group_id"]]
+    dataset_id <- ids[["dataset_id"]]
     pbi_validate_optional_guid(workspace_id, "workspace_id")
     pbi_validate_optional_guid(dataset_id, "dataset_id")
   }
@@ -403,7 +403,7 @@ fabric_pbi_dax_query <- function(
   }
 
   if (!is.null(impersonated_user)) {
-    arrow_options$effectiveUsername <- impersonated_user
+    arrow_options[["effectiveUsername"]] <- impersonated_user
   }
   pbi_execute_dax_arrow(
     credential = credential,
@@ -436,22 +436,22 @@ pbi_api_base <- function(api_base) {
   # Parse the URL once, then inspect every part of its origin
   endpoint <- sub("/+$", "", trimws(api_base))
   parsed <- try(httr2::url_parse(endpoint), silent = TRUE)
-  path <- if (inherits(parsed, "try-error")) "" else parsed$path %||% ""
+  path <- if (inherits(parsed, "try-error")) "" else parsed[["path"]] %||% ""
   path <- sub("/+$", "", path)
   host <- if (inherits(parsed, "try-error")) {
     ""
   } else {
-    tolower(parsed$hostname %||% "")
+    tolower(parsed[["hostname"]] %||% "")
   }
   clean_origin <- !inherits(parsed, "try-error") &&
-    identical(tolower(parsed$scheme %||% ""), "https") &&
+    identical(tolower(parsed[["scheme"]] %||% ""), "https") &&
     nzchar(host) &&
-    !nzchar(parsed$username %||% "") &&
-    !nzchar(parsed$password %||% "") &&
-    (parsed$port %||% "") %in% c("", "443") &&
+    !nzchar(parsed[["username"]] %||% "") &&
+    !nzchar(parsed[["password"]] %||% "") &&
+    (parsed[["port"]] %||% "") %in% c("", "443") &&
     identical(tolower(path), "/v1.0/myorg") &&
-    length(parsed$query %||% list()) == 0L &&
-    !nzchar(parsed$fragment %||% "")
+    length(parsed[["query"]] %||% list()) == 0L &&
+    !nzchar(parsed[["fragment"]] %||% "")
 
   if (!clean_origin) {
     .fabric_abort(
@@ -461,8 +461,8 @@ pbi_api_base <- function(api_base) {
   }
 
   # Treat an explicit HTTPS default port as the same trusted origin
-  if (!is.null(parsed$port)) {
-    parsed$port <- NULL
+  if (!is.null(parsed[["port"]])) {
+    parsed[["port"]] <- NULL
     endpoint <- httr2::url_build(parsed)
   }
 
@@ -639,7 +639,7 @@ pbi_resolve_ids_from_connstr <- function(
 ) {
   p <- pbi_parse_connstr(connstr)
 
-  if (isTRUE(p$personal)) {
+  if (isTRUE(p[["personal"]])) {
     .fabric_abort(
       paste0(
         "A personal-workspace XMLA target cannot be resolved safely through ",
@@ -650,7 +650,7 @@ pbi_resolve_ids_from_connstr <- function(
     )
   }
 
-  if (!is.null(p$tenant_id)) {
+  if (!is.null(p[["tenant_id"]])) {
     .fabric_abort(
       paste0(
         "Tenant-qualified XMLA targets cannot be resolved safely through ",
@@ -663,22 +663,22 @@ pbi_resolve_ids_from_connstr <- function(
 
   group_id <- pbi_get_group_id_by_name(
     credential = credential,
-    workspace_name = p$workspace,
+    workspace_name = p[["workspace"]],
     api_base = api_base
   )
   dataset_id <- pbi_get_dataset_id_by_name(
     credential = credential,
     group_id = group_id,
-    dataset_name = p$dataset,
+    dataset_name = p[["dataset"]],
     api_base = api_base
   )
 
   list(
     group_id = group_id,
     dataset_id = dataset_id,
-    workspace = p$workspace,
-    dataset = p$dataset,
-    personal = p$personal
+    workspace = p[["workspace"]],
+    dataset = p[["dataset"]],
+    personal = p[["personal"]]
   )
 }
 
@@ -723,7 +723,7 @@ pbi_execute_dax <- function(
   )
 
   if (!is.null(impersonated_user)) {
-    body$impersonatedUserName <- impersonated_user
+    body[["impersonatedUserName"]] <- impersonated_user
   }
 
   req <- httr2::request(path) |>
@@ -736,7 +736,7 @@ pbi_execute_dax <- function(
     bigint_as_char = TRUE,
     decode = pbi_decode_dax_json,
     credential = credential,
-    audience = .fabric_audience$power_bi,
+    audience = .fabric_audience[["power_bi"]],
     idempotent = TRUE,
     request_timeout = timeout
   )
@@ -869,7 +869,7 @@ pbi_validate_arrow_options <- function(options) {
 
   # Roles are sent as a non-empty list of names
   if ("roles" %in% names(options)) {
-    roles <- options$roles
+    roles <- options[["roles"]]
     if (
       !is.character(roles) ||
         !length(roles) ||
@@ -941,8 +941,8 @@ pbi_execute_dax_arrow <- function(
 
   # Preserve roles as a JSON array even when only one role is supplied
   body <- c(list(query = dax), options)
-  if (!is.null(body$roles)) {
-    body$roles <- I(body$roles)
+  if (!is.null(body[["roles"]])) {
+    body[["roles"]] <- I(body[["roles"]])
   }
   req <- httr2::request(path) |>
     httr2::req_headers(
@@ -966,7 +966,7 @@ pbi_execute_dax_arrow <- function(
   .httr2_perform(
     req,
     credential = credential,
-    audience = .fabric_audience$power_bi,
+    audience = .fabric_audience[["power_bi"]],
     idempotent = TRUE,
     download_path = payload,
     request_timeout = timeout
@@ -1006,21 +1006,21 @@ pbi_parse_dax_arrow_response <- function(
     .fabric_abort("Power BI returned an empty Arrow DAX response")
   }
 
-  if (path_payload && file.info(payload)$size == 0) {
+  if (path_payload && file.info(payload)[["size"]] == 0) {
     .fabric_abort("Power BI returned an empty Arrow DAX response")
   }
   buffer <- if (path_payload) {
     # IPC batches may outlive their reader; copied batch buffers let Windows
     # delete the staged response as soon as its file handles are closed.
-    arrow::ReadableFile$create(payload)
+    arrow::ReadableFile[["create"]](payload)
   } else {
-    arrow::BufferReader$create(payload)
+    arrow::BufferReader[["create"]](payload)
   }
 
   if (path_payload) {
-    on.exit(buffer$close(), add = TRUE)
+    on.exit(buffer[["close"]](), add = TRUE)
   }
-  size <- if (path_payload) file.info(payload)$size else length(payload)
+  size <- if (path_payload) file.info(payload)[["size"]] else length(payload)
 
   # 2 Read concatenated Arrow streams --------------------------------------------------------------
 
@@ -1030,11 +1030,11 @@ pbi_parse_dax_arrow_response <- function(
   data_positions <- numeric()
   metrics_tables <- list()
 
-  while (buffer$tell() < size) {
+  while (buffer[["tell"]]() < size) {
     # Remember each stream boundary so lazy results can reopen it later
-    position <- buffer$tell()
+    position <- buffer[["tell"]]()
     reader <- tryCatch(
-      arrow::RecordBatchStreamReader$create(buffer),
+      arrow::RecordBatchStreamReader[["create"]](buffer),
       error = function(error) {
         .fabric_abort(
           "Power BI returned an invalid Arrow DAX response",
@@ -1044,8 +1044,8 @@ pbi_parse_dax_arrow_response <- function(
     )
 
     # Schema metadata tells data, service errors, and metrics apart
-    schema <- reader$schema
-    metadata <- schema$metadata %||% list()
+    schema <- reader[["schema"]]
+  metadata <- .fabric_arrow_member(schema, "metadata") %||% list()
     is_error <- identical(
       tolower(metadata[["IsError"]] %||% "false"),
       "true"
@@ -1059,7 +1059,7 @@ pbi_parse_dax_arrow_response <- function(
     materialize <- !identical(result, "arrow_stream") || is_error || is_metrics
     table <- if (materialize) {
       value <- tryCatch(
-        reader$read_table(),
+        reader[["read_table"]](),
         error = function(error) {
           .fabric_abort(
             "Could not decompress or read the Power BI Arrow DAX response",
@@ -1070,7 +1070,7 @@ pbi_parse_dax_arrow_response <- function(
       pbi_decode_dax_arrow_dictionaries(value)
     } else {
       tryCatch(
-        while (!is.null(reader$read_next_batch())) {
+        while (!is.null(reader[["read_next_batch"]]())) {
           # Validate and advance one bounded record batch at a time
         },
         error = function(error) {
@@ -1097,7 +1097,7 @@ pbi_parse_dax_arrow_response <- function(
     }
 
     # A reader that did not advance would otherwise create an endless loop
-    if (buffer$tell() <= position) {
+    if (buffer[["tell"]]() <= position) {
       .fabric_abort("Power BI returned a non-advancing Arrow DAX stream")
     }
   }
@@ -1129,14 +1129,14 @@ pbi_parse_dax_arrow_response <- function(
 
   if (identical(result, "arrow_stream")) {
     resource <- new.env(parent = emptyenv())
-    resource$buffers <- vector("list", length(data_positions))
-    resource$readers <- vector("list", length(data_positions))
-    resource$released <- rep(FALSE, length(data_positions))
-    resource$path <- if (path_payload && isTRUE(cleanup_path)) payload else NULL
+    resource[["buffers"]] <- vector("list", length(data_positions))
+    resource[["readers"]] <- vector("list", length(data_positions))
+    resource[["released"]] <- rep(FALSE, length(data_positions))
+    resource[["path"]] <- if (path_payload && isTRUE(cleanup_path)) payload else NULL
     reg.finalizer(
       resource,
       function(environment) {
-        for (index in seq_along(environment$released)) {
+        for (index in seq_along(environment[["released"]])) {
           pbi_release_dax_arrow_rowset(environment, index)
         }
       },
@@ -1146,7 +1146,7 @@ pbi_parse_dax_arrow_response <- function(
     on.exit(
       {
         if (!complete) {
-          for (index in seq_along(resource$released)) {
+          for (index in seq_along(resource[["released"]])) {
             pbi_release_dax_arrow_rowset(resource, index)
           }
         }
@@ -1155,14 +1155,14 @@ pbi_parse_dax_arrow_response <- function(
     )
     rowsets <- lapply(seq_along(data_positions), function(index) {
       stream_buffer <- if (path_payload) {
-        arrow::ReadableFile$create(payload)
+        arrow::ReadableFile[["create"]](payload)
       } else {
-        arrow::BufferReader$create(payload)
+        arrow::BufferReader[["create"]](payload)
       }
-      resource$buffers[[index]] <- stream_buffer
-      stream_buffer$seek(data_positions[[index]])
-      stream_reader <- arrow::RecordBatchStreamReader$create(stream_buffer)
-      resource$readers[[index]] <- stream_reader
+      resource[["buffers"]][[index]] <- stream_buffer
+      stream_buffer[["seek"]](data_positions[[index]])
+      stream_reader <- arrow::RecordBatchStreamReader[["create"]](stream_buffer)
+      resource[["readers"]][[index]] <- stream_reader
       stream <- nanoarrow::as_nanoarrow_array_stream(stream_reader)
       stream <- nanoarrow::array_stream_set_finalizer(stream, function() {
         pbi_release_dax_arrow_rowset(resource, index)
@@ -1189,34 +1189,35 @@ pbi_parse_dax_arrow_response <- function(
 }
 
 pbi_release_dax_arrow_rowset <- function(resource, index) {
-  if (resource$released[[index]]) {
+  if (resource[["released"]][[index]]) {
     return(invisible(NULL))
   }
-  resource$released[[index]] <- TRUE
-  try(resource$readers[[index]]$Close(), silent = TRUE)
-  try(resource$buffers[[index]]$close(), silent = TRUE)
-  resource$readers[index] <- list(NULL)
-  resource$buffers[index] <- list(NULL)
-  if (all(resource$released) && !is.null(resource$path)) {
-    unlink(resource$path, force = TRUE)
+  resource[["released"]][[index]] <- TRUE
+  try(resource[["readers"]][[index]][["Close"]](), silent = TRUE)
+  try(resource[["buffers"]][[index]][["close"]](), silent = TRUE)
+  resource[["readers"]][index] <- list(NULL)
+  resource[["buffers"]][index] <- list(NULL)
+  if (all(resource[["released"]]) && !is.null(resource[["path"]])) {
+    unlink(resource[["path"]], force = TRUE)
   }
   invisible(NULL)
 }
 
 # Convert one Arrow DAX table without rounding fixed-precision decimals
 pbi_dax_arrow_tibble <- function(table) {
-  fields <- table$schema$fields
+  schema <- .fabric_arrow_member(table, "schema")
+  fields <- .fabric_arrow_member(schema, "fields")
   columns <- lapply(seq_along(fields), function(index) {
-    column <- table$column(index - 1L)
-    if (identical(fields[[index]]$type$name, "dense_union")) {
+    column <- table[[index]]
+    if (identical(fields[[index]][["type"]][["name"]], "dense_union")) {
       return(pbi_dax_arrow_dense_union(column))
     }
-    type <- fields[[index]]$type
+    type <- fields[[index]][["type"]]
     if (inherits(type, "DictionaryType")) {
-      type <- type$value_type
+      type <- type[["value_type"]]
     }
     if (inherits(type, "DecimalType")) {
-      values <- lapply(column$chunks, function(chunk) {
+      values <- lapply(column[["chunks"]], function(chunk) {
         nanoarrow::convert_array(
           nanoarrow::as_nanoarrow_array(chunk),
           to = character()
@@ -1224,23 +1225,23 @@ pbi_dax_arrow_tibble <- function(table) {
       })
       return(as.character(unlist(values, use.names = FALSE)))
     }
-    if (identical(type$name, "int64")) {
-      exact <- column$cast(arrow::utf8())$as_vector()
+    if (identical(type[["name"]], "int64")) {
+      exact <- column[["cast"]](arrow::utf8())[["as_vector"]]()
       if (any(exact == "-9223372036854775808", na.rm = TRUE)) {
         return(exact)
       }
     }
-    column$as_vector()
+    column[["as_vector"]]()
   })
   names(columns) <- vapply(fields, `[[`, character(1), "name")
-  tibble::new_tibble(columns, nrow = table$num_rows)
+  tibble::new_tibble(columns, nrow = nrow(table))
 }
 
 # Convert an Arrow dense union into a tagged R list-column
 pbi_dax_arrow_dense_union <- function(column) {
-  values <- lapply(column$chunks, function(chunk) {
+  values <- lapply(column[["chunks"]], function(chunk) {
     array <- nanoarrow::as_nanoarrow_array(chunk)
-    schema <- nanoarrow::as_nanoarrow_schema(chunk$type)
+    schema <- nanoarrow::as_nanoarrow_schema(chunk[["type"]])
     pbi_dax_arrow_dense_union_array(array, schema)
   })
   unlist(values, recursive = FALSE)
@@ -1248,7 +1249,7 @@ pbi_dax_arrow_dense_union <- function(column) {
 
 # Decode one dense-union chunk after validating its physical Arrow layout
 pbi_dax_arrow_dense_union_array <- function(array, schema) {
-  format <- schema$format %||% ""
+  format <- schema[["format"]] %||% ""
   valid_format <- length(format) == 1L &&
     !is.na(format) &&
     grepl("^\\+ud:[0-9]+(?:,[0-9]+)*$", format, perl = TRUE)
@@ -1262,15 +1263,15 @@ pbi_dax_arrow_dense_union_array <- function(array, schema) {
   valid_codes <- !anyNA(type_codes) &&
     !anyDuplicated(type_codes) &&
     all(type_codes >= 0L & type_codes <= 127L) &&
-    length(type_codes) == length(schema$children) &&
-    length(type_codes) == length(array$children)
+    length(type_codes) == length(schema[["children"]]) &&
+    length(type_codes) == length(array[["children"]])
   if (!valid_codes) {
     pbi_abort_dax_arrow_variant()
   }
 
-  array_offset <- as.numeric(array$offset)
-  array_length <- as.numeric(array$length)
-  valid_shape <- length(array$buffers) >= 2L &&
+  array_offset <- as.numeric(array[["offset"]])
+  array_length <- as.numeric(array[["length"]])
+  valid_shape <- length(array[["buffers"]]) >= 2L &&
     length(array_offset) == 1L &&
     length(array_length) == 1L &&
     is.finite(array_offset) &&
@@ -1279,18 +1280,18 @@ pbi_dax_arrow_dense_union_array <- function(array, schema) {
     array_length >= 0 &&
     array_offset == floor(array_offset) &&
     array_length == floor(array_length) &&
-    array_offset + array_length <= .Machine$integer.max
+    array_offset + array_length <= .Machine[["integer.max"]]
   if (!valid_shape) {
     pbi_abort_dax_arrow_variant()
   }
   type_ids <- tryCatch(
-    as.integer(as.vector(array$buffers[[1L]])),
+    as.integer(as.vector(array[["buffers"]][[1L]])),
     error = function(error) {
       pbi_abort_dax_arrow_variant(error)
     }
   )
   offsets <- tryCatch(
-    as.integer(as.vector(array$buffers[[2L]])),
+    as.integer(as.vector(array[["buffers"]][[2L]])),
     error = function(error) {
       pbi_abort_dax_arrow_variant(error)
     }
@@ -1307,8 +1308,8 @@ pbi_dax_arrow_dense_union_array <- function(array, schema) {
   offsets <- offsets[positions]
   child_index <- match(type_ids, type_codes)
   child_lengths <- vapply(
-    array$children,
-    function(child) as.numeric(child$length),
+    array[["children"]],
+    function(child) as.numeric(child[["length"]]),
     numeric(1)
   )
   valid_child_lengths <- !anyNA(child_lengths) &&
@@ -1336,14 +1337,14 @@ pbi_dax_arrow_dense_union_array <- function(array, schema) {
 
   children <- Map(
     pbi_dax_arrow_variant_child,
-    array$children,
-    schema$children
+    array[["children"]],
+    schema[["children"]]
   )
   if (!all(as.numeric(lengths(children)) == child_lengths)) {
     pbi_abort_dax_arrow_variant()
   }
   child_names <- vapply(
-    schema$children,
+    schema[["children"]],
     pbi_dax_arrow_variant_child_name,
     character(1)
   )
@@ -1359,7 +1360,7 @@ pbi_dax_arrow_dense_union_array <- function(array, schema) {
 
 # Convert one documented Variant child without losing decimal or int64 values
 pbi_dax_arrow_variant_child <- function(array, schema) {
-  format <- as.character(schema$format %||% "")
+  format <- as.character(schema[["format"]] %||% "")
   if (length(format) != 1L || is.na(format)) {
     pbi_abort_dax_arrow_variant()
   }
@@ -1400,11 +1401,11 @@ pbi_abort_dax_arrow_variant <- function(parent = NULL) {
 
 # Use the service's branch name, with a stable physical-type fallback
 pbi_dax_arrow_variant_child_name <- function(schema) {
-  name <- as.character(schema$name %||% "")
+  name <- as.character(schema[["name"]] %||% "")
   if (length(name) == 1L && !is.na(name) && nzchar(name)) {
     return(name)
   }
-  format <- as.character(schema$format %||% "")
+  format <- as.character(schema[["format"]] %||% "")
   if (length(format) != 1L || is.na(format)) {
     return("variant")
   }
@@ -1427,10 +1428,11 @@ pbi_dax_arrow_variant_child_name <- function(schema) {
 #' @noRd
 # Uses an Arrow `table`; returns the table with dictionary columns decoded
 pbi_decode_dax_arrow_dictionaries <- function(table) {
-  fields <- table$schema$fields
+  schema <- .fabric_arrow_member(table, "schema")
+  fields <- .fabric_arrow_member(schema, "fields")
   dictionary <- vapply(
     fields,
-    function(field) inherits(field$type, "DictionaryType"),
+    function(field) inherits(field[["type"]], "DictionaryType"),
     logical(1)
   )
 
@@ -1439,31 +1441,32 @@ pbi_decode_dax_arrow_dictionaries <- function(table) {
   }
   for (index in which(dictionary)) {
     field <- fields[[index]]
-    if (!identical(field$type$value_type$name, "dense_union")) {
+    if (!identical(field[["type"]][["value_type"]][["name"]], "dense_union")) {
       next
     }
-    chunks <- lapply(table$column(index - 1L)$chunks, function(chunk) {
-      arrow::call_function("take", chunk$dictionary(), chunk$indices())
+    chunks <- lapply(table[[index]][["chunks"]], function(chunk) {
+      arrow::call_function("take", chunk[["dictionary"]](), chunk[["indices"]]())
     })
     column <- do.call(
       arrow::chunked_array,
-      c(chunks, list(type = field$type$value_type))
+      c(chunks, list(type = field[["type"]][["value_type"]]))
     )
-    fields[[index]] <- .fabric_arrow_field_type(field, field$type$value_type)
-    table <- table$SetColumn(index - 1L, fields[[index]], column)
+    fields[[index]] <- .fabric_arrow_field_type(field, field[["type"]][["value_type"]])
+    table <- .fabric_arrow_member(table, "SetColumn")(index - 1L, fields[[index]], column)
     dictionary[[index]] <- FALSE
   }
   if (!any(dictionary)) {
     return(table)
   }
   fields[dictionary] <- lapply(fields[dictionary], function(field) {
-    .fabric_arrow_field_type(field, field$type$value_type)
+    .fabric_arrow_field_type(field, field[["type"]][["value_type"]])
   })
   target <- do.call(arrow::schema, fields)
-  if (length(table$schema$metadata)) {
-    target <- target$WithMetadata(table$schema$metadata)
+  metadata <- .fabric_arrow_member(schema, "metadata")
+  if (length(metadata)) {
+    target <- .fabric_arrow_member(target, "WithMetadata")(metadata)
   }
-  table$cast(target)
+  .fabric_arrow_member(table, "cast")(target)
 }
 
 #' Raise an actionable HTTP 200 Arrow error-rowset response
@@ -1513,7 +1516,7 @@ pbi_abort_dax_arrow_error <- function(metadata, table) {
 # Uses decoded JSON `out`; returns a normalized DAX result tibble
 pbi_parse_dax_response <- function(out) {
   pbi_dax_response_object(out, "response")
-  pbi_check_dax_error(out$error, "response")
+  pbi_check_dax_error(out[["error"]], "response")
 
   if (!"results" %in% names(out)) {
     .fabric_abort(
@@ -1521,7 +1524,7 @@ pbi_parse_dax_response <- function(out) {
       class = "fabric_pbi_dax_protocol_error"
     )
   }
-  results <- out$results
+  results <- out[["results"]]
   pbi_dax_response_array(results, "results")
 
   if (length(results) != 1L) {
@@ -1536,16 +1539,16 @@ pbi_parse_dax_response <- function(out) {
 
   for (result in results) {
     pbi_dax_response_object(result, "query result")
-    pbi_check_dax_error(result$error, "query result")
-    tables <- result$tables %||% list()
+    pbi_check_dax_error(result[["error"]], "query result")
+    tables <- result[["tables"]] %||% list()
     pbi_dax_response_array(tables, "tables")
     for (table in tables) {
       pbi_dax_response_object(table, "table result")
-      pbi_check_dax_error(table$error, "table result")
+      pbi_check_dax_error(table[["error"]], "table result")
     }
   }
 
-  tables <- results[[1]]$tables
+  tables <- results[[1]][["tables"]]
   if (is.null(tables) || length(tables) == 0L) {
     return(tibble::tibble())
   }
@@ -1559,7 +1562,7 @@ pbi_parse_dax_response <- function(out) {
     )
   }
 
-  rows <- tables[[1]]$rows
+  rows <- tables[[1]][["rows"]]
   if (is.null(rows) || length(rows) == 0L) {
     return(tibble::tibble())
   }
@@ -1883,7 +1886,7 @@ pbi_get_collection <- function(
   .httr2_collection(
     url,
     credential = credential,
-    audience = .fabric_audience$power_bi,
+    audience = .fabric_audience[["power_bi"]],
     offset_pagination = offset_pagination,
     page_size = page_size
   )

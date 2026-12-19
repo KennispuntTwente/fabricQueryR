@@ -78,19 +78,19 @@ fabric_kql_tables <- function(
     error_class = error_class
   )
   table <- kusto_management_table(
-    response$tables,
+    response[["tables"]],
     c("TableName", "DatabaseName", "Folder", "DocString"),
     error_class
   )
   result <- kusto_table_inventory(table)
-  target$database_id <- kusto_check_database_names(
-    result$database, target$database, target$database_id, error_class
+  target[["database_id"]] <- kusto_check_database_names(
+    result[["database"]], target[["database"]], target[["database_id"]], error_class
   )
-  result$database <- rep(target$database, nrow(result))
+  result[["database"]] <- rep(target[["database"]], nrow(result))
 
   if (isTRUE(detail) && nrow(result)) {
     database_identifier <- kusto_entity_identifier(
-      target$database,
+      target[["database"]],
       "database",
       error_class
     )
@@ -109,7 +109,7 @@ fabric_kql_tables <- function(
       error_class = error_class
     )
     schema_table <- kusto_management_table(
-      schema_response$tables,
+      schema_response[["tables"]],
       "DatabaseSchema",
       error_class
     )
@@ -128,29 +128,29 @@ fabric_kql_tables <- function(
     )
     schema_tables <- kusto_database_schema_tables(
       database_metadata,
-      target$database,
+      target[["database"]],
       error_class,
-      target$database_id
+      target[["database_id"]]
     )
     for (index in seq_len(nrow(result))) {
       metadata <- kusto_database_table_schema(
         schema_tables,
-        result$name[[index]],
+        result[["name"]][[index]],
         error_class
       )
-      result$columns[[index]] <- metadata$OrderedColumns %||%
-        metadata$orderedColumns %||%
+      result[["columns"]][[index]] <- metadata[["OrderedColumns"]] %||%
+        metadata[["orderedColumns"]] %||%
         list()
-      result$schema_metadata[[index]] <- metadata
+      result[["schema_metadata"]][[index]] <- metadata
     }
   }
 
   # Carry the source with each row, including after subsetting or combining
   # listings. Keep the public columns and the original .show tables reply.
-  sources <- lapply(result$name, function(name) fabric_table_source("kql", name, owner = target))
+  sources <- lapply(result[["name"]], function(name) fabric_table_source("kql", name, owner = target))
   bind <- function(value, source) structure(value, fabric_table_source = source)
-  result$raw <- Map(bind, result$raw, sources)
-  result$schema_metadata <- Map(bind, result$schema_metadata, sources)
+  result[["raw"]] <- Map(bind, result[["raw"]], sources)
+  result[["schema_metadata"]] <- Map(bind, result[["schema_metadata"]], sources)
   result
 }
 
@@ -174,7 +174,7 @@ kusto_check_database_names <- function(values, database, database_id, error_clas
 }
 
 kusto_database_schema_tables <- function(metadata, database, error_class, database_id = NULL) {
-  databases <- metadata$Databases %||% metadata$databases
+  databases <- metadata[["Databases"]] %||% metadata[["databases"]]
   if (!is.list(databases) || is.null(names(databases))) {
     .fabric_abort(
       "Kusto database schema JSON is missing Databases metadata",
@@ -187,7 +187,7 @@ kusto_database_schema_tables <- function(metadata, database, error_class, databa
       if (!is.list(value)) {
         return("")
       }
-      as.character(value$Name %||% value$name %||% "")
+      as.character(value[["Name"]] %||% value[["name"]] %||% "")
     },
     character(1)
   )
@@ -197,7 +197,7 @@ kusto_database_schema_tables <- function(metadata, database, error_class, databa
       if (!is.list(value)) {
         return("")
       }
-      as.character(value$PrettyName %||% value$prettyName %||% "")
+      as.character(value[["PrettyName"]] %||% value[["prettyName"]] %||% "")
     },
     character(1)
   )
@@ -218,7 +218,7 @@ kusto_database_schema_tables <- function(metadata, database, error_class, databa
   }
   values <- c(names(databases)[matches], names_in_metadata[matches], pretty_names[matches])
   kusto_check_database_names(values[nzchar(values)], database, database_id, error_class)
-  tables <- databases[[matches]]$Tables %||% databases[[matches]]$tables
+  tables <- databases[[matches]][["Tables"]] %||% databases[[matches]][["tables"]]
   if (is.null(tables)) {
     return(list())
   }
@@ -238,7 +238,7 @@ kusto_database_table_schema <- function(tables, table, error_class) {
       if (!is.list(value)) {
         return("")
       }
-      as.character(value$Name %||% value$name %||% "")
+      as.character(value[["Name"]] %||% value[["name"]] %||% "")
     },
     character(1)
   )
@@ -378,9 +378,9 @@ fabric_kql_read_table <- function(
   auth_args = list()
 ) {
   reference <- fabric_table_reference(table, service = "kql")
-  if (!is.null(reference$record)) {
+  if (!is.null(reference[["record"]])) {
     kusto_validate_table_source(reference, kusto_table_source(cluster, database))
-    table <- reference$name
+    table <- reference[["name"]]
   }
   table <- kusto_ingestion_target_name(table, "table", "fabric_kql_read_error")
   kusto_read_columns(columns)
@@ -453,12 +453,12 @@ kusto_read_limit <- function(limit) {
       !is.finite(limit) ||
       limit < 0 ||
       limit != floor(limit) ||
-      limit > .Machine$integer.max
+      limit > .Machine[["integer.max"]]
   ) {
     .fabric_abort(
       paste0(
         "limit must be NULL or one non-negative whole number no greater than ",
-        .Machine$integer.max
+        .Machine[["integer.max"]]
       ),
       class = "fabric_kql_read_error"
     )
@@ -649,8 +649,8 @@ fabric_kql_query <- function(
     auth_args = auth_args
   )
   kusto_execute_query(
-    target$url,
-    database = target$database,
+    target[["url"]],
+    database = target[["database"]],
     query = query,
     parameters = parameters,
     request_properties = request_properties,
@@ -687,19 +687,19 @@ kusto_table_source <- function(cluster, database) {
   record <- fabric_as_record(cluster)
   target <- kusto_resolve_target(record %||% cluster, database)
   if (identical(tolower(fabric_record_value(record, "type") %||% ""), "kqldatabase")) {
-    target$database_id <- fabric_record_value(record, "id")
-    target$workspace_id <- fabric_item_workspace_id(record)
+    target[["database_id"]] <- fabric_record_value(record, "id")
+    target[["workspace_id"]] <- fabric_item_workspace_id(record)
   }
   target
 }
 
 kusto_validate_table_source <- function(reference, target) {
-  record <- reference$record
-  source <- reference$owner
-  kusto_validate_database(fabric_record_value(record, "database"), target$database)
-  kusto_validate_database(source$database, target$database)
+  record <- reference[["record"]]
+  source <- reference[["owner"]]
+  kusto_validate_database(fabric_record_value(record, "database"), target[["database"]])
+  kusto_validate_database(source[["database"]], target[["database"]])
   canonical <- function(url) sub(":443/", "/", tolower(url), fixed = TRUE)
-  if (!is.null(source$url) && !identical(canonical(source$url), canonical(target$url))) {
+  if (!is.null(source[["url"]]) && !identical(canonical(source[["url"]]), canonical(target[["url"]]))) {
     .fabric_abort(
       "The selected table belongs to a different KQL cluster",
       class = "fabric_kql_target_conflict"
@@ -710,13 +710,13 @@ kusto_validate_table_source <- function(reference, target) {
   raw <- fabric_table_metadata(record, "raw")
   if (is.list(raw)) {
     kusto_check_database_names(
-      raw[["DatabaseName"]], target$database, source$database_id %||% target$database_id,
+      raw[["DatabaseName"]], target[["database"]], source[["database_id"]] %||% target[["database_id"]],
       "fabric_kql_read_error"
     )
   }
-  kusto_validate_database(source$database_id, target$database_id)
-  if (!is.null(source$workspace_id) && !is.null(target$workspace_id) &&
-      !identical(tolower(source$workspace_id), tolower(target$workspace_id))) {
+  kusto_validate_database(source[["database_id"]], target[["database_id"]])
+  if (!is.null(source[["workspace_id"]]) && !is.null(target[["workspace_id"]]) &&
+      !identical(tolower(source[["workspace_id"]]), tolower(target[["workspace_id"]]))) {
     .fabric_abort(
       "The selected table belongs to a different workspace",
       class = "fabric_kql_target_conflict"
@@ -792,14 +792,14 @@ kusto_resolve_target <- function(
   parsed <- try(httr2::url_parse(cluster), silent = TRUE)
   if (
     inherits(parsed, "try-error") ||
-      !identical(parsed$scheme, "https") ||
-      is.null(parsed$hostname) ||
-      !nzchar(parsed$hostname) ||
-      nzchar(parsed$username %||% "") ||
-      nzchar(parsed$password %||% "") ||
-      !(parsed$port %||% "") %in% c("", "443") ||
-      length(parsed$query %||% list()) > 0L ||
-      nzchar(parsed$fragment %||% "")
+      !identical(parsed[["scheme"]], "https") ||
+      is.null(parsed[["hostname"]]) ||
+      !nzchar(parsed[["hostname"]]) ||
+      nzchar(parsed[["username"]] %||% "") ||
+      nzchar(parsed[["password"]] %||% "") ||
+      !(parsed[["port"]] %||% "") %in% c("", "443") ||
+      length(parsed[["query"]] %||% list()) > 0L ||
+      nzchar(parsed[["fragment"]] %||% "")
   ) {
     .fabric_abort(paste0(
       "cluster must be a valid HTTPS query-service URI using the ",
@@ -808,7 +808,7 @@ kusto_resolve_target <- function(
   }
 
   # Accept either the service root or a complete REST query route
-  path <- parsed$path %||% ""
+  path <- parsed[["path"]] %||% ""
   if (
     !path %in% c("", "/") &&
       !grepl("/v[12]/rest/query/?$", path, ignore.case = TRUE)
@@ -1046,7 +1046,7 @@ kusto_format_number <- function(value) {
 .kusto_next_request_id <- local({
   counter <- 0L
   function() {
-    counter <<- if (counter == .Machine$integer.max) 1L else counter + 1L
+    counter <<- if (counter == .Machine[["integer.max"]]) 1L else counter + 1L
     paste0(
       "fabricQueryR.Query;",
       format(Sys.time(), "%Y%m%d%H%M%OS6", tz = "UTC"),
@@ -1078,11 +1078,11 @@ kusto_execute_query <- function(
   client_request_id <- .kusto_next_request_id()
   properties <- list(ClientRequestId = client_request_id)
   if (length(request_properties)) {
-    properties$Options <- request_properties
+    properties[["Options"]] <- request_properties
   }
 
   if (length(parameters)) {
-    properties$Parameters <- parameters
+    properties[["Parameters"]] <- parameters
   }
   properties_json <- as.character(jsonlite::toJSON(
     properties,
@@ -1115,7 +1115,7 @@ kusto_execute_query <- function(
   resp <- .httr2_perform(
     req,
     credential = credential,
-    audience = .fabric_audience$kusto,
+    audience = .fabric_audience[["kusto"]],
     idempotent = TRUE,
     request_timeout = timeout,
     deadline = deadline
@@ -1156,37 +1156,37 @@ kusto_frame_type <- function(frame) {
     return(kusto_require_string(frame, "FrameType", "response frame"))
   }
 
-  if (!is.null(frame$Version) && !is.null(frame$IsProgressive)) {
+  if (!is.null(frame[["Version"]]) && !is.null(frame[["IsProgressive"]])) {
     return("DataSetHeader")
   }
 
   if (
-    !is.null(frame$HasErrors) ||
-      !is.null(frame$Cancelled) ||
-      !is.null(frame$OneApiErrors)
+    !is.null(frame[["HasErrors"]]) ||
+      !is.null(frame[["Cancelled"]]) ||
+      !is.null(frame[["OneApiErrors"]])
   ) {
     return("DataSetCompletion")
   }
 
   if (
-    !is.null(frame$TableKind) && !is.null(frame$Columns) && !is.null(frame$Rows)
+    !is.null(frame[["TableKind"]]) && !is.null(frame[["Columns"]]) && !is.null(frame[["Rows"]])
   ) {
     return("DataTable")
   }
 
-  if (!is.null(frame$TableKind) && !is.null(frame$Columns)) {
+  if (!is.null(frame[["TableKind"]]) && !is.null(frame[["Columns"]])) {
     return("TableHeader")
   }
 
-  if (!is.null(frame$TableFragmentType) && !is.null(frame$Rows)) {
+  if (!is.null(frame[["TableFragmentType"]]) && !is.null(frame[["Rows"]])) {
     return("TableFragment")
   }
 
-  if (!is.null(frame$RowCount) && !is.null(frame$TableId)) {
+  if (!is.null(frame[["RowCount"]]) && !is.null(frame[["TableId"]])) {
     return("TableCompletion")
   }
 
-  if (!is.null(frame$TableProgress)) {
+  if (!is.null(frame[["TableProgress"]])) {
     return("TableProgress")
   }
   "Unknown"
@@ -1238,7 +1238,7 @@ kusto_parse_response <- function(
 
   header <- frames[[1L]]
   kusto_require_string(header, "Version", "DataSetHeader")
-  if (!identical(header$Version, "v2.0")) {
+  if (!identical(header[["Version"]], "v2.0")) {
     kusto_abort_malformed("DataSetHeader Version must be 'v2.0'")
   }
   kusto_require_flag(header, "IsProgressive", "DataSetHeader")
@@ -1264,69 +1264,69 @@ kusto_parse_response <- function(
   for (index in table_indexes) {
     frame <- frames[[index]]
     type <- frame_types[[index]]
-    if (type %in% c("DataTable", "TableFragment") && is.list(frame$Rows)) {
+    if (type %in% c("DataTable", "TableFragment") && is.list(frame[["Rows"]])) {
       failures <- vapply(
-        frame$Rows,
+        frame[["Rows"]],
         function(row) {
           is.list(row) && !is.null(names(row)) && "OneApiErrors" %in% names(row)
         },
         logical(1)
       )
-      for (failure in frame$Rows[failures]) {
-        inline_errors <- c(inline_errors, failure$OneApiErrors)
+      for (failure in frame[["Rows"]][failures]) {
+        inline_errors <- c(inline_errors, failure[["OneApiErrors"]])
       }
-      frame$Rows <- frame$Rows[!failures]
+      frame[["Rows"]] <- frame[["Rows"]][!failures]
     }
 
     if (identical(type, "DataTable")) {
       # Complete tables carry their schema and rows in one frame
       kusto_validate_table_frame(frame, "DataTable", require_rows = TRUE)
-      key <- as.character(frame$TableId)
+      key <- as.character(frame[["TableId"]])
 
       if (key %in% table_order) {
         kusto_abort_malformed(paste0("duplicate table ID ", key))
       }
 
-      frame$Rows <- kusto_restore_numbers(
-        frame$Rows, frame$Columns, lexical_frames[[index]]$Rows[!failures]
+      frame[["Rows"]] <- kusto_restore_numbers(
+        frame[["Rows"]], frame[["Columns"]], lexical_frames[[index]][["Rows"]][!failures]
       )
       tables[[key]] <- frame
       table_order <- c(table_order, key)
     } else if (identical(type, "TableHeader")) {
       # Progressive headers create an empty table that later fragments fill
-      if (!isTRUE(header$IsProgressive)) {
+      if (!isTRUE(header[["IsProgressive"]])) {
         kusto_abort_malformed(
           "progressive table frames require IsProgressive = true"
         )
       }
       kusto_validate_table_frame(frame, "TableHeader", require_rows = FALSE)
-      key <- as.character(frame$TableId)
+      key <- as.character(frame[["TableId"]])
 
       if (key %in% table_order) {
         kusto_abort_malformed(paste0("duplicate table ID ", key))
       }
 
       # Keep the inferred type for subsequent fragments, leaving raw frames intact.
-      frame$FrameType <- type
-      frame$Rows <- list()
+      frame[["FrameType"]] <- type
+      frame[["Rows"]] <- list()
       tables[[key]] <- frame
       table_order <- c(table_order, key)
       progressive_tables <- c(progressive_tables, key)
     } else if (identical(type, "TableFragment")) {
       # Fragments append new rows or replace the rows collected so far
-      if (!isTRUE(header$IsProgressive)) {
+      if (!isTRUE(header[["IsProgressive"]])) {
         kusto_abort_malformed(
           "progressive table frames require IsProgressive = true"
         )
       }
       key <- kusto_progressive_table_key(frame, type, tables, completed)
       field_count <- if (!"FieldCount" %in% names(frame)) {
-        length(tables[[key]]$Columns)
+        length(tables[[key]][["Columns"]])
       } else {
         kusto_require_count(frame, "FieldCount", type)
       }
 
-      if (field_count != length(tables[[key]]$Columns)) {
+      if (field_count != length(tables[[key]][["Columns"]])) {
         kusto_abort_malformed(paste0(
           "TableFragment FieldCount does not match table ",
           key,
@@ -1341,29 +1341,29 @@ kusto_parse_response <- function(
         )
       }
 
-      if (!"Rows" %in% names(frame) || !is.list(frame$Rows)) {
+      if (!"Rows" %in% names(frame) || !is.list(frame[["Rows"]])) {
         kusto_abort_malformed("TableFragment Rows must be an array")
       }
 
-      kusto_validate_rows(frame$Rows, field_count, "TableFragment")
+      kusto_validate_rows(frame[["Rows"]], field_count, "TableFragment")
 
-      frame$Rows <- kusto_restore_numbers(
-        frame$Rows, tables[[key]]$Columns, lexical_frames[[index]]$Rows[!failures]
+      frame[["Rows"]] <- kusto_restore_numbers(
+        frame[["Rows"]], tables[[key]][["Columns"]], lexical_frames[[index]][["Rows"]][!failures]
       )
       if (identical(operation, "DataReplace")) {
-        tables[[key]]$Rows <- frame$Rows
+        tables[[key]][["Rows"]] <- frame[["Rows"]]
       } else {
-        tables[[key]]$Rows <- c(tables[[key]]$Rows, frame$Rows)
+        tables[[key]][["Rows"]] <- c(tables[[key]][["Rows"]], frame[["Rows"]])
       }
     } else if (identical(type, "TableProgress")) {
       # Progress frames do not add data but must still reference a valid table
-      if (!isTRUE(header$IsProgressive)) {
+      if (!isTRUE(header[["IsProgressive"]])) {
         kusto_abort_malformed(
           "progressive table frames require IsProgressive = true"
         )
       }
       kusto_progressive_table_key(frame, type, tables, completed)
-      progress <- frame$TableProgress
+      progress <- frame[["TableProgress"]]
 
       if (
         !is.numeric(progress) ||
@@ -1377,14 +1377,14 @@ kusto_parse_response <- function(
       }
     } else if (identical(type, "TableCompletion")) {
       # Completion confirms that every announced row reached the table
-      if (!isTRUE(header$IsProgressive)) {
+      if (!isTRUE(header[["IsProgressive"]])) {
         kusto_abort_malformed(
           "progressive table frames require IsProgressive = true"
         )
       }
       key <- kusto_progressive_table_key(frame, type, tables, completed)
       row_count <- kusto_require_count(frame, "RowCount", type)
-      actual <- length(tables[[key]]$Rows)
+      actual <- length(tables[[key]][["Rows"]])
 
       if (row_count != actual) {
         kusto_abort_malformed(sprintf(
@@ -1408,8 +1408,8 @@ kusto_parse_response <- function(
   }
   completion <- frames[[length(frames)]]
   if (length(inline_errors)) {
-    completion$HasErrors <- TRUE
-    completion$OneApiErrors <- c(completion$OneApiErrors, inline_errors)
+    completion[["HasErrors"]] <- TRUE
+    completion[["OneApiErrors"]] <- c(completion[["OneApiErrors"]], inline_errors)
   }
 
   # 3 Convert result tables ------------------------------------------------------------------------
@@ -1422,7 +1422,7 @@ kusto_parse_response <- function(
     ordered_tables,
     function(table) {
       identical(
-        tolower(table$TableKind %||% ""),
+        tolower(table[["TableKind"]] %||% ""),
         "primaryresult"
       )
     },
@@ -1433,7 +1433,7 @@ kusto_parse_response <- function(
   auxiliary_results <- lapply(auxiliary, kusto_parse_table)
   auxiliary_names <- vapply(
     auxiliary,
-    function(table) table$TableName %||% table$TableKind %||% "Auxiliary",
+    function(table) table[["TableName"]] %||% table[["TableKind"]] %||% "Auxiliary",
     character(1)
   )
   names(auxiliary_results) <- make.unique(auxiliary_names, sep = "_")
@@ -1441,7 +1441,7 @@ kusto_parse_response <- function(
   results <- lapply(primary, kusto_parse_table)
   result_names <- vapply(
     primary,
-    function(table) table$TableName %||% "PrimaryResult",
+    function(table) table[["TableName"]] %||% "PrimaryResult",
     character(1)
   )
   names(results) <- make.unique(result_names, sep = "_")
@@ -1481,12 +1481,12 @@ kusto_attach_metadata <- function(
   attr(result, "kusto_auxiliary_tables") <- auxiliary
   attr(result, "kusto_completion") <- completion
   attr(result, "kusto_raw_frames") <- frames
-  attr(result, "kusto_client_request_id") <- metadata$client_request_id %||%
+  attr(result, "kusto_client_request_id") <- metadata[["client_request_id"]] %||%
     NULL
-  attr(result, "kusto_request_id") <- metadata$request_id %||% NULL
-  attr(result, "kusto_activity_id") <- metadata$activity_id %||% NULL
+  attr(result, "kusto_request_id") <- metadata[["request_id"]] %||% NULL
+  attr(result, "kusto_activity_id") <- metadata[["activity_id"]] %||% NULL
   attr(result, "kusto_response_headers") <- .httr2_redact_object(
-    metadata$response_headers %||% list()
+    metadata[["response_headers"]] %||% list()
   )
   result
 }
@@ -1536,7 +1536,7 @@ kusto_require_count <- function(frame, field, type) {
       !is.finite(value) ||
       value < 0 ||
       value != floor(value) ||
-      value > .Machine$integer.max
+      value > .Machine[["integer.max"]]
   ) {
     kusto_abort_malformed(paste(type, field, "must be a non-negative integer"))
   }
@@ -1549,7 +1549,7 @@ kusto_validate_table_frame <- function(frame, type, require_rows) {
   kusto_require_count(frame, "TableId", type)
   kusto_require_string(frame, "TableKind", type)
   kusto_require_string(frame, "TableName", type)
-  columns <- frame$Columns
+  columns <- frame[["Columns"]]
   if (!is.list(columns) || !is.null(names(columns))) {
     kusto_abort_malformed(paste(type, "Columns must be an array"))
   }
@@ -1563,10 +1563,10 @@ kusto_validate_table_frame <- function(frame, type, require_rows) {
   }
 
   if (isTRUE(require_rows)) {
-    if (!"Rows" %in% names(frame) || !is.list(frame$Rows)) {
+    if (!"Rows" %in% names(frame) || !is.list(frame[["Rows"]])) {
       kusto_abort_malformed(paste(type, "Rows must be an array"))
     }
-    kusto_validate_rows(frame$Rows, length(columns), type)
+    kusto_validate_rows(frame[["Rows"]], length(columns), type)
   }
   invisible(TRUE)
 }
@@ -1630,22 +1630,22 @@ kusto_check_completion <- function(
 ) {
   kusto_require_flag(completion, "HasErrors", "DataSetCompletion")
   kusto_require_flag(completion, "Cancelled", "DataSetCompletion")
-  if (isTRUE(completion$Cancelled)) {
+  if (isTRUE(completion[["Cancelled"]])) {
     .fabric_abort(
       "Kusto query was cancelled before completion",
       class = "fabric_kql_partial_error",
       partial_data = partial_data,
       raw_frames = raw_frames,
       completion = completion,
-      request_id = metadata$request_id %||% NULL,
-      activity_id = metadata$activity_id %||% NULL
+      request_id = metadata[["request_id"]] %||% NULL,
+      activity_id = metadata[["activity_id"]] %||% NULL
     )
   }
 
-  if (!isTRUE(completion$HasErrors)) {
+  if (!isTRUE(completion[["HasErrors"]])) {
     return(invisible())
   }
-  errors <- completion$OneApiErrors %||% list()
+  errors <- completion[["OneApiErrors"]] %||% list()
   detail <- unlist(errors, recursive = TRUE, use.names = TRUE)
   detail <- unique(as.character(detail[!is.na(detail) & nzchar(detail)]))
   if (!length(detail)) {
@@ -1660,24 +1660,24 @@ kusto_check_completion <- function(
     partial_data = partial_data,
     raw_frames = raw_frames,
     completion = completion,
-    request_id = metadata$request_id %||% NULL,
-    activity_id = metadata$activity_id %||% NULL
+    request_id = metadata[["request_id"]] %||% NULL,
+    activity_id = metadata[["activity_id"]] %||% NULL
   )
 }
 
 # Convert one validated Kusto `table` into a tibble. Returns typed columns plus
 # schema, table-name, and table-ID attributes
 kusto_parse_table <- function(table) {
-  columns <- table$Columns %||% list()
-  rows <- table$Rows %||% list()
+  columns <- table[["Columns"]] %||% list()
+  rows <- table[["Rows"]] %||% list()
   names <- vapply(
     columns,
-    function(column) column$ColumnName %||% "",
+    function(column) column[["ColumnName"]] %||% "",
     character(1)
   )
   types <- vapply(
     columns,
-    function(column) tolower(column$ColumnType %||% "string"),
+    function(column) tolower(column[["ColumnType"]] %||% "string"),
     character(1)
   )
   values <- lapply(seq_along(columns), function(index) {
@@ -1689,8 +1689,8 @@ kusto_parse_table <- function(table) {
   names(values) <- names
   out <- tibble::as_tibble(values, .name_repair = "minimal")
   attr(out, "kusto_schema") <- tibble::tibble(name = names, type = types)
-  attr(out, "kusto_table_name") <- table$TableName %||% NA_character_
-  attr(out, "kusto_table_id") <- table$TableId %||% NA
+  attr(out, "kusto_table_name") <- table[["TableName"]] %||% NA_character_
+  attr(out, "kusto_table_id") <- table[["TableId"]] %||% NA
   out
 }
 

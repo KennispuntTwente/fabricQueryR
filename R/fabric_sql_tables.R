@@ -145,10 +145,10 @@ fabric_sql_read_table <- function(
   ...
 ) {
   reference <- fabric_table_reference(table, schema, service = "sql")
-  table_target <- list(table = reference$name, schema = reference$schema %||% "dbo")
-  .fabric_sql_name(table_target$table, "table")
-  .fabric_sql_name(table_target$schema, "schema")
-  if (!is.null(reference$record)) {
+  table_target <- list(table = reference[["name"]], schema = reference[["schema"]] %||% "dbo")
+  .fabric_sql_name(table_target[["table"]], "table")
+  .fabric_sql_name(table_target[["schema"]], "schema")
+  if (!is.null(reference[["record"]])) {
     destination <- .fabric_sql_item_target(
       server, database, match.arg(target_type), list(...)[["port"]]
     )
@@ -175,9 +175,9 @@ fabric_sql_read_table <- function(
     " ",
     selection,
     " FROM ",
-    .fabric_sql_quote_identifier(table_target$schema),
+    .fabric_sql_quote_identifier(table_target[["schema"]]),
     ".",
-    .fabric_sql_quote_identifier(table_target$table)
+    .fabric_sql_quote_identifier(table_target[["table"]])
   )
   .fabric_sql_helper_query(
     server = server,
@@ -245,7 +245,7 @@ fabric_sql_read_table <- function(
     # Keep the object and column raw records separate, as with detail = FALSE.
     # The left join retains objects even when no column metadata is visible.
     column_rows <- objects[
-      !is.na(objects$column_name),
+      !is.na(objects[["column_name"]]),
       c("schema_name", "object_name", column_fields),
       drop = FALSE
     ]
@@ -261,8 +261,8 @@ fabric_sql_read_table <- function(
     object_columns <- list()
     if (!is.null(column_rows) && nrow(column_rows)) {
       matches <- which(
-        column_rows$schema_name == object$schema_name[[1L]] &
-          column_rows$object_name == object$object_name[[1L]]
+        column_rows[["schema_name"]] == object[["schema_name"]][[1L]] &
+          column_rows[["object_name"]] == object[["object_name"]][[1L]]
       )
       object_columns <- lapply(matches, function(column_index) {
         .fabric_sql_column_record(
@@ -271,22 +271,22 @@ fabric_sql_read_table <- function(
       })
     }
     definition <- if ("view_definition" %in% names(object)) {
-      .fabric_sql_optional_character(object$view_definition[[1L]])
+      .fabric_sql_optional_character(object[["view_definition"]][[1L]])
     } else {
       NA_character_
     }
-    name <- as.character(object$object_name[[1L]])
-    schema_name <- as.character(object$schema_name[[1L]])
+    name <- as.character(object[["object_name"]][[1L]])
+    schema_name <- as.character(object[["schema_name"]][[1L]])
     source <- fabric_table_source("sql", name, schema_name, owner)
     list(
       name = name,
       schema = schema_name,
       full_name = paste(
-        object$schema_name[[1L]],
-        object$object_name[[1L]],
+        object[["schema_name"]][[1L]],
+        object[["object_name"]][[1L]],
         sep = "."
       ),
-      type = as.character(object$object_type[[1L]]),
+      type = as.character(object[["object_type"]][[1L]]),
       definition = definition,
       columns = structure(object_columns, fabric_table_source = source),
       raw = structure(as.list(object), fabric_table_source = source)
@@ -385,22 +385,22 @@ fabric_sql_read_table <- function(
 
 .fabric_sql_column_record <- function(row) {
   list(
-    name = as.character(row$column_name[[1L]]),
-    ordinal_position = as.integer(row$ordinal_position[[1L]]),
-    default = .fabric_sql_optional_character(row$column_default[[1L]]),
-    nullable = identical(toupper(as.character(row$is_nullable[[1L]])), "YES"),
-    data_type = as.character(row$data_type[[1L]]),
+    name = as.character(row[["column_name"]][[1L]]),
+    ordinal_position = as.integer(row[["ordinal_position"]][[1L]]),
+    default = .fabric_sql_optional_character(row[["column_default"]][[1L]]),
+    nullable = identical(toupper(as.character(row[["is_nullable"]][[1L]])), "YES"),
+    data_type = as.character(row[["data_type"]][[1L]]),
     character_maximum_length = .fabric_sql_optional_number(
-      row$character_maximum_length[[1L]]
+      row[["character_maximum_length"]][[1L]]
     ),
     numeric_precision = .fabric_sql_optional_number(
-      row$numeric_precision[[1L]]
+      row[["numeric_precision"]][[1L]]
     ),
-    numeric_scale = .fabric_sql_optional_number(row$numeric_scale[[1L]]),
+    numeric_scale = .fabric_sql_optional_number(row[["numeric_scale"]][[1L]]),
     datetime_precision = .fabric_sql_optional_number(
-      row$datetime_precision[[1L]]
+      row[["datetime_precision"]][[1L]]
     ),
-    collation = .fabric_sql_optional_character(row$collation_name[[1L]]),
+    collation = .fabric_sql_optional_character(row[["collation_name"]][[1L]]),
     raw = as.list(row)
   )
 }
@@ -479,7 +479,7 @@ fabric_sql_read_table <- function(
   # Only keep Fabric IDs when they describe the actual SQL destination.
   if (!is.null(record) && (!is.null(database) || !is.null(port))) {
     default <- fabric_sql_connection_info(record, target_type = target_type)
-    if (!identical(default$database, info$database) || default$port != info$port) {
+    if (!identical(default[["database"]], info[["database"]]) || default[["port"]] != info[["port"]]) {
       record <- NULL
     }
   }
@@ -487,7 +487,7 @@ fabric_sql_read_table <- function(
     record = record,
     item_id = fabric_record_value(record, "id"),
     workspace_id = fabric_item_workspace_id(record),
-    sql = list(server = tolower(info$server), port = info$port, database = info$database)
+    sql = list(server = tolower(info[["server"]]), port = info[["port"]], database = info[["database"]])
   )
 }
 

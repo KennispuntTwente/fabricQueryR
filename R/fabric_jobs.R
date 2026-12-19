@@ -227,8 +227,8 @@ fabric_job_run <- function(
     base,
     use_workspace_endpoint = !api_base_supplied
   )
-  base <- target$api_base
-  route <- .fabric_job_route(target$item_type, job_type)
+  base <- target[["api_base"]]
+  route <- .fabric_job_route(target[["item_type"]], job_type)
 
   # 2 Build the execution payload ------------------------------------------------------------------
 
@@ -245,7 +245,7 @@ fabric_job_run <- function(
   )
   parameters <- .fabric_job_parameters(parameters, parameter_types)
   if (
-    identical(route$route, "data_pipeline") &&
+    identical(route[["route"]], "data_pipeline") &&
       (!is.null(execution_data) || length(parameters))
   ) {
     .fabric_abort(
@@ -256,7 +256,7 @@ fabric_job_run <- function(
       )
     )
   }
-  if (identical(route$route, "spark_job_definition") && length(parameters)) {
+  if (identical(route[["route"]], "spark_job_definition") && length(parameters)) {
     .fabric_abort(
       "SparkJobDefinition jobs do not support `parameters`; use `execution_data`"
     )
@@ -274,13 +274,13 @@ fabric_job_run <- function(
   }
 
   recovery_baseline <- if (
-    route$route %in% c("notebook", "core") && !is.null(payload)
+    route[["route"]] %in% c("notebook", "core") && !is.null(payload)
   ) {
     tryCatch(
       .httr2_collection(
         .fabric_job_history_url(base, target),
         credential = credential,
-        audience = .fabric_audience$fabric
+        audience = .fabric_audience[["fabric"]]
       ),
       error = identity
     )
@@ -302,7 +302,7 @@ fabric_job_run <- function(
     idempotent = FALSE
   )
   response_received_at <- .now()
-  location <- result$location
+  location <- result[["location"]]
   instance_id <- .fabric_job_submitted_instance_id(
     result,
     target,
@@ -311,7 +311,7 @@ fabric_job_run <- function(
     credential,
     submitted_at,
     recovery_baseline = recovery_baseline,
-    retry_after = result$retry_after,
+    retry_after = result[["retry_after"]],
     response_received_at = response_received_at,
     .sleep = .sleep,
     .now = .now
@@ -322,27 +322,27 @@ fabric_job_run <- function(
   # Store resolved context so status, wait, and cancel calls need only this
   # handle and do not have to reconstruct authentication or routing details
 
-  next_poll_at <- if (is.null(result$retry_after)) {
+  next_poll_at <- if (is.null(result[["retry_after"]])) {
     response_received_at
   } else {
-    response_received_at + result$retry_after
+    response_received_at + result[["retry_after"]]
   }
   credential_reference <- .fabric_job_credential_reference(credential)
   structure(
     list(
       id = instance_id,
-      workspace_id = target$workspace_id,
-      item_id = target$item_id,
-      item_type = target$item_type,
-      job_type = route$job_type,
+      workspace_id = target[["workspace_id"]],
+      item_id = target[["item_id"]],
+      item_type = target[["item_type"]],
+      job_type = route[["job_type"]],
       location = location,
-      retry_after = result$retry_after,
+      retry_after = result[["retry_after"]],
       submitted_at = submitted_at,
       next_poll_at = next_poll_at,
       api_base = base,
-      route = route$route,
-      credential = credential_reference$reference,
-      .credential_key = credential_reference$key
+      route = route[["route"]],
+      credential = credential_reference[["reference"]],
+      .credential_key = credential_reference[["key"]]
     ),
     class = "fabric_job"
   )
@@ -380,14 +380,14 @@ fabric_job_run <- function(
       result, target, route, "Fabric returned a Location header without a valid job instance ID"
     )
   }
-  body <- result$body %||% list()
+  body <- result[["body"]] %||% list()
   if (!is.list(body)) {
     body <- list()
   }
   # The job can already be running. Preserve recovery information if any
   # description of its parent disagrees with the submitted request.
   expected <- target
-  expected$job_type <- route$job_type
+  expected[["job_type"]] <- route[["job_type"]]
   tryCatch({
     .fabric_job_validate_owner(expected, fabric_route_scope(location_path), response = TRUE)
     .fabric_job_validate_response_owner(body, expected)
@@ -447,7 +447,7 @@ fabric_job_run <- function(
     )
   }
   # Polling cannot establish ownership without a correlation ID from the POST.
-  correlation_ids <- Filter(valid_id, list(result$request_id, result$activity_id))
+  correlation_ids <- Filter(valid_id, list(result[["request_id"]], result[["activity_id"]]))
   if (!length(correlation_ids)) {
     .fabric_job_recovery_abort(
       result, target, route,
@@ -505,7 +505,7 @@ fabric_job_run <- function(
       .httr2_collection(
         history_url,
         credential = credential,
-        audience = .fabric_audience$fabric,
+        audience = .fabric_audience[["fabric"]],
         deadline = deadline,
         .now = .now,
         .sleep = .sleep
@@ -621,9 +621,9 @@ fabric_job_run <- function(
   paste0(
     api_base,
     "/workspaces/",
-    target$workspace_id,
+    target[["workspace_id"]],
     "/items/",
-    target$item_id,
+    target[["item_id"]],
     "/jobs/instances"
   )
 }
@@ -646,10 +646,10 @@ fabric_job_run <- function(
       "fabric_job_protocol_error"
     ),
     accepted = TRUE,
-    location = result$location,
-    workspace_id = target$workspace_id,
-    item_id = target$item_id,
-    job_type = route$job_type,
+    location = result[["location"]],
+    workspace_id = target[["workspace_id"]],
+    item_id = target[["item_id"]],
+    job_type = route[["job_type"]],
     matching_ids = matching_ids,
     parent = parent
   )
@@ -715,14 +715,14 @@ fabric_job_status <- function(
     isTRUE(respect_retry_after) &&
       (inherits(job, "fabric_job") || inherits(job, "fabric_job_instance"))
   ) {
-    next_poll_at <- job$next_poll_at
+    next_poll_at <- job[["next_poll_at"]]
     if (
       inherits(job, "fabric_job") &&
         is.null(next_poll_at) &&
-        !is.null(job$submitted_at) &&
-        !is.null(job$retry_after)
+        !is.null(job[["submitted_at"]]) &&
+        !is.null(job[["retry_after"]])
     ) {
-      next_poll_at <- job$submitted_at + job$retry_after
+      next_poll_at <- job[["submitted_at"]] + job[["retry_after"]]
     }
 
     if (!is.null(next_poll_at)) {
@@ -768,10 +768,10 @@ fabric_job_status <- function(
     notebook_details = notebook_details
   )
   observed_at <- .now()
-  instance$next_poll_at <- if (is.null(instance$retry_after)) {
+  instance[["next_poll_at"]] <- if (is.null(instance[["retry_after"]])) {
     observed_at
   } else {
-    observed_at + instance$retry_after
+    observed_at + instance[["retry_after"]]
   }
   instance
 }
@@ -880,16 +880,16 @@ fabric_job_wait <- function(
     override_auth = override_auth
   )
   last <- NULL
-  next_poll_at <- job$next_poll_at
+  next_poll_at <- job[["next_poll_at"]]
   if (
     is.null(next_poll_at) &&
-      !is.null(job$submitted_at) &&
-      !is.null(job$retry_after)
+      !is.null(job[["submitted_at"]]) &&
+      !is.null(job[["retry_after"]])
   ) {
-    next_poll_at <- job$submitted_at + job$retry_after
+    next_poll_at <- job[["submitted_at"]] + job[["retry_after"]]
   }
   retry_after <- if (is.null(next_poll_at)) {
-    job$retry_after
+    job[["retry_after"]]
   } else {
     max(
       0,
@@ -902,7 +902,7 @@ fabric_job_wait <- function(
   # Each pass checks caller cancellation and timeout before sleeping or making
   # another request
 
-  progress <- .fabric_poll_progress("Fabric job", job$id)
+  progress <- .fabric_poll_progress("Fabric job", job[["id"]])
   abort_timeout <- function(parent = NULL) {
     cancellation <- if (isTRUE(cancel_on_timeout)) {
       .fabric_job_cancel_outcome(context, .sleep = .sleep, .now = .now)
@@ -912,8 +912,8 @@ fabric_job_wait <- function(
     last_detail <- if (!is.null(last)) {
       paste0(
         " (last status: ",
-        last$status,
-        if (isFALSE(last$visible)) ", not visible in workload API" else "",
+        last[["status"]],
+        if (isFALSE(last[["visible"]])) ", not visible in workload API" else "",
         ")"
       )
     } else {
@@ -924,15 +924,15 @@ fabric_job_wait <- function(
         sprintf(
           "Timed out after %s seconds waiting for Fabric job %s",
           format(timeout, trim = TRUE),
-          job$id
+          job[["id"]]
         ),
         last_detail
       ),
       class = c("fabric_job_timeout", "fabric_job_error"),
       job = job,
       last_status = last,
-      cancel_accepted = cancellation$accepted,
-      cancel_error = cancellation$error,
+      cancel_accepted = cancellation[["accepted"]],
+      cancel_error = cancellation[["error"]],
       parent = parent
     )
   }
@@ -949,8 +949,8 @@ fabric_job_wait <- function(
         class = c("fabric_job_cancelled_by_caller", "fabric_job_error"),
         job = job,
         last_status = last,
-        cancel_accepted = cancellation$accepted,
-        cancel_error = cancellation$error
+        cancel_accepted = cancellation[["accepted"]],
+        cancel_error = cancellation[["error"]]
       )
     }
 
@@ -998,14 +998,14 @@ fabric_job_wait <- function(
     if (.now() >= deadline) {
       abort_timeout()
     }
-    retry_after <- last$retry_after
-    .fabric_poll_progress_update(progress, last$status)
-    if (!last$status %in% .fabric_job_terminal_states) {
-      if (!last$status %in% .fabric_job_active_states) {
+    retry_after <- last[["retry_after"]]
+    .fabric_poll_progress_update(progress, last[["status"]])
+    if (!last[["status"]] %in% .fabric_job_terminal_states) {
+      if (!last[["status"]] %in% .fabric_job_active_states) {
         .fabric_abort(
           paste0(
             "Fabric returned an unknown job status: ",
-            last$status
+            last[["status"]]
           ),
           class = c("fabric_job_unknown_status", "fabric_job_error"),
           job = job,
@@ -1015,7 +1015,7 @@ fabric_job_wait <- function(
       next
     }
 
-    if (identical(last$status, "Completed") || !isTRUE(error_on_failure)) {
+    if (identical(last[["status"]], "Completed") || !isTRUE(error_on_failure)) {
       .fabric_poll_progress_done(progress)
       return(last)
     }
@@ -1078,13 +1078,13 @@ fabric_job_cancel <- function(
   .now = Sys.time
 ) {
   url <- paste0(
-    context$api_base,
+    context[["api_base"]],
     "/workspaces/",
-    context$workspace_id,
+    context[["workspace_id"]],
     "/items/",
-    context$item_id,
+    context[["item_id"]],
     "/jobs/instances/",
-    context$id,
+    context[["id"]],
     "/cancel"
   )
 
@@ -1097,7 +1097,7 @@ fabric_job_cancel <- function(
     .fabric_job_request(
       "POST",
       url,
-      context$credential,
+      context[["credential"]],
       payload = NULL,
       idempotent = FALSE,
       parse_json = TRUE,
@@ -1109,7 +1109,7 @@ fabric_job_cancel <- function(
     error = identity
   )
 
-  if (!inherits(result, "error") && result$status_code < 400L) {
+  if (!inherits(result, "error") && result[["status_code"]] < 400L) {
     return(invisible(TRUE))
   }
 
@@ -1120,7 +1120,7 @@ fabric_job_cancel <- function(
   error_code <- if (inherits(result, "error")) {
     NULL
   } else {
-    .fabric_job_error_code(result$body)
+    .fabric_job_error_code(result[["body"]])
   }
   ambiguous <- inherits(result, "error") ||
     identical(tolower(error_code %||% ""), "jobalreadycompleted")
@@ -1138,7 +1138,7 @@ fabric_job_cancel <- function(
 
     if (
       inherits(status, "fabric_job_instance") &&
-        status$status %in% .fabric_job_terminal_states
+        status[["status"]] %in% .fabric_job_terminal_states
     ) {
       return(invisible(TRUE))
     }
@@ -1151,7 +1151,7 @@ fabric_job_cancel <- function(
   if (inherits(result, "error")) {
     rlang::cnd_signal(result)
   }
-  .fabric_job_abort_cancel(result, context$job)
+  .fabric_job_abort_cancel(result, context[["job"]])
   invisible(TRUE)
 }
 
@@ -1165,10 +1165,10 @@ print.fabric_job <- function(x, ...) {
   .fabric_print(
     "fabric_job",
     list(
-      instance = x$id,
-      item = paste0(x$item_id, " (", x$item_type %||% "unknown", ")"),
-      `job type` = x$job_type,
-      workspace = x$workspace_id
+      instance = x[["id"]],
+      item = paste0(x[["item_id"]], " (", x[["item_type"]] %||% "unknown", ")"),
+      `job type` = x[["job_type"]],
+      workspace = x[["workspace_id"]]
     )
   )
   invisible(x)
@@ -1185,9 +1185,9 @@ print.fabric_job_instance <- function(x, ...) {
   .fabric_print(
     "fabric_job_instance",
     list(
-      instance = x$id,
-      status = x$status,
-      activity = x$root_activity_id
+      instance = x[["id"]],
+      status = x[["status"]],
+      activity = x[["root_activity_id"]]
     )
   )
   invisible(x)
@@ -1283,7 +1283,7 @@ print.fabric_job_instance <- function(x, ...) {
   response <- .httr2_perform(
     request,
     credential = credential,
-    audience = .fabric_audience$fabric,
+    audience = .fabric_audience[["fabric"]],
     idempotent = idempotent,
     accepted_status = accepted_status,
     deadline = deadline,
@@ -1346,22 +1346,22 @@ print.fabric_job_instance <- function(x, ...) {
   }
   if (schedule) {
     if ("configuration" %in% names(value)) {
-      value$configuration <- preserve(
-        value$configuration,
+      value[["configuration"]] <- preserve(
+        value[["configuration"]],
         c("times", "weekdays")
       )
     }
     return(value)
   }
   value <- preserve(value, "parameters")
-  if (is.list(value$executionData)) {
-    value$executionData <- preserve(
-      value$executionData,
+  if (is.list(value[["executionData"]])) {
+    value[["executionData"]] <- preserve(
+      value[["executionData"]],
       "additionalLibraryUris"
     )
-    if (is.list(value$executionData$computeConfiguration)) {
-      value$executionData$computeConfiguration <- preserve(
-        value$executionData$computeConfiguration,
+    if (is.list(value[["executionData"]][["computeConfiguration"]])) {
+      value[["executionData"]][["computeConfiguration"]] <- preserve(
+        value[["executionData"]][["computeConfiguration"]],
         c(
           "jars",
           "pyFiles",
@@ -1394,11 +1394,11 @@ print.fabric_job_instance <- function(x, ...) {
 # Turn a rejected cancellation `result` into a typed condition. This function
 # does not return and attaches `job` for caller troubleshooting
 .fabric_job_abort_cancel <- function(result, job) {
-  error_code <- .fabric_job_error_code(result$body) %||% "unknown"
+  error_code <- .fabric_job_error_code(result[["body"]]) %||% "unknown"
   .fabric_abort(
     paste0(
       "Fabric did not accept the job cancellation (HTTP ",
-      result$status_code,
+      result[["status_code"]],
       ", error code ",
       error_code,
       ")"
@@ -1406,7 +1406,7 @@ print.fabric_job_instance <- function(x, ...) {
     class = c("fabric_job_cancel_error", "fabric_job_error"),
     job = job,
     error_code = error_code,
-    response = result$body
+    response = result[["body"]]
   )
 }
 
@@ -1452,8 +1452,8 @@ print.fabric_job_instance <- function(x, ...) {
         api_base,
         use_workspace_endpoint = use_workspace_endpoint
       )
-      workspace_id <- resolved_workspace$id
-      workspace_record <- resolved_workspace$raw
+      workspace_id <- resolved_workspace[["id"]]
+      workspace_record <- resolved_workspace[["raw"]]
       # The resolved base can be the public fallback. Only an endpoint
       # supplied by the workspace should replace the item's own endpoint.
       if (isTRUE(use_workspace_endpoint)) {
@@ -1499,9 +1499,9 @@ print.fabric_job_instance <- function(x, ...) {
         query <- httr2::req_url_query(query, type = item_type)
       }
       records <- .httr2_collection(
-        query$url,
+        query[["url"]],
         credential = credential,
-        audience = .fabric_audience$fabric
+        audience = .fabric_audience[["fabric"]]
       )
       found <- fabric_unique_name(records, item, "item")
       if (sum(names(found) == "id") != 1L || sum(names(found) == "type") > 1L) {
@@ -1618,33 +1618,33 @@ print.fabric_job_instance <- function(x, ...) {
 # Build a submission URL from `api_base`, `target`, and `route`. Returns one URL
 # for `fabric_job_run()` after every path segment has been validated
 .fabric_job_run_url <- function(api_base, target, route) {
-  prefix <- paste0(api_base, "/workspaces/", target$workspace_id)
+  prefix <- paste0(api_base, "/workspaces/", target[["workspace_id"]])
   switch(
-    route$route,
+    route[["route"]],
     notebook = paste0(
       prefix,
       "/notebooks/",
-      target$item_id,
+      target[["item_id"]],
       "/jobs/execute/instances?beta=false"
     ),
     spark_job_definition = paste0(
       prefix,
       "/sparkJobDefinitions/",
-      target$item_id,
+      target[["item_id"]],
       "/jobs/sparkjob/instances"
     ),
     data_pipeline = paste0(
       prefix,
       "/dataPipelines/",
-      target$item_id,
+      target[["item_id"]],
       "/jobs/execute/instances"
     ),
     core = paste0(
       prefix,
       "/items/",
-      target$item_id,
+      target[["item_id"]],
       "/jobs/",
-      route$job_type,
+      route[["job_type"]],
       "/instances"
     )
   )
@@ -1653,26 +1653,26 @@ print.fabric_job_instance <- function(x, ...) {
 # Build the workload-specific status URL from `context`. Returns one URL used by
 # the primary status request
 .fabric_job_status_url <- function(context) {
-  if (identical(context$route, "notebook")) {
+  if (identical(context[["route"]], "notebook")) {
     paste0(
-      context$api_base,
+      context[["api_base"]],
       "/workspaces/",
-      context$workspace_id,
+      context[["workspace_id"]],
       "/notebooks/",
-      context$item_id,
+      context[["item_id"]],
       "/jobs/execute/instances/",
-      context$id,
+      context[["id"]],
       "?beta=true"
     )
   } else {
     paste0(
-      context$api_base,
+      context[["api_base"]],
       "/workspaces/",
-      context$workspace_id,
+      context[["workspace_id"]],
       "/items/",
-      context$item_id,
+      context[["item_id"]],
       "/jobs/instances/",
-      context$id
+      context[["id"]]
     )
   }
 }
@@ -1681,13 +1681,13 @@ print.fabric_job_instance <- function(x, ...) {
 # workload route has not made a new job visible yet
 .fabric_job_core_status_url <- function(context) {
   paste0(
-    context$api_base,
+    context[["api_base"]],
     "/workspaces/",
-    context$workspace_id,
+    context[["workspace_id"]],
     "/items/",
-    context$item_id,
+    context[["item_id"]],
     "/jobs/instances/",
-    context$id
+    context[["id"]]
   )
 }
 
@@ -1705,7 +1705,7 @@ print.fabric_job_instance <- function(x, ...) {
 
   # Notebook status may briefly be unavailable from its workload route
 
-  notebook <- identical(context$route, "notebook")
+  notebook <- identical(context[["route"]], "notebook")
   detailed_notebook <- notebook && isTRUE(notebook_details)
   url <- if (detailed_notebook) {
     .fabric_job_status_url(context)
@@ -1715,7 +1715,7 @@ print.fabric_job_instance <- function(x, ...) {
   result <- .fabric_job_request(
     "GET",
     url,
-    context$credential,
+    context[["credential"]],
     idempotent = TRUE,
     accepted_status = if (detailed_notebook) {
       c(400L, 404L, 410L)
@@ -1729,11 +1729,11 @@ print.fabric_job_instance <- function(x, ...) {
     .now = .now
   )
 
-  if (detailed_notebook && result$status_code %in% c(400L, 404L, 410L)) {
+  if (detailed_notebook && result[["status_code"]] %in% c(400L, 404L, 410L)) {
     result <- .fabric_job_request(
       "GET",
       .fabric_job_core_status_url(context),
-      context$credential,
+      context[["credential"]],
       idempotent = TRUE,
       accepted_status = if (isTRUE(allow_not_found)) 404L else integer(),
       deadline = deadline,
@@ -1746,8 +1746,8 @@ print.fabric_job_instance <- function(x, ...) {
 
   # Return a temporary status record while the workload API catches up
 
-  if (identical(result$status_code, 404L)) {
-    error_code <- .fabric_job_error_code(result$body)
+  if (identical(result[["status_code"]], 404L)) {
+    error_code <- .fabric_job_error_code(result[["body"]])
     if (!is.null(error_code)) {
       .fabric_abort(
         paste0(
@@ -1756,16 +1756,16 @@ print.fabric_job_instance <- function(x, ...) {
           ")"
         ),
         class = c("fabric_job_status_error", "fabric_job_error"),
-        job = context$job,
+        job = context[["job"]],
         error_code = error_code,
-        response = result$body
+        response = result[["body"]]
       )
     }
 
     return(.fabric_job_instance(
-      list(id = context$id, status = "NotStarted"),
+      list(id = context[["id"]], status = "NotStarted"),
       context,
-      result$retry_after,
+      result[["retry_after"]],
       visible = FALSE
     ))
   }
@@ -1775,22 +1775,22 @@ print.fabric_job_instance <- function(x, ...) {
   # Normalize and reconcile status so later branches do not repeat the same conversion
 
   instance <- .fabric_job_instance(
-    result$body,
+    result[["body"]],
     context,
-    result$retry_after,
+    result[["retry_after"]],
     visible = TRUE
   )
 
   if (
     detailed_notebook &&
-      identical(instance$status, "Completed") &&
-      is.null(instance$exit_value) &&
-      !nzchar(.fabric_job_failure_text(instance$failure_reason))
+      identical(instance[["status"]], "Completed") &&
+      is.null(instance[["exit_value"]]) &&
+      !nzchar(.fabric_job_failure_text(instance[["failure_reason"]]))
   ) {
     core_result <- .fabric_job_request(
       "GET",
       .fabric_job_core_status_url(context),
-      context$credential,
+      context[["credential"]],
       idempotent = TRUE,
       accepted_status = 404L,
       deadline = deadline,
@@ -1798,15 +1798,15 @@ print.fabric_job_instance <- function(x, ...) {
       .now = .now
     )
 
-    if (!identical(core_result$status_code, 404L)) {
+    if (!identical(core_result[["status_code"]], 404L)) {
       core_instance <- .fabric_job_instance(
-        core_result$body,
+        core_result[["body"]],
         context,
-        core_result$retry_after,
+        core_result[["retry_after"]],
         visible = TRUE
       )
 
-      if (!identical(core_instance$status, "Completed")) {
+      if (!identical(core_instance[["status"]], "Completed")) {
         return(core_instance)
       }
     }
@@ -1851,7 +1851,7 @@ print.fabric_job_instance <- function(x, ...) {
 
   # Handle non-notebook jobs separately so the common path stays simple
 
-  if (!identical(route$route, "notebook")) {
+  if (!identical(route[["route"]], "notebook")) {
     if (
       any(vapply(
         list(
@@ -1874,7 +1874,7 @@ print.fabric_job_instance <- function(x, ...) {
         execution_data,
         "execution_data"
       )
-      if (identical(route$route, "spark_job_definition")) {
+      if (identical(route[["route"]], "spark_job_definition")) {
         .fabric_job_validate_spark_definition(execution_data)
       }
     }
@@ -1966,7 +1966,7 @@ print.fabric_job_instance <- function(x, ...) {
       }
       lakehouse_workspace <- inferred_workspace %||%
         supplied_workspace_id %||%
-        target$workspace_id
+        target[["workspace_id"]]
 
       # Check both parts before adding the reference to the request
       .fabric_job_nonempty(lakehouse_id, "default_lakehouse")
@@ -1979,7 +1979,7 @@ print.fabric_job_instance <- function(x, ...) {
         lakehouse_workspace,
         "default_lakehouse_workspace"
       )
-      configuration$defaultLakehouse <- list(
+      configuration[["defaultLakehouse"]] <- list(
         referenceType = "ById",
         itemId = lakehouse_id,
         workspaceId = lakehouse_workspace
@@ -1989,7 +1989,7 @@ print.fabric_job_instance <- function(x, ...) {
     # A session tag enables Fabric high-concurrency mode
     if (!is.null(session_tag)) {
       .fabric_job_nonempty(session_tag, "session_tag")
-      configuration$highConcurrencyModeOptions <- list(
+      configuration[["highConcurrencyModeOptions"]] <- list(
         enabled = TRUE,
         sessionTag = session_tag
       )
@@ -1997,7 +1997,7 @@ print.fabric_job_instance <- function(x, ...) {
 
     execution_data <- list(compute = compute)
     if (length(configuration)) {
-      execution_data$computeConfiguration <- configuration
+      execution_data[["computeConfiguration"]] <- configuration
     }
   }
 
@@ -2017,7 +2017,7 @@ print.fabric_job_instance <- function(x, ...) {
   }
 
   # Normalize compute names without making callers match service casing
-  compute <- execution_data$compute %||% "Spark"
+  compute <- execution_data[["compute"]] %||% "Spark"
   if (
     !is.character(compute) ||
       length(compute) != 1L ||
@@ -2039,23 +2039,23 @@ print.fabric_job_instance <- function(x, ...) {
     )
   }
 
-  execution_data$compute <- allowed_compute[[match]]
+  execution_data[["compute"]] <- allowed_compute[[match]]
 
   # Validate nested settings against the normalized compute type
-  if (!is.null(execution_data$computeConfiguration)) {
-    execution_data$computeConfiguration <- .fabric_job_named_list(
-      execution_data$computeConfiguration,
+  if (!is.null(execution_data[["computeConfiguration"]])) {
+    execution_data[["computeConfiguration"]] <- .fabric_job_named_list(
+      execution_data[["computeConfiguration"]],
       "execution_data$computeConfiguration"
     )
     .fabric_job_validate_notebook_compute(
-      execution_data$computeConfiguration,
-      execution_data$compute
+      execution_data[["computeConfiguration"]],
+      execution_data[["compute"]]
     )
   }
 
   if (
-    identical(execution_data$compute, "DataWarehouse") &&
-      !is.null(execution_data$computeConfiguration)
+    identical(execution_data[["compute"]], "DataWarehouse") &&
+      !is.null(execution_data[["computeConfiguration"]])
   ) {
     .fabric_abort(
       "DataWarehouse notebooks do not support `computeConfiguration`"
@@ -2125,10 +2125,10 @@ print.fabric_job_instance <- function(x, ...) {
 
   # Validate shared scalar and mount-point fields before compute-specific ones
   if ("name" %in% names(configuration)) {
-    .fabric_job_nonempty(configuration$name, "computeConfiguration$name")
+    .fabric_job_nonempty(configuration[["name"]], "computeConfiguration$name")
   }
   if ("mountPoints" %in% names(configuration)) {
-    mount_points <- configuration$mountPoints
+    mount_points <- configuration[["mountPoints"]]
     if (!is.list(mount_points) || !length(mount_points)) {
       .fabric_abort("`mountPoints` must be a non-empty list of mount records")
     }
@@ -2139,14 +2139,14 @@ print.fabric_job_instance <- function(x, ...) {
           "Every mount point must contain only source and mountPointPath"
         )
       }
-      .fabric_job_abfss(mount$source, "mount point source")
-      .fabric_job_nonempty(mount$mountPointPath, "mountPointPath")
+      .fabric_job_abfss(mount[["source"]], "mount point source")
+      .fabric_job_nonempty(mount[["mountPointPath"]], "mountPointPath")
     }
   }
 
   if (identical(compute, "Jupyter") && "numCores" %in% names(configuration)) {
     .fabric_job_enum_integer(
-      configuration$numCores,
+      configuration[["numCores"]],
       c(2L, 4L, 8L, 16L, 32L, 64L),
       "Jupyter numCores"
     )
@@ -2184,7 +2184,7 @@ print.fabric_job_instance <- function(x, ...) {
       }
     }
     if ("numExecutors" %in% names(configuration)) {
-      value <- configuration$numExecutors
+      value <- configuration[["numExecutors"]]
       if (
         !is.numeric(value) ||
           length(value) != 1L ||
@@ -2192,7 +2192,7 @@ print.fabric_job_instance <- function(x, ...) {
           !is.finite(value) ||
           value < 1 ||
           value != floor(value) ||
-          value > .Machine$integer.max
+          value > .Machine[["integer.max"]]
       ) {
         .fabric_abort("Spark numExecutors must be one positive whole number")
       }
@@ -2204,7 +2204,7 @@ print.fabric_job_instance <- function(x, ...) {
       .fabric_job_abfss_vector(configuration[[name]], paste0("Spark ", name))
     }
     if ("sparkProperties" %in% names(configuration)) {
-      properties <- configuration$sparkProperties
+      properties <- configuration[["sparkProperties"]]
       if (!is.list(properties) || !length(properties)) {
         .fabric_abort("`sparkProperties` must be a non-empty list")
       }
@@ -2213,31 +2213,31 @@ print.fabric_job_instance <- function(x, ...) {
         if (!setequal(names(property), c("key", "value"))) {
           .fabric_abort("Every Spark property must contain only key and value")
         }
-        .fabric_job_nonempty(property$key, "Spark property key")
-        .fabric_job_nonempty(property$value, "Spark property value")
+        .fabric_job_nonempty(property[["key"]], "Spark property key")
+        .fabric_job_nonempty(property[["value"]], "Spark property value")
       }
     }
     if ("instancePool" %in% names(configuration)) {
-      pool <- configuration$instancePool
+      pool <- configuration[["instancePool"]]
       .fabric_job_named_list(pool, "instancePool")
       if (length(setdiff(names(pool), c("id", "name", "type")))) {
         .fabric_abort("`instancePool` only supports id, name, and type")
       }
-      if (is.null(pool$id) && is.null(pool$name)) {
+      if (is.null(pool[["id"]]) && is.null(pool[["name"]])) {
         .fabric_abort("`instancePool` needs an id or name")
       }
-      if (!is.null(pool$id)) {
-        .fabric_job_guid(pool$id, "instancePool$id")
+      if (!is.null(pool[["id"]])) {
+        .fabric_job_guid(pool[["id"]], "instancePool$id")
       }
-      if (!is.null(pool$name)) {
-        .fabric_job_nonempty(pool$name, "instancePool$name")
+      if (!is.null(pool[["name"]])) {
+        .fabric_job_nonempty(pool[["name"]], "instancePool$name")
       }
       if (
-        is.null(pool$type) ||
-          !is.character(pool$type) ||
-          length(pool$type) != 1L ||
-          is.na(pool$type) ||
-          !tolower(pool$type) %in% c("workspace", "capacity")
+        is.null(pool[["type"]]) ||
+          !is.character(pool[["type"]]) ||
+          length(pool[["type"]]) != 1L ||
+          is.na(pool[["type"]]) ||
+          !tolower(pool[["type"]]) %in% c("workspace", "capacity")
       ) {
         .fabric_abort("`instancePool$type` must be Workspace or Capacity")
       }
@@ -2249,7 +2249,7 @@ print.fabric_job_instance <- function(x, ...) {
   # Check high-concurrency options now so later code can rely on safe input
 
   if ("highConcurrencyModeOptions" %in% names(configuration)) {
-    options <- configuration$highConcurrencyModeOptions
+    options <- configuration[["highConcurrencyModeOptions"]]
     .fabric_job_named_list(options, "highConcurrencyModeOptions")
     if (length(setdiff(names(options), c("enabled", "sessionTag")))) {
       .fabric_abort(paste0(
@@ -2258,21 +2258,21 @@ print.fabric_job_instance <- function(x, ...) {
       ))
     }
 
-    if (is.null(options$enabled)) {
+    if (is.null(options[["enabled"]])) {
       .fabric_abort("`highConcurrencyModeOptions$enabled` is required")
     }
 
     if (
-      !is.logical(options$enabled) ||
-        length(options$enabled) != 1L ||
-        is.na(options$enabled)
+      !is.logical(options[["enabled"]]) ||
+        length(options[["enabled"]]) != 1L ||
+        is.na(options[["enabled"]])
     ) {
       .fabric_abort("`highConcurrencyModeOptions$enabled` must be logical")
     }
 
-    if (!is.null(options$sessionTag)) {
+    if (!is.null(options[["sessionTag"]])) {
       .fabric_job_nonempty(
-        options$sessionTag,
+        options[["sessionTag"]],
         "highConcurrencyModeOptions$sessionTag"
       )
     }
@@ -2306,24 +2306,24 @@ print.fabric_job_instance <- function(x, ...) {
     .fabric_job_nonempty(execution_data[[name]], name)
   }
 
-  if (!is.null(execution_data$executableFile)) {
-    .fabric_job_abfss(execution_data$executableFile, "executableFile")
+  if (!is.null(execution_data[["executableFile"]])) {
+    .fabric_job_abfss(execution_data[["executableFile"]], "executableFile")
   }
 
   if (
-    !is.null(execution_data$additionalLibraryUris) &&
-      (!is.character(execution_data$additionalLibraryUris) ||
-        !length(execution_data$additionalLibraryUris) ||
-        anyNA(execution_data$additionalLibraryUris) ||
-        !all(nzchar(execution_data$additionalLibraryUris)))
+    !is.null(execution_data[["additionalLibraryUris"]]) &&
+      (!is.character(execution_data[["additionalLibraryUris"]]) ||
+        !length(execution_data[["additionalLibraryUris"]]) ||
+        anyNA(execution_data[["additionalLibraryUris"]]) ||
+        !all(nzchar(execution_data[["additionalLibraryUris"]])))
   ) {
     .fabric_abort(
       "`additionalLibraryUris` must be a non-empty character vector"
     )
   }
-  if (!is.null(execution_data$additionalLibraryUris)) {
+  if (!is.null(execution_data[["additionalLibraryUris"]])) {
     .fabric_job_abfss_vector(
-      execution_data$additionalLibraryUris,
+      execution_data[["additionalLibraryUris"]],
       "additionalLibraryUris"
     )
   }
@@ -2349,17 +2349,17 @@ print.fabric_job_instance <- function(x, ...) {
     ))
   }
 
-  if (!identical(reference$referenceType, "ById")) {
+  if (!identical(reference[["referenceType"]], "ById")) {
     .fabric_abort(sprintf("`%s$referenceType` must be \"ById\"", name))
   }
-  .fabric_job_guid(reference$itemId, paste0(name, "$itemId"))
+  .fabric_job_guid(reference[["itemId"]], paste0(name, "$itemId"))
   .fabric_job_guid(
-    reference$workspaceId,
+    reference[["workspaceId"]],
     paste0(name, "$workspaceId")
   )
-  .fabric_job_guid(reference$itemId, paste0(name, "$itemId"))
+  .fabric_job_guid(reference[["itemId"]], paste0(name, "$itemId"))
   .fabric_job_guid(
-    reference$workspaceId,
+    reference[["workspaceId"]],
     paste0(name, "$workspaceId")
   )
   invisible(TRUE)
@@ -2411,9 +2411,9 @@ print.fabric_job_instance <- function(x, ...) {
         )
       }
       .fabric_job_parameter(
-        record$name,
-        record$value,
-        record$type
+        record[["name"]],
+        record[["value"]],
+        record[["type"]]
       )
     })
   } else {
@@ -2645,15 +2645,15 @@ print.fabric_job_instance <- function(x, ...) {
     if (
       !is.numeric(value) ||
         value != trunc(value) ||
-        value < -.Machine$integer.max - 1 ||
-        value > .Machine$integer.max
+        value < -.Machine[["integer.max"]] - 1 ||
+        value > .Machine[["integer.max"]]
     ) {
       .fabric_abort(sprintf(
         "Integer parameter `%s` must be a whole 32-bit number",
         name
       ))
     }
-    value <- if (value == -.Machine$integer.max - 1) {
+    value <- if (value == -.Machine[["integer.max"]] - 1) {
       as.numeric(value)
     } else {
       as.integer(value)
@@ -2862,14 +2862,14 @@ print.fabric_job_instance <- function(x, ...) {
         "`job_instance_id` cannot be combined with a `fabric_job_instance`"
       )
     }
-    if (!inherits(job$job, "fabric_job")) {
+    if (!inherits(job[["job"]], "fabric_job")) {
       .fabric_abort(
         "This Fabric job instance does not contain refreshable job context",
         class = c("fabric_job_context_error", "fabric_job_error")
       )
     }
-    .fabric_job_validate_owner(job$job, job)
-    job <- job$job
+    .fabric_job_validate_owner(job[["job"]], job)
+    job <- job[["job"]]
   }
 
   # 1 Reuse a submitted job handle -----------------------------------------------------------------
@@ -2896,20 +2896,20 @@ print.fabric_job_instance <- function(x, ...) {
     handle <- job
     if (override_auth) {
       credential_reference <- .fabric_job_credential_reference(credential)
-      handle$credential <- credential_reference$reference
-      handle$.credential_key <- credential_reference$key
+      handle[["credential"]] <- credential_reference[["reference"]]
+      handle[[".credential_key"]] <- credential_reference[["key"]]
     }
     context <- unclass(handle)
-    context$job <- handle
-    context$credential <- credential
-    context$api_base <- fabric_api_base(job$api_base %||% api_base)
+    context[["job"]] <- handle
+    context[["credential"]] <- credential
+    context[["api_base"]] <- fabric_api_base(job[["api_base"]] %||% api_base)
     if (!is.null(item) || !is.null(workspace)) {
       target <- .fabric_job_target(
-        item %||% job$item_id,
-        workspace %||% job$workspace_id,
-        fabric_as_record(item)$type %||% item_type %||% job$item_type,
+        item %||% job[["item_id"]],
+        workspace %||% job[["workspace_id"]],
+        fabric_as_record(item)[["type"]] %||% item_type %||% job[["item_type"]],
         credential,
-        context$api_base,
+        context[["api_base"]],
         use_workspace_endpoint = FALSE
       )
       .fabric_job_validate_owner(job, target)
@@ -2947,20 +2947,20 @@ print.fabric_job_instance <- function(x, ...) {
     base,
     use_workspace_endpoint = use_workspace_endpoint
   )
-  base <- target$api_base
-  route <- .fabric_job_route(target$item_type, job_type)
+  base <- target[["api_base"]]
+  route <- .fabric_job_route(target[["item_type"]], job_type)
   credential_reference <- .fabric_job_credential_reference(credential)
   handle <- structure(
     list(
       id = id,
-      workspace_id = target$workspace_id,
-      item_id = target$item_id,
-      item_type = target$item_type,
-      job_type = route$job_type,
+      workspace_id = target[["workspace_id"]],
+      item_id = target[["item_id"]],
+      item_type = target[["item_type"]],
+      job_type = route[["job_type"]],
       api_base = base,
-      route = route$route,
-      credential = credential_reference$reference,
-      .credential_key = credential_reference$key
+      route = route[["route"]],
+      credential = credential_reference[["reference"]],
+      .credential_key = credential_reference[["key"]]
     ),
     class = "fabric_job"
   )
@@ -2970,9 +2970,9 @@ print.fabric_job_instance <- function(x, ...) {
   # Return the shared context in the stable form expected by the caller
 
   context <- unclass(handle)
-  context$job <- handle
-  context$credential <- credential
-  context$infer_pipeline_type <- is.null(job_type) && identical(route$route, "data_pipeline")
+  context[["job"]] <- handle
+  context[["credential"]] <- credential
+  context[["infer_pipeline_type"]] <- is.null(job_type) && identical(route[["route"]], "data_pipeline")
   context
 }
 
@@ -3014,7 +3014,7 @@ print.fabric_job_instance <- function(x, ...) {
       return(NULL)
     }
     if (field == "job_type" && !schedule) {
-      return(.fabric_job_run_type(value, handle$item_type))
+      return(.fabric_job_run_type(value, handle[["item_type"]]))
     }
     value <- tolower(value)
     if (field == "item_type") {
@@ -3062,7 +3062,7 @@ print.fabric_job_instance <- function(x, ...) {
 # Resolve an in-process job credential. Direct credentials remain accepted for
 # internally constructed handles and objects created by older package versions
 .fabric_job_credential <- function(job) {
-  stored <- job$credential
+  stored <- job[["credential"]]
   if (inherits(stored, "fabric_credential")) {
     return(stored)
   }
@@ -3095,10 +3095,10 @@ print.fabric_job_instance <- function(x, ...) {
   }
   # A bare pipeline ID can identify a core run as well as a typed Execute run.
   # Keep the resolved type on the handle for subsequent waits and cancellation.
-  if (isTRUE(context$infer_pipeline_type) && identical(tolower(body[["jobType"]]), "pipeline")) {
-    context$job_type <- "Pipeline"
-    context$job$job_type <- "Pipeline"
-    context$job$route <- "core"
+  if (isTRUE(context[["infer_pipeline_type"]]) && identical(tolower(body[["jobType"]]), "pipeline")) {
+    context[["job_type"]] <- "Pipeline"
+    context[["job"]][["job_type"]] <- "Pipeline"
+    context[["job"]][["route"]] <- "core"
   }
   .fabric_job_validate_owner(context, list(id = body[["id"]]), response = TRUE)
   .fabric_job_validate_response_owner(body, context)
@@ -3117,7 +3117,7 @@ print.fabric_job_instance <- function(x, ...) {
   if (tolower(status) == "canceled") {
     status <- "Cancelled"
   }
-  failure_reason <- body$failureReason
+  failure_reason <- body[["failureReason"]]
   # Failure details are authoritative when the service fields disagree
   if (
     identical(status, "Completed") &&
@@ -3125,7 +3125,7 @@ print.fabric_job_instance <- function(x, ...) {
   ) {
     status <- "Failed"
   }
-  properties <- body$properties
+  properties <- body[["properties"]]
   if (
     !is.null(properties) &&
       (!is.list(properties) ||
@@ -3136,24 +3136,24 @@ print.fabric_job_instance <- function(x, ...) {
       class = "fabric_job_protocol_error"
     )
   }
-  exit_value <- body$exitValue %||% properties$exitValue
+  exit_value <- body[["exitValue"]] %||% properties[["exitValue"]]
   structure(
     list(
-      id = body[["id"]] %||% context$id,
-      item_id = body[["itemId"]] %||% context$item_id,
-      job_type = body[["jobType"]] %||% context$job_type,
-      invoke_type = body$invokeType,
+      id = body[["id"]] %||% context[["id"]],
+      item_id = body[["itemId"]] %||% context[["item_id"]],
+      job_type = body[["jobType"]] %||% context[["job_type"]],
+      invoke_type = body[["invokeType"]],
       status = status,
       root_activity_id = body[["rootActivityId"]],
-      start_time = .fabric_job_time(body$startTimeUtc %||% body$startTime),
-      end_time = .fabric_job_time(body$endTimeUtc %||% body$endTime),
+      start_time = .fabric_job_time(body[["startTimeUtc"]] %||% body[["startTime"]]),
+      end_time = .fabric_job_time(body[["endTimeUtc"]] %||% body[["endTime"]]),
       failure_reason = failure_reason,
       exit_value = exit_value,
       properties = properties,
       retry_after = retry_after,
       visible = visible,
       raw = body,
-      job = context$job
+      job = context[["job"]]
     ),
     class = "fabric_job_instance"
   )
@@ -3162,7 +3162,7 @@ print.fabric_job_instance <- function(x, ...) {
 # Raise a typed condition for a failed terminal `instance`. This function does
 # not return and attaches both the status object and original `job` handle
 .fabric_job_abort_terminal <- function(instance, job) {
-  status <- tolower(instance$status)
+  status <- tolower(instance[["status"]])
   class <- switch(
     status,
     failed = "fabric_job_failed",
@@ -3170,15 +3170,15 @@ print.fabric_job_instance <- function(x, ...) {
     deduped = "fabric_job_deduped",
     "fabric_job_error"
   )
-  detail <- .fabric_job_failure_text(instance$failure_reason)
+  detail <- .fabric_job_failure_text(instance[["failure_reason"]])
   .fabric_abort(
     paste0(
       "Fabric job ",
-      instance$id,
+      instance[["id"]],
       " ended in ",
-      instance$status,
-      if (!is.null(instance$root_activity_id)) {
-        paste0(" (root activity ", instance$root_activity_id, ")")
+      instance[["status"]],
+      if (!is.null(instance[["root_activity_id"]])) {
+        paste0(" (root activity ", instance[["root_activity_id"]], ")")
       } else {
         ""
       },

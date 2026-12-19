@@ -1,9 +1,16 @@
+# Arrow tables, schemas and struct arrays reserve [[ for data columns and
+# fields. Look up the R6 binding directly so a column named "schema" or
+# "Slice" can never be mistaken for metadata or a method.
+.fabric_arrow_member <- function(object, name) {
+  get(name, envir = object, inherits = FALSE)
+}
+
 # Change an Arrow field type while retaining metadata when the installed Arrow
 # version exposes it. Arrow 9 rejects even an explicit metadata = NULL.
 .fabric_arrow_field_type <- function(field, type) {
-  arguments <- list(name = field$name, type = type, nullable = field$nullable)
-  if (length(field$metadata)) {
-    arguments$metadata <- field$metadata
+  arguments <- list(name = field[["name"]], type = type, nullable = field[["nullable"]])
+  if (length(field[["metadata"]])) {
+    arguments[["metadata"]] <- field[["metadata"]]
   }
   do.call(arrow::field, arguments)
 }
@@ -57,11 +64,11 @@
       )
     }
   )
-  schema <- try(reader$schema, silent = TRUE)
+  schema <- try(reader[["schema"]], silent = TRUE)
   column_names <- if (inherits(schema, "try-error")) {
     character()
   } else {
-    try(schema$names, silent = TRUE)
+    try(names(schema), silent = TRUE)
   }
   if (
     inherits(schema, "try-error") ||
@@ -96,10 +103,10 @@
   on.exit(
     {
       if (!is.null(writer) && !writer_closed) {
-        try(writer$Close(), silent = TRUE)
+        try(writer[["Close"]](), silent = TRUE)
       }
       if (!is.null(output) && !output_closed) {
-        try(output$close(), silent = TRUE)
+        try(output[["close"]](), silent = TRUE)
       }
     },
     add = TRUE
@@ -107,23 +114,23 @@
 
   tryCatch(
     {
-      properties <- arrow::ParquetWriterProperties$create(
-        column_names = prepared$names,
+      properties <- arrow::ParquetWriterProperties[["create"]](
+        column_names = prepared[["names"]],
         compression = compression
       )
-      output <- arrow::FileOutputStream$create(path)
-      writer <- arrow::ParquetFileWriter$create(
-        prepared$schema,
+      output <- arrow::FileOutputStream[["create"]](path)
+      writer <- arrow::ParquetFileWriter[["create"]](
+        prepared[["schema"]],
         output,
         properties
       )
       rows <- 0
       repeat {
-        batch <- prepared$reader$read_next_batch()
+        batch <- prepared[["reader"]][["read_next_batch"]]()
         if (is.null(batch)) {
           break
         }
-        batch_rows <- as.numeric(batch$num_rows)
+        batch_rows <- as.numeric(nrow(batch))
         if (
           length(batch_rows) != 1L ||
             is.na(batch_rows) ||
@@ -133,18 +140,18 @@
           .fabric_abort("Arrow returned an invalid record-batch row count")
         }
         if (batch_rows > 0) {
-          writer$WriteTable(
-            arrow::Table$create(batch),
+          writer[["WriteTable"]](
+            arrow::Table[["create"]](batch),
             chunk_size = as.integer(min(batch_rows, 1024^2))
           )
         }
         rows <- rows + batch_rows
       }
-      writer$Close()
+      writer[["Close"]]()
       writer_closed <- TRUE
-      output$close()
+      output[["close"]]()
       output_closed <- TRUE
-      bytes <- file.info(path)$size
+      bytes <- file.info(path)[["size"]]
       if (
         length(bytes) != 1L ||
           is.na(bytes) ||
@@ -157,7 +164,7 @@
         path = path,
         rows = as.numeric(rows),
         bytes = as.numeric(bytes),
-        names = prepared$names
+        names = prepared[["names"]]
       )
     },
     error = function(error) {
@@ -214,10 +221,10 @@
   on.exit(
     {
       if (!is.null(writer)) {
-        try(writer$Close(), silent = TRUE)
+        try(writer[["Close"]](), silent = TRUE)
       }
       if (!is.null(output)) {
-        try(output$close(), silent = TRUE)
+        try(output[["close"]](), silent = TRUE)
       }
       if (!complete) {
         unlink(created_paths, force = TRUE)
@@ -228,8 +235,8 @@
 
   tryCatch(
     {
-      properties <- arrow::ParquetWriterProperties$create(
-        column_names = prepared$names,
+      properties <- arrow::ParquetWriterProperties[["create"]](
+        column_names = prepared[["names"]],
         compression = compression
       )
       open_file <- function() {
@@ -252,10 +259,10 @@
             "Parquet staging would overwrite an existing local file"
           )
         }
-        output <<- arrow::FileOutputStream$create(current_path)
+        output <<- arrow::FileOutputStream[["create"]](current_path)
         created_paths <<- c(created_paths, current_path)
-        writer <<- arrow::ParquetFileWriter$create(
-          prepared$schema,
+        writer <<- arrow::ParquetFileWriter[["create"]](
+          prepared[["schema"]],
           output,
           properties
         )
@@ -263,11 +270,11 @@
         current_buffer_bytes <<- 0
       }
       close_file <- function() {
-        writer$Close()
+        writer[["Close"]]()
         writer <<- NULL
-        output$close()
+        output[["close"]]()
         output <<- NULL
-        bytes <- file.info(current_path)$size
+        bytes <- file.info(current_path)[["size"]]
         if (
           length(bytes) != 1L ||
             is.na(bytes) ||
@@ -290,11 +297,11 @@
 
       total_rows <- 0
       repeat {
-        batch <- prepared$reader$read_next_batch()
+        batch <- prepared[["reader"]][["read_next_batch"]]()
         if (is.null(batch)) {
           break
         }
-        batch_rows <- as.numeric(batch$num_rows)
+        batch_rows <- as.numeric(nrow(batch))
         if (
           length(batch_rows) != 1L ||
             is.na(batch_rows) ||
@@ -322,12 +329,12 @@
             close_file()
             next
           }
-          piece <- batch$Slice(as.numeric(offset), as.numeric(take))
-          writer$WriteTable(
-            arrow::Table$create(piece),
+          piece <- .fabric_arrow_member(batch, "Slice")(as.numeric(offset), as.numeric(take))
+          writer[["WriteTable"]](
+            arrow::Table[["create"]](piece),
             chunk_size = as.integer(take)
           )
-          piece_bytes <- as.numeric(piece$nbytes())
+          piece_bytes <- as.numeric(.fabric_arrow_member(piece, "nbytes")())
           if (
             length(piece_bytes) != 1L ||
               is.na(piece_bytes) ||
@@ -340,7 +347,7 @@
           current_buffer_bytes <- current_buffer_bytes + piece_bytes
           total_rows <- total_rows + take
           offset <- offset + take
-          current_size <- as.numeric(output$tell())
+          current_size <- as.numeric(output[["tell"]]())
           rotate <- current_size >= target_file_size ||
             (!is.null(max_rows_per_file) &&
               current_rows >= max_rows_per_file)
@@ -365,7 +372,7 @@
         buffer_bytes = buffer_bytes_per_file,
         total_buffer_bytes = sum(buffer_bytes_per_file),
         file_count = length(paths),
-        names = prepared$names
+        names = prepared[["names"]]
       )
     },
     error = function(error) {

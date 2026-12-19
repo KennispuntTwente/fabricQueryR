@@ -118,9 +118,9 @@ fabric_workspaces <- function(
   )
   req <- do.call(httr2::req_url_query, c(list(req), query))
   records <- .httr2_collection(
-    req$url,
+    req[["url"]],
     credential = credential,
-    audience = .fabric_audience$fabric
+    audience = .fabric_audience[["fabric"]]
   )
   if (isTRUE(prefer_workspace_endpoints)) {
     records <- lapply(records, function(record) {
@@ -312,7 +312,7 @@ fabric_items <- function(
     base,
     use_workspace_endpoint = !api_base_supplied
   )
-  base <- ws$api_base %||% base
+  base <- ws[["api_base"]] %||% base
 
   # 3 List matching items --------------------------------------------------------------------------
 
@@ -320,7 +320,7 @@ fabric_items <- function(
   # continuation links before enrichment starts
 
   req <- httr2::request(
-    paste0(base, "/workspaces/", ws$id, "/items")
+    paste0(base, "/workspaces/", ws[["id"]], "/items")
   )
   req <- httr2::req_url_query(
     req,
@@ -330,9 +330,9 @@ fabric_items <- function(
     include = include
   )
   records <- .httr2_collection(
-    req$url,
+    req[["url"]],
     credential = credential,
-    audience = .fabric_audience$fabric
+    audience = .fabric_audience[["fabric"]]
   )
 
   # 4 Add connection details -----------------------------------------------------------------------
@@ -341,7 +341,7 @@ fabric_items <- function(
   # not discard the other items unless the caller requested strict errors
 
   records <- lapply(records, function(record) {
-    fabric_validate_item_workspace(record, ws$id)
+    fabric_validate_item_workspace(record, ws[["id"]])
     record <- fabric_add_workspace_context(
       record,
       ws,
@@ -363,9 +363,9 @@ fabric_items <- function(
           if (identical(detail_errors, "abort")) {
             rlang::cnd_signal(error)
           }
-          record$detail_error <- conditionMessage(error)
-          record$detail_error_class <- class(error)[[1L]]
-          record$detail_error_stage <- NULL
+          record[["detail_error"]] <- conditionMessage(error)
+          record[["detail_error_class"]] <- class(error)[[1L]]
+          record[["detail_error_stage"]] <- NULL
           fabric_add_derived_targets(record, base)
         }
       )
@@ -377,7 +377,7 @@ fabric_items <- function(
   # Summarize partial enrichment without discarding usable records
   failed <- sum(vapply(
     records,
-    function(record) !is.null(record$detail_error),
+    function(record) !is.null(record[["detail_error"]]),
     logical(1)
   ))
   if (failed > 0) {
@@ -503,7 +503,7 @@ fabric_item <- function(
     base,
     use_workspace_endpoint = !api_base_supplied
   )
-  base <- ws$api_base %||% base
+  base <- ws[["api_base"]] %||% base
 
   # 2 Find the requested item ----------------------------------------------------------------------
 
@@ -512,15 +512,15 @@ fabric_item <- function(
 
   supplied <- fabric_as_record(item)
   if (!is.null(supplied)) {
-    fabric_validate_item_workspace(supplied, ws$id)
+    fabric_validate_item_workspace(supplied, ws[["id"]])
     # Catalog records carry the workspace endpoint even when the caller
     # supplies only its ID. Keep it through a fresh Core lookup with include.
     if (
-      !api_base_supplied && is.null(fabric_record_api_endpoint(ws$raw)) &&
+      !api_base_supplied && is.null(fabric_record_api_endpoint(ws[["raw"]])) &&
         !is.null(fabric_record_api_endpoint(supplied))
     ) {
-      ws$raw$apiEndpoint <- fabric_record_api_endpoint(supplied)
-      base <- fabric_workspace_api_base(ws$raw, base)
+      ws[["raw"]][["apiEndpoint"]] <- fabric_record_api_endpoint(supplied)
+      base <- fabric_workspace_api_base(ws[["raw"]], base)
     }
   }
   if (!is.null(supplied) && is.null(include)) {
@@ -547,25 +547,25 @@ fabric_item <- function(
 
     if (fabric_is_guid(item_id)) {
       req <- httr2::request(
-        paste0(base, "/workspaces/", ws$id, "/items/", item_id)
+        paste0(base, "/workspaces/", ws[["id"]], "/items/", item_id)
       )
       req <- httr2::req_url_query(req, include = include)
       record <- .httr2_json(
         req,
         simplifyVector = FALSE,
         credential = credential,
-        audience = .fabric_audience$fabric
+        audience = .fabric_audience[["fabric"]]
       )
       fabric_validate_discovery_identity(record, list(id = item_id, type = supplied[["type"]]))
     } else {
       req <- httr2::request(
-        paste0(base, "/workspaces/", ws$id, "/items")
+        paste0(base, "/workspaces/", ws[["id"]], "/items")
       )
       req <- httr2::req_url_query(req, type = type, include = include)
       candidates <- .httr2_collection(
-        req$url,
+        req[["url"]],
         credential = credential,
-        audience = .fabric_audience$fabric
+        audience = .fabric_audience[["fabric"]]
       )
       record <- fabric_unique_name(candidates, item_id, "item")
     }
@@ -575,7 +575,7 @@ fabric_item <- function(
 
   # Add workspace context before deriving service-specific connection targets
 
-  fabric_validate_item_workspace(record, ws$id)
+  fabric_validate_item_workspace(record, ws[["id"]])
   record <- fabric_add_workspace_context(
     record,
     ws,
@@ -609,16 +609,16 @@ fabric_item <- function(
         if (identical(detail_errors, "abort")) {
           rlang::cnd_signal(error)
         }
-        record$detail_error <- conditionMessage(error)
-        record$detail_error_class <- class(error)[[1L]]
-        record$detail_error_stage <- NULL
+        record[["detail_error"]] <- conditionMessage(error)
+        record[["detail_error_class"]] <- class(error)[[1L]]
+        record[["detail_error_stage"]] <- NULL
         fabric_add_derived_targets(record, base)
       }
     )
   } else {
     fabric_add_derived_targets(record, base)
   }
-  if (!is.null(record$detail_error)) {
+  if (!is.null(record[["detail_error"]])) {
     .fabric_warn(
       c(
         "Could not fully enrich the Fabric item",
@@ -923,22 +923,22 @@ fabric_typed_item_list <- function(workspace, .type, .detail, ...) {
 # Add workspace-specific API and OneLake endpoints to `record`. Returns the
 # updated item record for the discovery functions
 fabric_add_workspace_endpoints <- function(record, workspace, previous = NULL) {
-  api <- fabric_record_api_endpoint(workspace$raw)
+  api <- fabric_record_api_endpoint(workspace[["raw"]])
   if (!is.null(api)) {
     record[c("apiEndpoint", "api_endpoint")] <- NULL
-    record$workspaceApiEndpoint <- api
+    record[["workspaceApiEndpoint"]] <- api
   }
-  onelake <- workspace$raw[["oneLakeEndpoints"]] %||%
-    workspace$raw[["one_lake_endpoints"]] %||% workspace$raw[["workspaceOneLakeEndpoints"]]
-  dfs <- onelake_record_dfs_endpoint(workspace$raw)
+  onelake <- workspace[["raw"]][["oneLakeEndpoints"]] %||%
+    workspace[["raw"]][["one_lake_endpoints"]] %||% workspace[["raw"]][["workspaceOneLakeEndpoints"]]
+  dfs <- onelake_record_dfs_endpoint(workspace[["raw"]])
   if (!is.null(dfs) || is.list(onelake)) {
     record[c("oneLakeEndpoints", "one_lake_endpoints", "oneLakeDfsEndpoint",
              "dfsEndpoint", "dfs_endpoint")] <- NULL
-    record$workspaceOneLakeEndpoints <- onelake
-    record$workspaceOneLakeDfsEndpoint <- dfs
+    record[["workspaceOneLakeEndpoints"]] <- onelake
+    record[["workspaceOneLakeDfsEndpoint"]] <- dfs
   } else if (!is.null(previous) && is.null(onelake_record_dfs_endpoint(record))) {
-    record$workspaceOneLakeDfsEndpoint <- onelake_record_dfs_endpoint(previous)
-    record$workspaceOneLakeEndpoints <- record[["workspaceOneLakeEndpoints"]] %||%
+    record[["workspaceOneLakeDfsEndpoint"]] <- onelake_record_dfs_endpoint(previous)
+    record[["workspaceOneLakeEndpoints"]] <- record[["workspaceOneLakeEndpoints"]] %||%
       previous[["workspaceOneLakeEndpoints"]]
   }
   record
@@ -968,7 +968,7 @@ fabric_workspace_details <- function(
     request,
     simplifyVector = FALSE,
     credential = credential,
-    audience = .fabric_audience$fabric
+    audience = .fabric_audience[["fabric"]]
   )
   fabric_validate_discovery_identity(details, list(id = id), resource = "workspace")
   details["id"] <- NULL
@@ -1035,19 +1035,19 @@ fabric_add_workspace_context <- function(
   previous = NULL
 ) {
   # A fresh Core item can omit the workspace details from an earlier lookup.
-  record$workspaceId <- record[["workspaceId"]] %||% workspace[["id"]]
-  record$workspaceDisplayName <- record[["workspaceDisplayName"]] %||%
+  record[["workspaceId"]] <- record[["workspaceId"]] %||% workspace[["id"]]
+  record[["workspaceDisplayName"]] <- record[["workspaceDisplayName"]] %||%
     fabric_record_value(workspace, "displayName") %||%
     previous[["workspaceDisplayName"]] %||% workspace[["displayName"]]
-  record$workspaceType <- fabric_record_workspace_type(record) %||%
-    fabric_record_workspace_type(workspace$raw, workspace = TRUE) %||%
+  record[["workspaceType"]] <- fabric_record_workspace_type(record) %||%
+    fabric_record_workspace_type(workspace[["raw"]], workspace = TRUE) %||%
     fabric_record_workspace_type(previous)
-  record$workspaceTenantId <- record[["workspaceTenantId"]] %||%
-    fabric_record_value(workspace$raw, "tenantId", "tenant_id") %||%
+  record[["workspaceTenantId"]] <- record[["workspaceTenantId"]] %||%
+    fabric_record_value(workspace[["raw"]], "tenantId", "tenant_id") %||%
     previous[["workspaceTenantId"]]
-  record$workspaceOwner <- record[["workspaceOwner"]] %||%
+  record[["workspaceOwner"]] <- record[["workspaceOwner"]] %||%
     fabric_record_value(
-      workspace$raw,
+      workspace[["raw"]],
       "ownerUserPrincipalName",
       "userPrincipalName",
       "ownerId",
@@ -1056,9 +1056,9 @@ fabric_add_workspace_context <- function(
   personal <- tolower(record[["workspaceType"]] %||% "") %in%
     c("personal", "personalgroup")
   if (personal) {
-    record$workspaceTenantId <- personal_workspace_tenant_id %||%
+    record[["workspaceTenantId"]] <- personal_workspace_tenant_id %||%
       record[["workspaceTenantId"]]
-    record$workspaceOwner <- personal_workspace_owner %||%
+    record[["workspaceOwner"]] <- personal_workspace_owner %||%
       record[["workspaceOwner"]]
   }
   record
@@ -1100,7 +1100,7 @@ fabric_record_identity <- function(record, fields, label, normalize = identity,
 }
 
 fabric_record_values <- function(record, fields, label, class) {
-  if (inherits(record, "FabricRecord")) record <- record$as_list()
+  if (inherits(record, "FabricRecord")) record <- record[["as_list"]]()
   values <- character()
   for (layer in list(record, record[["properties"]])) {
     if (!is.list(layer)) next
@@ -1192,22 +1192,22 @@ fabric_api_base <- function(api_base) {
   # Parse the URL once, then inspect every part of its origin
   endpoint <- sub("/+$", "", trimws(api_base))
   parsed <- try(httr2::url_parse(endpoint), silent = TRUE)
-  path <- if (inherits(parsed, "try-error")) "" else parsed$path %||% ""
+  path <- if (inherits(parsed, "try-error")) "" else parsed[["path"]] %||% ""
   path <- sub("/+$", "", path)
   host <- if (inherits(parsed, "try-error")) {
     ""
   } else {
-    tolower(parsed$hostname %||% "")
+    tolower(parsed[["hostname"]] %||% "")
   }
   clean_origin <- !inherits(parsed, "try-error") &&
-    identical(tolower(parsed$scheme %||% ""), "https") &&
+    identical(tolower(parsed[["scheme"]] %||% ""), "https") &&
     nzchar(host) &&
-    !nzchar(parsed$username %||% "") &&
-    !nzchar(parsed$password %||% "") &&
-    (parsed$port %||% "") %in% c("", "443") &&
+    !nzchar(parsed[["username"]] %||% "") &&
+    !nzchar(parsed[["password"]] %||% "") &&
+    (parsed[["port"]] %||% "") %in% c("", "443") &&
     path %in% c("", "/v1") &&
-    length(parsed$query %||% list()) == 0L &&
-    !nzchar(parsed$fragment %||% "")
+    length(parsed[["query"]] %||% list()) == 0L &&
+    !nzchar(parsed[["fragment"]] %||% "")
 
   if (!clean_origin) {
     .fabric_abort(
@@ -1241,7 +1241,7 @@ fabric_is_guid <- function(value) {
 # for ordinary text inputs so public functions can follow their text path
 fabric_as_record <- function(value) {
   if (inherits(value, "FabricRecord")) {
-    return(value$as_list())
+    return(value[["as_list"]]())
   }
 
   if (inherits(value, "data.frame")) {
@@ -1275,7 +1275,7 @@ fabric_table_metadata <- function(record, field) {
 # or `NULL`, allowing helpers to accept API and R-style field names
 fabric_record_value <- function(record, ...) {
   if (inherits(record, "FabricRecord")) {
-    record <- record$as_list()
+    record <- record[["as_list"]]()
   }
   keys <- c(...)
   for (key in keys) {
@@ -1318,24 +1318,24 @@ fabric_workspace_api_base <- function(record, fallback) {
   }
   endpoint <- sub("/+$", "", trimws(endpoint))
   parsed <- try(httr2::url_parse(endpoint), silent = TRUE)
-  path <- if (inherits(parsed, "try-error")) "" else parsed$path %||% ""
+  path <- if (inherits(parsed, "try-error")) "" else parsed[["path"]] %||% ""
   path <- sub("/+$", "", path)
   hostname <- if (inherits(parsed, "try-error")) {
     ""
   } else {
-    tolower(parsed$hostname %||% "")
+    tolower(parsed[["hostname"]] %||% "")
   }
 
   if (
     inherits(parsed, "try-error") ||
-      !identical(tolower(parsed$scheme %||% ""), "https") ||
+      !identical(tolower(parsed[["scheme"]] %||% ""), "https") ||
       !fabric_host_matches(hostname, "api.fabric.microsoft.com") ||
-      nzchar(parsed$username %||% "") ||
-      nzchar(parsed$password %||% "") ||
-      !(parsed$port %||% "") %in% c("", "443") ||
+      nzchar(parsed[["username"]] %||% "") ||
+      nzchar(parsed[["password"]] %||% "") ||
+      !(parsed[["port"]] %||% "") %in% c("", "443") ||
       !path %in% c("", "/v1") ||
-      length(parsed$query %||% list()) > 0L ||
-      nzchar(parsed$fragment %||% "")
+      length(parsed[["query"]] %||% list()) > 0L ||
+      nzchar(parsed[["fragment"]] %||% "")
   ) {
     .fabric_abort(
       paste0(
@@ -1441,9 +1441,9 @@ fabric_resolve_workspace <- function(
       )
     }
     records <- .httr2_collection(
-      request$url,
+      request[["url"]],
       credential = credential,
-      audience = .fabric_audience$fabric
+      audience = .fabric_audience[["fabric"]]
     )
     record <- fabric_unique_name(records, workspace, "workspace")
     if (isTRUE(use_workspace_endpoint)) {
@@ -1543,9 +1543,9 @@ fabric_enrich_item <- function(
   # Enrich supported item types with their workload-specific API record
 
   private_sql_errors <- match.arg(private_sql_errors)
-  record$detail_error <- NULL
-  record$detail_error_class <- NULL
-  record$detail_error_stage <- NULL
+  record[["detail_error"]] <- NULL
+  record[["detail_error_class"]] <- NULL
+  record[["detail_error_stage"]] <- NULL
   route <- fabric_item_route(record[["type"]] %||% "")
 
   if (!is.null(route)) {
@@ -1564,7 +1564,7 @@ fabric_enrich_item <- function(
       ),
       simplifyVector = FALSE,
       credential = credential,
-      audience = .fabric_audience$fabric
+      audience = .fabric_audience[["fabric"]]
     )
 
     fabric_validate_discovery_identity(detail, record)
@@ -1586,7 +1586,7 @@ fabric_enrich_item <- function(
     if (!is.null(detail[["displayName"]])) stale <- c(stale, "display_name")
     record[names(record) %in% stale] <- NULL
     record[names(detail)] <- detail
-    record$workspaceDisplayName <- workspace_name
+    record[["workspaceDisplayName"]] <- workspace_name
 
     # Private SQL lookup may be recorded per item instead of stopping the list
     record <- tryCatch(
@@ -1595,9 +1595,9 @@ fabric_enrich_item <- function(
         if (identical(private_sql_errors, "abort")) {
           rlang::cnd_signal(error)
         }
-        record$detail_error <- conditionMessage(error)
-        record$detail_error_class <- class(error)[[1L]]
-        record$detail_error_stage <- "private_sql_connection_string"
+        record[["detail_error"]] <- conditionMessage(error)
+        record[["detail_error_class"]] <- class(error)[[1L]]
+        record[["detail_error_stage"]] <- "private_sql_connection_string"
         record
       }
     )
@@ -1621,7 +1621,7 @@ fabric_enrich_private_sql_target <- function(record, credential, api_base) {
   host <- if (inherits(parsed, "try-error")) {
     ""
   } else {
-    tolower(parsed$hostname %||% "")
+    tolower(parsed[["hostname"]] %||% "")
   }
   workspace_private <- fabric_host_matches(
     host,
@@ -1669,7 +1669,7 @@ fabric_enrich_private_sql_target <- function(record, credential, api_base) {
     req,
     simplifyVector = FALSE,
     credential = credential,
-    audience = .fabric_audience$fabric
+    audience = .fabric_audience[["fabric"]]
   )
   connection_string <- response[["connectionString"]]
   if (
@@ -1689,7 +1689,7 @@ fabric_enrich_private_sql_target <- function(record, credential, api_base) {
   # case. A snapshot always uses its own catalog, never its parent's.
   private <- fabric_parse_sql_connection_string(connection_string)
   snapshot <- type == "warehousesnapshot"
-  if (snapshot || is.null(private$database)) {
+  if (snapshot || is.null(private[["database"]])) {
     original <- if (route == "warehouses") {
       record[["properties"]][["connectionString"]]
     } else {
@@ -1697,14 +1697,14 @@ fabric_enrich_private_sql_target <- function(record, credential, api_base) {
     }
     catalog <- fabric_discovery_sql_catalog(original, NULL)
     if (snapshot) {
-      connection_string <- private$server
-      if (!is.null(private$port)) {
-        connection_string <- paste0(connection_string, ",", private$port)
+      connection_string <- private[["server"]]
+      if (!is.null(private[["port"]])) {
+        connection_string <- paste0(connection_string, ",", private[["port"]])
       }
     }
     if (!is.null(catalog)) {
       connection_string <- sub(";+$", "", trimws(connection_string))
-      if (snapshot || !length(private$fields)) {
+      if (snapshot || !length(private[["fields"]])) {
         connection_string <- paste0(
           "Server=", fabric_quote_connection_value(connection_string)
         )
@@ -1717,11 +1717,11 @@ fabric_enrich_private_sql_target <- function(record, credential, api_base) {
   }
 
   if (type %in% c("warehouse", "warehousesnapshot")) {
-    record[["properties"]]$connectionString <- connection_string
+    record[["properties"]][["connectionString"]] <- connection_string
   } else {
-    record[["properties"]][["sqlEndpointProperties"]]$connectionString <- connection_string
+    record[["properties"]][["sqlEndpointProperties"]][["connectionString"]] <- connection_string
   }
-  record$sql_private_link_type <- "Workspace"
+  record[["sql_private_link_type"]] <- "Workspace"
   record
 }
 
@@ -1734,7 +1734,7 @@ fabric_add_derived_targets <- function(record, api_base) {
 
   properties <- record[["properties"]] %||% list()
   type <- tolower(record[["type"]] %||% "")
-  record$properties <- properties
+  record[["properties"]] <- properties
 
   # 2 Add workload-specific targets ----------------------------------------------------------------
 
@@ -1743,16 +1743,16 @@ fabric_add_derived_targets <- function(record, api_base) {
   if (type == "lakehouse") {
     # Lakehouses expose OneLake paths, a SQL endpoint, and a Livy endpoint
     sql <- properties[["sqlEndpointProperties"]] %||% list()
-    record$default_schema <- fabric_default_schema(record)
-    record$one_lake_tables_path <- properties[["oneLakeTablesPath"]]
-    record$one_lake_files_path <- properties[["oneLakeFilesPath"]]
-    record$sql_server <- sql[["connectionString"]]
-    record$sql_database <- fabric_discovery_sql_catalog(
+    record[["default_schema"]] <- fabric_default_schema(record)
+    record[["one_lake_tables_path"]] <- properties[["oneLakeTablesPath"]]
+    record[["one_lake_files_path"]] <- properties[["oneLakeFilesPath"]]
+    record[["sql_server"]] <- sql[["connectionString"]]
+    record[["sql_database"]] <- fabric_discovery_sql_catalog(
       record[["sql_server"]], record[["displayName"]]
     )
-    record$sql_endpoint_id <- sql[["id"]]
-    record$sql_endpoint_status <- sql[["provisioningStatus"]]
-    record$livy_url <- paste0(
+    record[["sql_endpoint_id"]] <- sql[["id"]]
+    record[["sql_endpoint_status"]] <- sql[["provisioningStatus"]]
+    record[["livy_url"]] <- paste0(
       api_base,
       "/workspaces/",
       fabric_item_workspace_id(record),
@@ -1763,25 +1763,25 @@ fabric_add_derived_targets <- function(record, api_base) {
   } else if (type == "mirroreddatabase") {
     # Mirrored databases expose OneLake tables and a read-only SQL endpoint
     sql <- properties[["sqlEndpointProperties"]] %||% list()
-    record$default_schema <- fabric_default_schema(record)
-    record$one_lake_tables_path <- properties[["oneLakeTablesPath"]]
-    record$sql_server <- sql[["connectionString"]]
-    record$sql_database <- fabric_discovery_sql_catalog(
+    record[["default_schema"]] <- fabric_default_schema(record)
+    record[["one_lake_tables_path"]] <- properties[["oneLakeTablesPath"]]
+    record[["sql_server"]] <- sql[["connectionString"]]
+    record[["sql_database"]] <- fabric_discovery_sql_catalog(
       record[["sql_server"]], record[["displayName"]]
     )
-    record$sql_endpoint_id <- sql[["id"]]
-    record$sql_endpoint_status <- sql[["provisioningStatus"]]
+    record[["sql_endpoint_id"]] <- sql[["id"]]
+    record[["sql_endpoint_status"]] <- sql[["provisioningStatus"]]
   } else if (type %in% c("warehouse", "warehousesnapshot")) {
     # Use the display name when the endpoint does not specify a SQL catalog
-    record$sql_server <- properties[["connectionString"]]
-    record$sql_database <- fabric_discovery_sql_catalog(
+    record[["sql_server"]] <- properties[["connectionString"]]
+    record[["sql_database"]] <- fabric_discovery_sql_catalog(
       record[["sql_server"]], record[["displayName"]]
     )
   } else if (type == "sqldatabase") {
     # SQL databases publish server and database names separately
-    record$sql_connection_string <- properties[["connectionString"]]
-    record$sql_server <- properties[["serverFqdn"]]
-    record$sql_database <- properties[["databaseName"]]
+    record[["sql_connection_string"]] <- properties[["connectionString"]]
+    record[["sql_server"]] <- properties[["serverFqdn"]]
+    record[["sql_database"]] <- properties[["databaseName"]]
   } else if (type == "semanticmodel") {
     # Semantic models need an XMLA-style server plus the model catalog name
     workspace_name <- record[["workspaceDisplayName"]]
@@ -1811,7 +1811,7 @@ fabric_add_derived_targets <- function(record, api_base) {
       }
 
       if (!is.null(server)) {
-        record$dax_connection_string <- paste0(
+        record[["dax_connection_string"]] <- paste0(
           "Data Source=",
           server,
           ";Initial Catalog=",
@@ -1822,11 +1822,11 @@ fabric_add_derived_targets <- function(record, api_base) {
     }
   } else if (type %in% c("eventhouse", "kqldatabase")) {
     # KQL workloads publish query and ingestion endpoints
-    record$query_service_uri <- properties[["queryServiceUri"]]
-    record$ingestion_service_uri <- properties[["ingestionServiceUri"]]
+    record[["query_service_uri"]] <- properties[["queryServiceUri"]]
+    record[["ingestion_service_uri"]] <- properties[["ingestionServiceUri"]]
   } else if (type == "graphqlapi") {
     # GraphQL items use the standard Fabric API route
-    record$graphql_endpoint <- paste0(
+    record[["graphql_endpoint"]] <- paste0(
       api_base,
       "/workspaces/",
       fabric_item_workspace_id(record),
@@ -1847,7 +1847,7 @@ fabric_add_derived_targets <- function(record, api_base) {
 # endpoint. Connection helpers validate the original string when it is used.
 fabric_discovery_sql_catalog <- function(connection_string, default) {
   catalog <- tryCatch(
-    fabric_parse_sql_connection_string(connection_string)$database,
+    fabric_parse_sql_connection_string(connection_string)[["database"]],
     error = function(error) NULL
   )
   catalog %||% default

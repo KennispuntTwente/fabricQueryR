@@ -64,9 +64,9 @@ inform <- function(verbose, msg, type = c("info", "success")) {
         class(error),
         c("rlang_error", "error", "condition")
       ),
-      parent = error$parent,
+      parent = error[["parent"]],
       call = NULL,
-      .trace = error$trace %||% FALSE
+      .trace = error[["trace"]] %||% FALSE
     )
   )
   do.call(.fabric_abort, arguments)

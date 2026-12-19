@@ -96,7 +96,7 @@ fabric_sql_connection_info <- function(
   }
 
   # Normalize copied connection strings and direct server names identically
-  database <- database %||% parsed$database
+  database <- database %||% parsed[["database"]]
   # Use the display name only when no authoritative catalog is available.
   if (
     !is.null(record) &&
@@ -131,10 +131,10 @@ fabric_sql_connection_info <- function(
       warehousesnapshot = "warehouse",
       mirroreddatabase = "sql_analytics_endpoint",
       sqldatabase = "sql_database",
-      fabric_infer_sql_target(parsed$server)
+      fabric_infer_sql_target(parsed[["server"]])
     )
   }
-  resolved_port <- port %||% parsed$port %||% 1433L
+  resolved_port <- port %||% parsed[["port"]] %||% 1433L
   fabric_sql_port(resolved_port)
 
   # 4 Return normalized connection information -----------------------------------------------------
@@ -143,7 +143,7 @@ fabric_sql_connection_info <- function(
 
   structure(
     list(
-      server = parsed$server,
+      server = parsed[["server"]],
       database = if (is.null(database)) NULL else trimws(database),
       port = as.integer(resolved_port),
       target_type = resolved_type,
@@ -349,7 +349,7 @@ fabric_sql_connect <- function(
     dots = list(...),
     caller = "fabric_sql_connect()"
   )
-  token <- resolved$token
+  token <- resolved[["token"]]
   target_type <- match.arg(target_type)
   backend <- match.arg(backend)
   if (!is.logical(read_only) || length(read_only) != 1L || is.na(read_only)) {
@@ -361,7 +361,7 @@ fabric_sql_connect <- function(
   adbc_driver_object <- NULL
   if (identical(backend, "adbc")) {
     fabric_sql_scalar(adbc_driver, "adbc_driver")
-    if ("uri" %in% names(resolved$dots)) {
+    if ("uri" %in% names(resolved[["dots"]])) {
       .fabric_abort(
         "fabric_sql_connect() constructs the ADBC uri; uri cannot be supplied in ...",
         class = "fabric_sql_target_error"
@@ -380,12 +380,12 @@ fabric_sql_connect <- function(
     target_type = target_type,
     port = port
   )
-  info$server <- fabric_sql_validate_endpoint(info$server)
+  info[["server"]] <- fabric_sql_validate_endpoint(info[["server"]])
   fabric_require_explicit_custom_token(
-    paste0("https://", info$server),
+    paste0("https://", info[["server"]]),
     token,
     "server",
-    allowed_hosts = .fabric_audience_hosts$sql
+    allowed_hosts = .fabric_audience_hosts[["sql"]]
   )
   if (is.null(token)) {
     inform(
@@ -401,12 +401,12 @@ fabric_sql_connect <- function(
   )
   backend_label <- toupper(backend)
   fabric_require_trusted_credential_endpoint(
-    paste0("https://", info$server),
+    paste0("https://", info[["server"]]),
     credential,
-    .fabric_audience$sql,
+    .fabric_audience[["sql"]],
     "server"
   )
-  message <- if (is.null(info$database)) {
+  message <- if (is.null(info[["database"]])) {
     "Opening {backend_label} connection to {info$server} / Fabric master context"
   } else {
     "Opening {backend_label} connection to {info$server} / DB '{info$database}'"
@@ -419,23 +419,23 @@ fabric_sql_connect <- function(
   # shapes; access tokens are added fresh inside the retry loop
 
   odbc_options <- if (identical(backend, "odbc")) {
-    fabric_sql_odbc_options(resolved$dots)
+    fabric_sql_odbc_options(resolved[["dots"]])
   } else {
-    list(dots = resolved$dots, attributes = list())
+    list(dots = resolved[["dots"]], attributes = list())
   }
   odbc_args <- c(
     list(
       backend = backend,
       driver = odbc_driver,
-      server = paste0("tcp:", info$server, ",", info$port),
+      server = paste0("tcp:", info[["server"]], ",", info[["port"]]),
       Encrypt = encrypt,
       TrustServerCertificate = trust_server_certificate,
       MARS_Connection = "no",
       timeout = as.integer(timeout)
     ),
-    if (!is.null(info$database)) list(database = info$database) else list(),
+    if (!is.null(info[["database"]])) list(database = info[["database"]]) else list(),
     if (isTRUE(read_only)) list(ApplicationIntent = "ReadOnly") else list(),
-    odbc_options$dots
+    odbc_options[["dots"]]
   )
 
   # 4 Open the connection --------------------------------------------------------------------------
@@ -448,7 +448,7 @@ fabric_sql_connect <- function(
     token_value <- tryCatch(
       fabric_get_token(
         credential,
-        .fabric_audience$sql,
+        .fabric_audience[["sql"]],
         force_refresh = attempt > 1L
       ),
       error = function(error) {
@@ -466,7 +466,7 @@ fabric_sql_connect <- function(
         odbc_args,
         list(
           attributes = c(
-            odbc_options$attributes,
+            odbc_options[["attributes"]],
             list(azure_token = token_value)
           )
         )
@@ -485,7 +485,7 @@ fabric_sql_connect <- function(
             read_only = read_only
           )
         ),
-        resolved$dots
+        resolved[["dots"]]
       )
     }
 
@@ -665,7 +665,7 @@ fabric_sql_query <- function(
     dots = list(...),
     caller = "fabric_sql_query()"
   )
-  token <- resolved$token
+  token <- resolved[["token"]]
   result <- match.arg(result)
   backend <- match.arg(backend)
   numeric_policy <- match.arg(numeric_policy)
@@ -695,12 +695,12 @@ fabric_sql_query <- function(
     target_type = target_type,
     port = port
   )
-  endpoint$server <- fabric_sql_validate_endpoint(endpoint$server)
+  endpoint[["server"]] <- fabric_sql_validate_endpoint(endpoint[["server"]])
   fabric_require_explicit_custom_token(
-    paste0("https://", endpoint$server),
+    paste0("https://", endpoint[["server"]]),
     token,
     "server",
-    allowed_hosts = .fabric_audience_hosts$sql
+    allowed_hosts = .fabric_audience_hosts[["sql"]]
   )
 
   # 2 Prepare authentication and parameters --------------------------------------------------------
@@ -715,9 +715,9 @@ fabric_sql_query <- function(
   )
   params <- .fabric_sql_normalize_params(params)
   fabric_require_trusted_credential_endpoint(
-    paste0("https://", endpoint$server),
+    paste0("https://", endpoint[["server"]]),
     credential,
-    .fabric_audience$sql,
+    .fabric_audience[["sql"]],
     "server"
   )
   adbc_params <- identical(backend, "adbc") && !is.null(params)
@@ -757,7 +757,7 @@ fabric_sql_query <- function(
       max_tries = 1L,
       retry_delay = retry_delay
     ),
-    resolved$dots
+    resolved[["dots"]]
   )
 
   # 4 Connect, execute, and close ------------------------------------------------------------------
@@ -768,7 +768,7 @@ fabric_sql_query <- function(
   for (attempt in seq_len(as.integer(max_tries))) {
     # Refresh authentication after a failed attempt before opening a connection
     force_refresh <- attempt > 1L
-    connect_args$token <- local({
+    connect_args[["token"]] <- local({
       refresh_on_first_use <- force_refresh
       function(audience, force_refresh = FALSE) {
         fabric_get_token(
@@ -813,29 +813,29 @@ fabric_sql_query <- function(
     )
 
     # Successful streams keep their connection; tabular results can close it
-    if (is.null(outcome$error)) {
+    if (is.null(outcome[["error"]])) {
       if (identical(result, "arrow_stream")) {
-        return(outcome$value)
+        return(outcome[["value"]])
       }
 
-      return(tibble::as_tibble(outcome$value))
+      return(tibble::as_tibble(outcome[["value"]]))
     }
 
     # Retry only transient failures that are safe to repeat
     connection_failure <- inherits(
-      outcome$error,
+      outcome[["error"]],
       "fabric_sql_connection_error"
     )
-    retryable <- fabric_sql_transient_error(outcome$error) &&
+    retryable <- fabric_sql_transient_error(outcome[["error"]]) &&
       (connection_failure || isTRUE(idempotent))
     if (attempt == as.integer(max_tries) || !retryable) {
       if (connection_failure) {
-        rlang::cnd_signal(outcome$error)
+        rlang::cnd_signal(outcome[["error"]])
       }
       .fabric_abort(
         "Fabric SQL query execution failed",
         class = "fabric_sql_execution_error",
-        parent = outcome$error
+        parent = outcome[["error"]]
       )
     }
 
@@ -1257,10 +1257,10 @@ fabric_sql_adbc_uri <- function(
   read_only
 ) {
   parsed <- httr2::url_parse(
-    sprintf("sqlserver://%s:%d", info$server, info$port)
+    sprintf("sqlserver://%s:%d", info[["server"]], info[["port"]])
   )
-  parsed$query <- c(
-    if (!is.null(info$database)) list(database = info$database) else list(),
+  parsed[["query"]] <- c(
+    if (!is.null(info[["database"]])) list(database = info[["database"]]) else list(),
     list(
       fedauth = "ActiveDirectoryServicePrincipalAccessToken",
       password = token,
@@ -1479,7 +1479,7 @@ fabric_sql_retry_settings <- function(max_tries, retry_delay) {
       !is.finite(max_tries) ||
       max_tries < 1 ||
       max_tries != floor(max_tries) ||
-      max_tries > .Machine$integer.max
+      max_tries > .Machine[["integer.max"]]
   ) {
     .fabric_abort("max_tries must be one positive integer")
   }
@@ -1518,13 +1518,13 @@ fabric_sql_validate_endpoint <- function(server) {
     logical(1)
   )
   valid_host <- !inherits(parsed, "try-error") &&
-    identical(parsed$hostname, host) &&
-    is.null(parsed$username) &&
-    is.null(parsed$password) &&
-    is.null(parsed$port) &&
-    identical(parsed$path, "/") &&
-    is.null(parsed$query) &&
-    is.null(parsed$fragment) &&
+    identical(parsed[["hostname"]], host) &&
+    is.null(parsed[["username"]]) &&
+    is.null(parsed[["password"]]) &&
+    is.null(parsed[["port"]]) &&
+    identical(parsed[["path"]], "/") &&
+    is.null(parsed[["query"]]) &&
+    is.null(parsed[["fragment"]]) &&
     nchar(host) <= 253L &&
     length(labels) > 0L &&
     all(valid_label)
@@ -1709,7 +1709,7 @@ fabric_sql_transient_error <- function(error) {
   current <- error
   while (inherits(current, "condition")) {
     messages <- c(messages, conditionMessage(current))
-    current <- current$parent %||% NULL
+    current <- current[["parent"]] %||% NULL
   }
   grepl(
     paste0(
@@ -1938,7 +1938,7 @@ fabric_sql_timeout <- function(value) {
       !is.finite(value) ||
       value < 0 ||
       value != floor(value) ||
-      value > .Machine$integer.max
+      value > .Machine[["integer.max"]]
   ) {
     .fabric_abort(
       "timeout must be one non-negative whole number",
@@ -2031,8 +2031,8 @@ fabric_sql_redact_secrets <- function(message, secrets = NULL) {
   numeric_policy <- match.arg(numeric_policy)
   if (inherits(con, "OdbcConnection") && !is.null(params)) {
     binding <- .fabric_sql_odbc_query_params(sql, params)
-    sql <- binding$sql
-    params <- binding$params
+    sql <- binding[["sql"]]
+    params <- binding[["params"]]
   }
   native <- inherits(con, "AdbiConnection")
   if (identical(numeric_policy, "auto")) {
@@ -2147,12 +2147,12 @@ fabric_sql_redact_secrets <- function(message, secrets = NULL) {
     result <- result@result
   }
   columns <- DBI::dbColumnInfo(result)
-  unsafe <- columns$type %in% c(2L, 3L, 4L, -5L)
+  unsafe <- columns[["type"]] %in% c(2L, 3L, 4L, -5L)
   if (any(unsafe)) {
     .fabric_abort(
       paste0(
         "ODBC cannot guarantee lossless DECIMAL, NUMERIC, INT or BIGINT conversion for: ",
-        paste(columns$name[unsafe], collapse = ", "),
+        paste(columns[["name"]][unsafe], collapse = ", "),
         ". Cast these columns to varchar in SQL, use backend = 'adbc', ",
         "or explicitly accept driver conversion with numeric_policy = 'driver'."
       ),

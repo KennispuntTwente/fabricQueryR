@@ -329,15 +329,15 @@ fabric_kql_ingest <- function(
     ignoreFirstRecord = ignore_first_record
   )
   if (length(tags)) {
-    properties$tags <- I(tags)
+    properties[["tags"]] <- I(tags)
   }
   if (length(ingest_if_not_exists)) {
-    properties$ingestIfNotExists <- I(ingest_if_not_exists)
+    properties[["ingestIfNotExists"]] <- I(ingest_if_not_exists)
   }
-  properties$ingestionMappingReference <- mapping
-  properties$creationTime <- creation_time
-  properties$validationPolicy <- validation_policy
-  properties$zipPattern <- zip_pattern
+  properties[["ingestionMappingReference"]] <- mapping
+  properties[["creationTime"]] <- creation_time
+  properties[["validationPolicy"]] <- validation_policy
+  properties[["zipPattern"]] <- zip_pattern
   properties <- Filter(Negate(is.null), properties)
 
   body <- list(
@@ -345,16 +345,16 @@ fabric_kql_ingest <- function(
       Filter(
         Negate(is.null),
         list(
-          url = blob$url,
-          sourceId = blob$source_id,
-          rawSize = blob$raw_size
+          url = blob[["url"]],
+          sourceId = blob[["source_id"]],
+          rawSize = blob[["raw_size"]]
         )
       )
     })),
     properties = properties
   )
   if (!is.null(timestamp)) {
-    body$timestamp <- timestamp
+    body[["timestamp"]] <- timestamp
   }
 
   # 3 Submit once and retain the tracking context --------------------------------------------------
@@ -376,7 +376,7 @@ fabric_kql_ingest <- function(
     .now = .now
   )
   kusto_ingestion_handle(
-    operation_id = response$operation_id,
+    operation_id = response[["operation_id"]],
     target = target,
     blobs = blobs,
     format = format,
@@ -384,7 +384,7 @@ fabric_kql_ingest <- function(
     tags = tags,
     ingest_if_not_exists = ingest_if_not_exists,
     credential = credential,
-    request_id = response$request_id
+    request_id = response[["request_id"]]
   )
 }
 
@@ -448,7 +448,7 @@ fabric_kql_ingestion_status <- function(
 
   last <- NULL
   progress <- if (isTRUE(wait)) {
-    .fabric_poll_progress("Kusto ingestion", context$id)
+    .fabric_poll_progress("Kusto ingestion", context[["id"]])
   } else {
     NULL
   }
@@ -464,8 +464,8 @@ fabric_kql_ingestion_status <- function(
         kusto_ingestion_timeout_error(context, timeout, last, error)
       }
     )
-    .fabric_poll_progress_update(progress, last$state)
-    if (!isTRUE(wait) || isTRUE(last$complete)) {
+    .fabric_poll_progress_update(progress, last[["state"]])
+    if (!isTRUE(wait) || isTRUE(last[["complete"]])) {
       break
     }
 
@@ -476,7 +476,7 @@ fabric_kql_ingestion_status <- function(
     delay <- max(
       .kusto_ingestion_poll_floor,
       poll_interval,
-      last$retry_after %||% 0
+      last[["retry_after"]] %||% 0
     )
     .sleep(min(delay, remaining))
     remaining <- as.numeric(difftime(deadline, .now(), units = "secs"))
@@ -491,8 +491,8 @@ fabric_kql_ingestion_status <- function(
 
   if (
     isTRUE(error_on_failure) &&
-      isTRUE(last$complete) &&
-      last$state %in%
+      isTRUE(last[["complete"]]) &&
+      last[["state"]] %in%
         c(
           "Failed",
           "PartiallySucceeded",
@@ -516,10 +516,10 @@ print.fabric_kql_ingestion <- function(x, ...) {
   .fabric_print(
     "fabric_kql_ingestion",
     list(
-      operation = x$id,
-      target = paste0(x$database, ".", x$table),
-      sources = x$source_count,
-      format = x$format
+      operation = x[["id"]],
+      target = paste0(x[["database"]], ".", x[["table"]]),
+      sources = x[["source_count"]],
+      format = x[["format"]]
     )
   )
   invisible(x)
@@ -535,16 +535,16 @@ print.fabric_kql_ingestion_status <- function(x, ...) {
   .fabric_print(
     "fabric_kql_ingestion_status",
     list(
-      operation = x$operation_id,
-      state = x$state,
+      operation = x[["operation_id"]],
+      state = x[["state"]],
       blobs = paste0(
-        x$succeeded,
+        x[["succeeded"]],
         " succeeded, ",
-        x$failed,
+        x[["failed"]],
         " failed, ",
-        x$in_progress,
+        x[["in_progress"]],
         " in progress, ",
-        x$canceled,
+        x[["canceled"]],
         " canceled"
       )
     )
@@ -576,10 +576,10 @@ kusto_ingestion_item_target <- function(record) {
 kusto_validate_ingestion_owner <- function(handle, record) {
   item <- kusto_ingestion_item_target(record)
   # An Eventhouse and its database have different item IDs.
-  fields <- c("workspace_id", if (identical(item$owner$type, handle$owner$type)) "item_id")
+  fields <- c("workspace_id", if (identical(item[["owner"]][["type"]], handle[["owner"]][["type"]])) "item_id")
   for (field in fields) {
-    expected <- handle$owner[[field]]
-    actual <- item$owner[[field]]
+    expected <- handle[["owner"]][[field]]
+    actual <- item[["owner"]][[field]]
     if (!is.null(expected) && !is.null(actual) && !identical(tolower(expected), tolower(actual))) {
       .fabric_abort(
         "This ingestion belongs to a different KQL item or workspace",
@@ -589,15 +589,15 @@ kusto_validate_ingestion_owner <- function(handle, record) {
   }
   origin <- function(url) sub("(:443)?/*$", "", tolower(trimws(url)))
   if (
-    !is.null(item$url) && !is.null(handle$endpoint) &&
-      !identical(origin(item$url), origin(handle$endpoint))
+    !is.null(item[["url"]]) && !is.null(handle[["endpoint"]]) &&
+      !identical(origin(item[["url"]]), origin(handle[["endpoint"]]))
   ) {
     .fabric_abort(
       "This ingestion belongs to a different KQL ingestion endpoint",
       class = c("fabric_kql_target_conflict", "fabric_kql_ingestion_error")
     )
   }
-  kusto_validate_database(item$database, handle$database, "fabric_kql_ingestion_error")
+  kusto_validate_database(item[["database"]], handle[["database"]], "fabric_kql_ingestion_error")
 }
 
 kusto_validate_database <- function(expected, database, error_class = NULL) {
@@ -623,7 +623,7 @@ kusto_resolve_ingestion_target <- function(
   record <- fabric_as_record(cluster)
   if (!is.null(record)) {
     item <- kusto_ingestion_item_target(record)
-    cluster <- item$url
+    cluster <- item[["url"]]
     if (is.null(cluster)) {
       .fabric_abort(paste0(
         "This KQL discovery record does not contain an ingestion-service URI; ",
@@ -632,9 +632,9 @@ kusto_resolve_ingestion_target <- function(
     }
     if (!is.null(database)) {
       database <- kusto_ingestion_target_name(database, "database")
-      kusto_validate_database(item$database, database, "fabric_kql_ingestion_error")
+      kusto_validate_database(item[["database"]], database, "fabric_kql_ingestion_error")
     }
-    database <- item$database %||% database
+    database <- item[["database"]] %||% database
   }
 
   endpoint <- kusto_ingestion_optional_text(cluster, "cluster", required = TRUE)
@@ -644,15 +644,15 @@ kusto_resolve_ingestion_target <- function(
   parsed <- try(httr2::url_parse(endpoint), silent = TRUE)
   if (
     inherits(parsed, "try-error") ||
-      !identical(tolower(parsed$scheme %||% ""), "https") ||
-      is.null(parsed$hostname) ||
-      !nzchar(parsed$hostname) ||
-      nzchar(parsed$username %||% "") ||
-      nzchar(parsed$password %||% "") ||
-      !(parsed$port %||% "") %in% c("", "443") ||
-      !(parsed$path %||% "") %in% c("", "/") ||
-      length(parsed$query %||% list()) > 0L ||
-      nzchar(parsed$fragment %||% "")
+      !identical(tolower(parsed[["scheme"]] %||% ""), "https") ||
+      is.null(parsed[["hostname"]]) ||
+      !nzchar(parsed[["hostname"]]) ||
+      nzchar(parsed[["username"]] %||% "") ||
+      nzchar(parsed[["password"]] %||% "") ||
+      !(parsed[["port"]] %||% "") %in% c("", "443") ||
+      !(parsed[["path"]] %||% "") %in% c("", "/") ||
+      length(parsed[["query"]] %||% list()) > 0L ||
+      nzchar(parsed[["fragment"]] %||% "")
   ) {
     .fabric_abort(paste0(
       "cluster must be a valid HTTPS Kusto ingestion-service origin using ",
@@ -660,7 +660,7 @@ kusto_resolve_ingestion_target <- function(
     ))
   }
   list(
-    owner = if (!is.null(record)) item$owner,
+    owner = if (!is.null(record)) item[["owner"]],
     url = endpoint,
     database = database,
     table = table
@@ -686,7 +686,7 @@ kusto_ingestion_sources <- function(sources, source_ids, raw_sizes) {
         .fabric_abort("source_ids must contain one character value per source")
       }
       for (index in seq_len(count)) {
-        records[[index]]$source_id <- source_ids[[index]]
+        records[[index]][["source_id"]] <- source_ids[[index]]
       }
     }
     if (!is.null(raw_sizes)) {
@@ -694,7 +694,7 @@ kusto_ingestion_sources <- function(sources, source_ids, raw_sizes) {
         .fabric_abort("raw_sizes must contain one numeric value per source")
       }
       for (index in seq_len(count)) {
-        records[[index]]$raw_size <- raw_sizes[[index]]
+        records[[index]][["raw_size"]] <- raw_sizes[[index]]
       }
     }
   } else if (is.data.frame(sources)) {
@@ -754,7 +754,7 @@ kusto_ingestion_sources <- function(sources, source_ids, raw_sizes) {
 
   existing_ids <- character()
   for (index in seq_along(normalized)) {
-    source_id <- normalized[[index]]$source_id
+    source_id <- normalized[[index]][["source_id"]]
     if (is.factor(source_id)) {
       source_id <- as.character(source_id)
     }
@@ -771,7 +771,7 @@ kusto_ingestion_sources <- function(sources, source_ids, raw_sizes) {
     ) {
       .fabric_abort("every source_id must be a GUID or missing")
     }
-    normalized[[index]]$source_id <- tolower(source_id)
+    normalized[[index]][["source_id"]] <- tolower(source_id)
     existing_ids <- c(existing_ids, tolower(source_id))
   }
   if (anyDuplicated(existing_ids)) {
@@ -779,9 +779,9 @@ kusto_ingestion_sources <- function(sources, source_ids, raw_sizes) {
   }
 
   for (index in seq_along(normalized)) {
-    size <- normalized[[index]]$raw_size
+    size <- normalized[[index]][["raw_size"]]
     if (is.null(size) || length(size) == 1L && is.na(size)) {
-      normalized[[index]]$raw_size <- NULL
+      normalized[[index]][["raw_size"]] <- NULL
       next
     }
     kusto_ingestion_number(
@@ -796,11 +796,11 @@ kusto_ingestion_sources <- function(sources, source_ids, raw_sizes) {
         index
       ))
     }
-    normalized[[index]]$raw_size <- as.numeric(size)
+    normalized[[index]][["raw_size"]] <- as.numeric(size)
   }
   sizes <- vapply(
     normalized,
-    function(record) record$raw_size %||% NA_real_,
+    function(record) record[["raw_size"]] %||% NA_real_,
     numeric(1)
   )
   if (sum(sizes, na.rm = TRUE) > .kusto_ingestion_max_size) {
@@ -845,24 +845,24 @@ kusto_ingestion_source_url <- function(value) {
   scheme <- if (inherits(parsed, "try-error")) {
     ""
   } else {
-    tolower(parsed$scheme %||% "")
+    tolower(parsed[["scheme"]] %||% "")
   }
   valid_credentials <- if (inherits(parsed, "try-error")) {
     FALSE
   } else if (identical(scheme, "abfss")) {
-    nzchar(parsed$username %||% "") && !nzchar(parsed$password %||% "")
+    nzchar(parsed[["username"]] %||% "") && !nzchar(parsed[["password"]] %||% "")
   } else {
-    !nzchar(parsed$username %||% "") && !nzchar(parsed$password %||% "")
+    !nzchar(parsed[["username"]] %||% "") && !nzchar(parsed[["password"]] %||% "")
   }
   if (
     inherits(parsed, "try-error") ||
       !scheme %in% c("https", "abfss") ||
-      is.null(parsed$hostname) ||
-      !nzchar(parsed$hostname) ||
+      is.null(parsed[["hostname"]]) ||
+      !nzchar(parsed[["hostname"]]) ||
       !valid_credentials ||
-      !nzchar(parsed$path %||% "") ||
-      identical(parsed$path, "/") ||
-      nzchar(parsed$fragment %||% "")
+      !nzchar(parsed[["path"]] %||% "") ||
+      identical(parsed[["path"]], "/") ||
+      nzchar(parsed[["fragment"]] %||% "")
   ) {
     .fabric_abort(
       "each source url must be a valid https:// or abfss:// storage source"
@@ -912,7 +912,7 @@ kusto_ingestion_submit <- function(
     .httr2_perform(
       request,
       credential = credential,
-      audience = .fabric_audience$kusto,
+      audience = .fabric_audience[["kusto"]],
       idempotent = FALSE,
       deadline = deadline,
       .now = .now
@@ -929,8 +929,8 @@ kusto_ingestion_submit <- function(
           "fabric_kql_ingestion_submission_error",
           "fabric_kql_ingestion_error"
         ),
-        status = safe_error$status %||% NULL,
-        response_metadata = safe_error$response_metadata %||% NULL,
+        status = safe_error[["status"]] %||% NULL,
+        response_metadata = safe_error[["response_metadata"]] %||% NULL,
         parent = safe_error,
         call = NULL,
         .trace = FALSE
@@ -969,7 +969,7 @@ kusto_ingestion_submit <- function(
 .kusto_next_ingestion_request_id <- local({
   counter <- 0L
   function(operation) {
-    counter <<- if (counter == .Machine$integer.max) 1L else counter + 1L
+    counter <<- if (counter == .Machine[["integer.max"]]) 1L else counter + 1L
     paste0(
       "fabricQueryR.Ingestion.",
       operation,
@@ -1001,12 +1001,12 @@ kusto_ingestion_handle <- function(
     source_id = vapply(blobs, `[[`, character(1), "source_id"),
     url = vapply(
       blobs,
-      function(blob) kusto_storage_redact_text(blob$url),
+      function(blob) kusto_storage_redact_text(blob[["url"]]),
       character(1)
     ),
     raw_size = vapply(
       blobs,
-      function(blob) blob$raw_size %||% NA_real_,
+      function(blob) blob[["raw_size"]] %||% NA_real_,
       numeric(1)
     )
   )
@@ -1014,10 +1014,10 @@ kusto_ingestion_handle <- function(
     list(
       id = operation_id,
       operation_id = operation_id,
-      endpoint = target$url,
-      owner = target$owner,
-      database = target$database,
-      table = target$table,
+      endpoint = target[["url"]],
+      owner = target[["owner"]],
+      database = target[["database"]],
+      table = target[["table"]],
       source_count = length(blobs),
       sources = sources,
       format = format,
@@ -1026,8 +1026,8 @@ kusto_ingestion_handle <- function(
       ingest_if_not_exists = ingest_if_not_exists,
       request_id = request_id,
       submitted_at = Sys.time(),
-      credential = reference$reference,
-      .credential_key = reference$key
+      credential = reference[["reference"]],
+      .credential_key = reference[["key"]]
     ),
     class = "fabric_kql_ingestion"
   )
@@ -1047,14 +1047,14 @@ kusto_ingestion_context <- function(
 ) {
   if (inherits(ingestion, "fabric_kql_ingestion_status")) {
     for (field in c("operation_id", "database", "table")) {
-      if (!identical(ingestion[[field]], ingestion$ingestion[[field]])) {
+      if (!identical(ingestion[[field]], ingestion[["ingestion"]][[field]])) {
         kusto_ingestion_protocol_error("The status and ingestion handle describe different operations")
       }
     }
-    ingestion <- ingestion$ingestion
+    ingestion <- ingestion[["ingestion"]]
   }
   if (inherits(ingestion, "fabric_kql_ingestion")) {
-    if (!is.null(ingestion$operation_id) && !identical(ingestion$operation_id, ingestion$id)) {
+    if (!is.null(ingestion[["operation_id"]]) && !identical(ingestion[["operation_id"]], ingestion[["id"]])) {
       kusto_ingestion_protocol_error("The ingestion handle contains conflicting operation IDs")
     }
     if (!is.null(cluster) || !is.null(database) || !is.null(table)) {
@@ -1074,18 +1074,18 @@ kusto_ingestion_context <- function(
     }
     if (isTRUE(override_auth)) {
       reference <- kusto_ingestion_credential_reference(credential)
-      ingestion$credential <- reference$reference
-      ingestion$.credential_key <- reference$key
+      ingestion[["credential"]] <- reference[["reference"]]
+      ingestion[[".credential_key"]] <- reference[["key"]]
     }
     target <- kusto_resolve_ingestion_target(
-      ingestion$endpoint,
-      ingestion$database,
-      ingestion$table
+      ingestion[["endpoint"]],
+      ingestion[["database"]],
+      ingestion[["table"]]
     )
     return(list(
-      id = ingestion$id,
+      id = ingestion[["id"]],
       target = target,
-      expected_count = ingestion$source_count,
+      expected_count = ingestion[["source_count"]],
       credential = credential,
       ingestion = ingestion
     ))
@@ -1117,8 +1117,8 @@ kusto_ingestion_context <- function(
     credential = credential,
     request_id = NULL
   )
-  handle$source_count <- NA_integer_
-  handle$submitted_at <- as.POSIXct(NA, tz = "UTC")
+  handle[["source_count"]] <- NA_integer_
+  handle[["submitted_at"]] <- as.POSIXct(NA, tz = "UTC")
   list(
     id = ingestion,
     target = target,
@@ -1137,7 +1137,7 @@ kusto_ingestion_get_status <- function(
 ) {
   client_request_id <- .kusto_next_ingestion_request_id("Status")
   request <- httr2::request(
-    kusto_ingestion_url(context$target, context$id)
+    kusto_ingestion_url(context[["target"]], context[["id"]])
   ) |>
     httr2::req_url_query(details = if (details) "true" else "false") |>
     httr2::req_headers(
@@ -1150,8 +1150,8 @@ kusto_ingestion_get_status <- function(
     )
   response <- .httr2_perform(
     request,
-    credential = context$credential,
-    audience = .fabric_audience$kusto,
+    credential = context[["credential"]],
+    audience = .fabric_audience[["kusto"]],
     idempotent = TRUE,
     deadline = deadline,
     .now = .now
@@ -1186,23 +1186,23 @@ kusto_ingestion_blob_key <- function(url) {
   # Compare decoded paths without the credential suffix. ABFSS puts the
   # container before the host, while HTTPS puts it first in the path.
   parsed <- tryCatch(httr2::url_parse(sub("[;?].*$", "", url)), error = function(e) NULL)
-  if (!nzchar(parsed$hostname %||% "") || !nzchar(parsed$path %||% "") ||
-      !is.null(parsed$fragment) || !is.null(parsed$password) ||
-      (tolower(parsed$scheme) == "abfss") != nzchar(parsed$username %||% "")) {
+  if (!nzchar(parsed[["hostname"]] %||% "") || !nzchar(parsed[["path"]] %||% "") ||
+      !is.null(parsed[["fragment"]]) || !is.null(parsed[["password"]]) ||
+      (tolower(parsed[["scheme"]]) == "abfss") != nzchar(parsed[["username"]] %||% "")) {
     return(NA_character_)
   }
-  host <- tolower(parsed$hostname)
+  host <- tolower(parsed[["hostname"]])
   host <- sub("[.]dfs[.](core[.]windows[.]net|fabric[.]microsoft[.]com)$", ".blob.\\1", host)
-  container <- if (tolower(parsed$scheme) == "abfss") paste0("/", parsed$username) else ""
-  paste0(host, ":", parsed$port %||% "443", container, parsed$path)
+  container <- if (tolower(parsed[["scheme"]]) == "abfss") paste0("/", parsed[["username"]]) else ""
+  paste0(host, ":", parsed[["port"]] %||% "443", container, parsed[["path"]])
 }
 
 kusto_check_reported_sources <- function(details, sources) {
   conflict <- function() {
     kusto_ingestion_protocol_error("Kusto reported duplicate or unrelated ingestion sources")
   }
-  identified <- !is.na(details$source_id) & nzchar(trimws(details$source_id))
-  reported <- tolower(details$source_id[identified])
+  identified <- !is.na(details[["source_id"]]) & nzchar(trimws(details[["source_id"]]))
+  reported <- tolower(details[["source_id"]][identified])
   matched <- match(reported, tolower(sources[["source_id"]]))
   if (anyDuplicated(reported) || (length(sources[["source_id"]]) && anyNA(matched))) conflict()
   if (!length(sources[["url"]]) || !nrow(details)) return(invisible(NULL))
@@ -1210,10 +1210,10 @@ kusto_check_reported_sources <- function(details, sources) {
   # Match identified rows first, even when the response lists them last.
   # Each remaining URL can account for at most one submitted occurrence.
   submitted <- vapply(sources[["url"]], kusto_ingestion_blob_key, character(1))
-  urls <- vapply(details$url, kusto_ingestion_blob_key, character(1))
+  urls <- vapply(details[["url"]], kusto_ingestion_blob_key, character(1))
   # A missing URL can be covered by a known ID. An unrecognizable URL
   # must never disable the comparison or authorize removal of staged data.
-  if (anyNA(submitted) || any(is.na(urls) & (!is.na(details$url) | !identified))) conflict()
+  if (anyNA(submitted) || any(is.na(urls) & (!is.na(details[["url"]]) | !identified))) conflict()
   if (!length(sources[["source_id"]])) {
     if (anyNA(urls)) conflict()
     identified[] <- FALSE
@@ -1293,7 +1293,7 @@ kusto_ingestion_status_record <- function(
   in_progress <- count("InProgress")
   canceled <- count("Canceled")
   terminal <- succeeded + failed + canceled
-  expected <- context$expected_count
+  expected <- context[["expected_count"]]
   if (
     length(expected) != 1L ||
       !is.numeric(expected) ||
@@ -1326,17 +1326,17 @@ kusto_ingestion_status_record <- function(
   )
   # Details can be partial. Check each supplied result before tabulate()
   # can silently drop an unknown state and leave an apparent success.
-  categories <- match(tolower(trimws(detail_rows$status)), tolower(documented))
+  categories <- match(tolower(trimws(detail_rows[["status"]])), tolower(documented))
   if (anyNA(categories)) {
     kusto_ingestion_protocol_error("Kusto reported a missing or unknown source status")
   }
-  detail_rows$status <- documented[categories]
+  detail_rows[["status"]] <- documented[categories]
   present <- function(x) !is.na(x) & nzchar(trimws(x))
-  failure <- present(detail_rows$error_code) | present(detail_rows$failure_status)
-  if (any(failure & detail_rows$status != "Failed")) {
+  failure <- present(detail_rows[["error_code"]]) | present(detail_rows[["failure_status"]])
+  if (any(failure & detail_rows[["status"]] != "Failed")) {
     kusto_ingestion_protocol_error("Kusto reported failure fields for a source that did not fail")
   }
-  kusto_check_reported_sources(detail_rows, context$ingestion$sources)
+  kusto_check_reported_sources(detail_rows, context[["ingestion"]][["sources"]])
   detail_counts <- tabulate(categories, nbins = length(documented))
   if (any(detail_counts > c(succeeded, failed, in_progress, canceled))) {
     kusto_ingestion_protocol_error(
@@ -1346,9 +1346,9 @@ kusto_ingestion_status_record <- function(
   safe_payload <- kusto_storage_redact_object(payload)
   structure(
     list(
-      operation_id = context$id,
-      database = context$target$database,
-      table = context$target$table,
+      operation_id = context[["id"]],
+      database = context[["target"]][["database"]],
+      table = context[["target"]][["table"]],
       state = state,
       complete = complete,
       succeeded = succeeded,
@@ -1359,18 +1359,18 @@ kusto_ingestion_status_record <- function(
       expected = expected,
       counts = counts,
       start_time = kusto_ingestion_response_time(
-        payload$startTime,
+        payload[["startTime"]],
         "startTime"
       ),
       last_updated = kusto_ingestion_response_time(
-        payload$lastUpdated,
+        payload[["lastUpdated"]],
         "lastUpdated",
         optional = TRUE
       ),
       details = detail_rows,
       retry_after = retry_after,
       request_id = request_id,
-      ingestion = context$ingestion,
+      ingestion = context[["ingestion"]],
       raw = safe_payload
     ),
     class = "fabric_kql_ingestion_status"
@@ -1464,7 +1464,7 @@ kusto_ingestion_state <- function(
 
 # Build the documented queued-ingestion route using encoded target segments
 kusto_ingestion_url <- function(target, operation_id = NULL) {
-  segments <- c(target$database, target$table)
+  segments <- c(target[["database"]], target[["table"]])
   if (!is.null(operation_id)) {
     segments <- c(segments, operation_id)
   }
@@ -1476,7 +1476,7 @@ kusto_ingestion_url <- function(target, operation_id = NULL) {
     USE.NAMES = FALSE
   )
   paste0(
-    target$url,
+    target[["url"]],
     "/v1/rest/ingestion/queued/",
     paste(encoded, collapse = "/")
   )
@@ -1494,7 +1494,7 @@ kusto_ingestion_credential_reference <- function(credential) {
 
 # Recover the in-process credential from an ingestion handle
 kusto_ingestion_credential <- function(ingestion) {
-  stored <- ingestion$credential
+  stored <- ingestion[["credential"]]
   if (inherits(stored, "fabric_credential")) {
     return(stored)
   }
@@ -1520,8 +1520,8 @@ kusto_ingestion_credential <- function(ingestion) {
 
 # Raise a typed terminal failure that retains the complete safe status record
 kusto_ingestion_failure_error <- function(status) {
-  failures <- status$details[
-    status$details$status %in% c("Failed", "Canceled"),
+  failures <- status[["details"]][
+    status[["details"]][["status"]] %in% c("Failed", "Canceled"),
     ,
     drop = FALSE
   ]
@@ -1531,14 +1531,14 @@ kusto_ingestion_failure_error <- function(status) {
         seq_len(nrow(failures)),
         function(index) {
           paste0(
-            failures$source_id[[index]] %||% "unknown source",
+            failures[["source_id"]][[index]] %||% "unknown source",
             ": ",
-            failures$error_code[[index]] %||% failures$status[[index]],
+            failures[["error_code"]][[index]] %||% failures[["status"]][[index]],
             if (
-              !is.na(failures$message[[index]]) &&
-                nzchar(failures$message[[index]])
+              !is.na(failures[["message"]][[index]]) &&
+                nzchar(failures[["message"]][[index]])
             ) {
-              paste0(" (", failures$message[[index]], ")")
+              paste0(" (", failures[["message"]][[index]], ")")
             } else {
               ""
             }
@@ -1553,15 +1553,15 @@ kusto_ingestion_failure_error <- function(status) {
   }
   message <- paste0(
     "Kusto ingestion ",
-    status$operation_id,
+    status[["operation_id"]],
     " completed with state ",
-    status$state,
+    status[["state"]],
     " (",
-    status$succeeded,
+    status[["succeeded"]],
     " succeeded, ",
-    status$failed,
+    status[["failed"]],
     " failed, ",
-    status$canceled,
+    status[["canceled"]],
     " canceled)",
     if (length(summaries)) {
       paste0(": ", paste(summaries, collapse = "; "))
@@ -1569,7 +1569,7 @@ kusto_ingestion_failure_error <- function(status) {
       ""
     }
   )
-  class <- if (identical(status$state, "PartiallySucceeded")) {
+  class <- if (identical(status[["state"]], "PartiallySucceeded")) {
     "fabric_kql_ingestion_partial_failure"
   } else {
     "fabric_kql_ingestion_failure"
@@ -1577,7 +1577,7 @@ kusto_ingestion_failure_error <- function(status) {
   .fabric_abort(
     message,
     class = c(class, "fabric_kql_ingestion_error"),
-    operation_id = status$operation_id,
+    operation_id = status[["operation_id"]],
     last_status = status,
     failures = failures
   )
@@ -1595,14 +1595,14 @@ kusto_ingestion_timeout_error <- function(
     sprintf(
       "Timed out after %s seconds waiting for Kusto ingestion %s; the service operation may still be running",
       format(timeout, trim = TRUE),
-      context$id
+      context[["id"]]
     ),
     class = c(
       "fabric_kql_ingestion_timeout",
       "fabric_kql_ingestion_error"
     ),
-    operation_id = context$id,
-    ingestion = context$ingestion,
+    operation_id = context[["id"]],
+    ingestion = context[["ingestion"]],
     last_status = last,
     parent = parent
   )
@@ -2177,7 +2177,7 @@ fabric_kql_write_table <- function(
         data,
         "fabric_kql_write_table()"
       )
-      .fabric_parquet_column_names(value$names)
+      .fabric_parquet_column_names(value[["names"]])
       value
     },
     error = function(error) {
@@ -2208,8 +2208,8 @@ fabric_kql_write_table <- function(
   if (isTRUE(create_if_missing)) {
     command <- kusto_write_create_table_command(
       table,
-      prepared$schema,
-      prepared$names,
+      prepared[["schema"]],
+      prepared[["names"]],
       column_types
     )
   }
@@ -2222,8 +2222,8 @@ fabric_kql_write_table <- function(
     )
     kusto_write_assert_identity_schema(
       actual_schema,
-      prepared$schema,
-      prepared$names,
+      prepared[["schema"]],
+      prepared[["names"]],
       column_types
     )
   }
@@ -2248,16 +2248,16 @@ fabric_kql_write_table <- function(
     compression = compression,
     target_file_size = target_file_size,
     max_rows_per_file = max_rows_per_file,
-    max_files = configuration$max_blobs,
+    max_files = configuration[["max_blobs"]],
     caller = "fabric_kql_write_table()",
     error_class = c("fabric_kql_arrow_error", "fabric_kql_write_error")
   )
   if (identical(numeric_policy, "exact")) {
-    kusto_write_validate_decimals(serialized$paths, prepared$schema)
+    kusto_write_validate_decimals(serialized[["paths"]], prepared[["schema"]])
   }
 
   if (
-    serialized$file_count > 1L &&
+    serialized[["file_count"]] > 1L &&
       length(ingest_if_not_exists)
   ) {
     .fabric_abort(
@@ -2289,11 +2289,11 @@ fabric_kql_write_table <- function(
   )
   staging_id <- .fabric_lakehouse_staging_id()
   storage_credential <- NULL
-  if (identical(staging$method, "Lake")) {
+  if (identical(staging[["method"]], "Lake")) {
     storage_credential <- if (!is.null(storage_token)) {
       fabric_credential(token = storage_token)
     } else {
-      if (!credential$type %in% c("AzureAuth", "callback")) {
+      if (!credential[["type"]] %in% c("AzureAuth", "callback")) {
         .fabric_abort(
           paste0(
             "OneLake staging requires an audience-aware token provider or ",
@@ -2304,9 +2304,9 @@ fabric_kql_write_table <- function(
       }
       credential
     }
-    storage_directory <- staging$target
-    storage_directory$path <- paste(
-      staging$target$path,
+    storage_directory <- staging[["target"]]
+    storage_directory[["path"]] <- paste(
+      staging[["target"]][["path"]],
       staging_root,
       staging_id,
       sep = "/"
@@ -2315,15 +2315,15 @@ fabric_kql_write_table <- function(
   } else {
     storage_directory <- paste(staging_root, staging_id, sep = "/")
     staging_path <- kusto_storage_blob_url(
-      staging$container,
+      staging[["container"]],
       storage_directory,
       include_credentials = FALSE
     )
   }
-  if (identical(staging$method, "Lake")) {
-    storage_targets <- lapply(basename(serialized$paths), function(name) {
+  if (identical(staging[["method"]], "Lake")) {
+    storage_targets <- lapply(basename(serialized[["paths"]]), function(name) {
       target <- storage_directory
-      target$path <- paste(storage_directory$path, name, sep = "/")
+      target[["path"]] <- paste(storage_directory[["path"]], name, sep = "/")
       target
     })
     source_paths <- vapply(storage_targets, onelake_path_url, character(1))
@@ -2332,12 +2332,12 @@ fabric_kql_write_table <- function(
     storage_targets <- NULL
     relative_paths <- paste(
       storage_directory,
-      basename(serialized$paths),
+      basename(serialized[["paths"]]),
       sep = "/"
     )
     source_paths <- vapply(
       relative_paths,
-      function(path) kusto_storage_blob_url(staging$container, path),
+      function(path) kusto_storage_blob_url(staging[["container"]], path),
       character(1),
       USE.NAMES = FALSE
     )
@@ -2345,7 +2345,7 @@ fabric_kql_write_table <- function(
       relative_paths,
       function(path) {
         kusto_storage_blob_url(
-          staging$container,
+          staging[["container"]],
           path,
           include_credentials = FALSE
         )
@@ -2389,8 +2389,8 @@ fabric_kql_write_table <- function(
       )
       kusto_write_assert_identity_schema(
         actual_schema,
-        prepared$schema,
-        prepared$names,
+        prepared[["schema"]],
+        prepared[["names"]],
         column_types
       )
     }
@@ -2398,7 +2398,7 @@ fabric_kql_write_table <- function(
 
   # 4 Upload every complete file atomically -------------------------------------------------------
 
-  if (identical(staging$method, "Lake")) {
+  if (identical(staging[["method"]], "Lake")) {
     # Cleanup removes the directory, so this write must own it exclusively.
     tryCatch(
       onelake_reserve_staging(storage_targets[[1L]], storage_credential),
@@ -2414,12 +2414,12 @@ fabric_kql_write_table <- function(
     )
   }
   tryCatch(
-    for (index in seq_along(serialized$paths)) {
-      if (identical(staging$method, "Lake")) {
+    for (index in seq_along(serialized[["paths"]])) {
+      if (identical(staging[["method"]], "Lake")) {
         onelake_upload_target(
           storage_targets[[index]],
           storage_credential,
-          source = serialized$paths[[index]],
+          source = serialized[["paths"]][[index]],
           overwrite = FALSE,
           if_match = NULL,
           chunk_size = getOption(
@@ -2441,12 +2441,12 @@ fabric_kql_write_table <- function(
             .now,
             force_refresh = force
           )
-          configuration <<- destination$configuration
-          staging$container <<- destination$container
-          source_paths[[index]] <<- destination$source_path
-          staging_paths[[index]] <<- destination$staging_path
+          configuration <<- destination[["configuration"]]
+          staging[["container"]] <<- destination[["container"]]
+          source_paths[[index]] <<- destination[["source_path"]]
+          staging_paths[[index]] <<- destination[["staging_path"]]
           staging_path <<- kusto_storage_blob_url(
-            destination$container,
+            destination[["container"]],
             storage_directory,
             include_credentials = FALSE
           )
@@ -2456,17 +2456,17 @@ fabric_kql_write_table <- function(
         tryCatch(
           kusto_storage_upload(
             source_paths[[index]],
-            serialized$paths[[index]]
+            serialized[["paths"]][[index]]
           ),
           fabric_http_error = function(error) {
-            status <- error$status %||% NA_integer_
+            status <- error[["status"]] %||% NA_integer_
             if (is.na(status) || !status %in% c(401L, 403L)) {
               .fabric_rethrow(error)
             }
             refresh_destination(force = TRUE)
             kusto_storage_upload(
               source_paths[[index]],
-              serialized$paths[[index]]
+              serialized[["paths"]][[index]]
             )
           }
         )
@@ -2488,7 +2488,7 @@ fabric_kql_write_table <- function(
 
   # 5 Submit once, then wait using retry-safe status requests ------------------------------------
 
-  if (identical(staging$method, "Storage")) {
+  if (identical(staging[["method"]], "Storage")) {
     source_paths <- tryCatch(
       {
         if (kusto_ingestion_refresh_due(configuration, .now())) {
@@ -2503,7 +2503,7 @@ fabric_kql_write_table <- function(
         vapply(
           seq_along(staging_paths),
           function(index) {
-            for (container in configuration$storage_containers) {
+            for (container in configuration[["storage_containers"]]) {
               container <- kusto_storage_validate_container(container)
               path <- kusto_storage_blob_url(
                 container,
@@ -2544,7 +2544,7 @@ fabric_kql_write_table <- function(
   }
   write_started <- .now()
   write_deadline <- write_started + timeout
-  server_cleanup <- identical(staging$method, "Storage") && isTRUE(cleanup)
+  server_cleanup <- identical(staging[["method"]], "Storage") && isTRUE(cleanup)
   retained_after_submission <- if (server_cleanup) NA else TRUE
   submission_timeout <- kusto_write_remaining_timeout(
     write_deadline,
@@ -2556,7 +2556,7 @@ fabric_kql_write_table <- function(
     fabric_kql_ingest(
       cluster,
       table = table,
-      sources = if (identical(staging$method, "Lake")) {
+      sources = if (identical(staging[["method"]], "Lake")) {
         kusto_write_storage_sources(source_paths, storage_credential)
       } else {
         source_paths
@@ -2653,14 +2653,14 @@ fabric_kql_write_table <- function(
 
   # 6 Apply cleanup only after the tracked outcome is unambiguous --------------------------------
 
-  succeeded <- identical(status$state, "Succeeded") && isTRUE(status$complete)
+  succeeded <- identical(status[["state"]], "Succeeded") && isTRUE(status[["complete"]])
   staging_retained <- retained_after_submission
   if (succeeded && isTRUE(cleanup)) {
     staging_retained <- if (server_cleanup) {
       FALSE
     } else {
       !kusto_remove_staging(
-        staging$method,
+        staging[["method"]],
         storage_targets,
         source_paths,
         storage_credential
@@ -2677,7 +2677,7 @@ fabric_kql_write_table <- function(
     }
   } else if (!succeeded && !isTRUE(keep_staging_on_failure)) {
     removed <- kusto_remove_staging(
-      staging$method,
+      staging[["method"]],
       storage_targets,
       source_paths,
       storage_credential
@@ -2733,14 +2733,14 @@ print.fabric_kql_write_result <- function(x, ...) {
   .fabric_print(
     "fabric_kql_write_result",
     list(
-      operation = x$operation_id,
-      target = paste0(x$database, ".", x$table),
-      state = x$status$state,
-      rows = x$rows,
-      files = x$file_count,
-      staging = if (is.na(x$staging_retained)) {
+      operation = x[["operation_id"]],
+      target = paste0(x[["database"]], ".", x[["table"]]),
+      state = x[["status"]][["state"]],
+      rows = x[["rows"]],
+      files = x[["file_count"]],
+      staging = if (is.na(x[["staging_retained"]])) {
         "unknown"
-      } else if (x$staging_retained) {
+      } else if (x[["staging_retained"]]) {
         "retained"
       } else {
         "removed"
@@ -2761,19 +2761,19 @@ kusto_write_management_target <- function(
 ) {
   record <- fabric_as_record(cluster)
   expected <- kusto_record_endpoint(record, "query")
-  parsed <- httr2::url_parse(ingestion_target$url)
+  parsed <- httr2::url_parse(ingestion_target[["url"]])
   trusted <- any(vapply(
     c(
       "kusto.fabric.microsoft.com",
       "kusto.windows.net",
       "kusto.data.microsoft.com"
     ),
-    function(suffix) fabric_host_matches(parsed$hostname, suffix),
+    function(suffix) fabric_host_matches(parsed[["hostname"]], suffix),
     logical(1)
   ))
   paired_host <- NULL
-  if (trusted && startsWith(tolower(parsed$hostname), "ingest-")) {
-    paired_host <- sub("^ingest-", "", tolower(parsed$hostname))
+  if (trusted && startsWith(tolower(parsed[["hostname"]]), "ingest-")) {
+    paired_host <- sub("^ingest-", "", tolower(parsed[["hostname"]]))
     expected <- expected %||% paste0("https://", paired_host)
   }
   if (is.null(query_cluster) && is.null(record) && !trusted) {
@@ -2783,19 +2783,19 @@ kusto_write_management_target <- function(
     )
   }
   target <- kusto_resolve_target(
-    query_cluster %||% record %||% expected %||% ingestion_target$url,
-    ingestion_target$database
+    query_cluster %||% record %||% expected %||% ingestion_target[["url"]],
+    ingestion_target[["database"]]
   )
   # A database and its Eventhouse may supply the same pair of endpoints.
   other <- fabric_as_record(query_cluster)
   paired <- kusto_record_endpoint(other, "ingestion")
   workspace <- fabric_item_workspace_id(record)
   other_workspace <- fabric_item_workspace_id(other)
-  host <- function(url) tolower(httr2::url_parse(trimws(url))$hostname)
+  host <- function(url) tolower(httr2::url_parse(trimws(url))[["hostname"]])
   if (
-    (!is.null(paired_host) && paired_host != host(target$url)) ||
-      (!is.null(expected) && host(expected) != host(target$url)) ||
-      (!is.null(paired) && host(paired) != tolower(parsed$hostname)) ||
+    (!is.null(paired_host) && paired_host != host(target[["url"]])) ||
+      (!is.null(expected) && host(expected) != host(target[["url"]])) ||
+      (!is.null(paired) && host(paired) != tolower(parsed[["hostname"]])) ||
       (!is.null(workspace) && !is.null(other_workspace) &&
         tolower(workspace) != tolower(other_workspace)) ||
       (!is.null(record[["id"]]) && !is.null(other[["id"]]) &&
@@ -2853,7 +2853,7 @@ kusto_write_table_schema <- function(target, table, credential, deadline) {
     operation = "GetTableSchema"
   )
   schema_table <- kusto_management_table(
-    response$tables,
+    response[["tables"]],
     c("TableName", "Schema"),
     error_class
   )
@@ -2870,7 +2870,7 @@ kusto_write_table_schema <- function(target, table, credential, deadline) {
   kusto_check_table_name(
     metadata, kusto_export_column(schema_table, "TableName")[[1L]], table, error_class
   )
-  columns <- metadata$OrderedColumns %||% metadata$orderedColumns
+  columns <- metadata[["OrderedColumns"]] %||% metadata[["orderedColumns"]]
   if (!is.list(columns) || !length(columns)) {
     .fabric_abort(
       "Kusto returned a target table schema without ordered columns",
@@ -2880,7 +2880,7 @@ kusto_write_table_schema <- function(target, table, credential, deadline) {
   names <- vapply(
     columns,
     function(column) {
-      value <- column$Name %||% column$name
+      value <- column[["Name"]] %||% column[["name"]]
       if (
         !is.character(value) ||
           length(value) != 1L ||
@@ -2906,10 +2906,10 @@ kusto_write_table_schema <- function(target, table, credential, deadline) {
 }
 
 kusto_write_schema_type <- function(column, error_class) {
-  value <- column$CslType %||%
-    column$cslType %||%
-    column$Type %||%
-    column$type
+  value <- column[["CslType"]] %||%
+    column[["cslType"]] %||%
+    column[["Type"]] %||%
+    column[["type"]]
   if (
     !is.character(value) ||
       length(value) != 1L ||
@@ -3035,8 +3035,8 @@ kusto_write_column_types <- function(schema, columns, column_types = NULL) {
     return(vapply(
       seq_along(columns),
       function(index) {
-        field <- schema$field(index - 1L)
-        kusto_write_arrow_type(field$type, columns[[index]])
+    field <- schema[[index]]
+        kusto_write_arrow_type(field[["type"]], columns[[index]])
       },
       character(1)
     ))
@@ -3081,9 +3081,9 @@ kusto_write_column_types <- function(schema, columns, column_types = NULL) {
 # column_types or a source conversion
 kusto_write_arrow_type <- function(type, column) {
   if (inherits(type, "DictionaryType")) {
-    return(kusto_write_arrow_type(type$value_type, column))
+    return(kusto_write_arrow_type(type[["value_type"]], column))
   }
-  arrow_type <- tolower(type$ToString())
+  arrow_type <- tolower(type[["ToString"]]())
   if (grepl("^(time(32|64)|duration)", arrow_type)) {
     .fabric_abort(
       paste0(
@@ -3142,7 +3142,7 @@ kusto_write_arrow_type <- function(type, column) {
 # Inspect the actual local artifacts before allowing any remote upload. Reading
 # batches from each part bounds memory and covers single-use and lazy inputs.
 kusto_write_validate_decimals <- function(paths, schema) {
-  if (!kusto_write_contains_decimal(schema$ToString())) {
+  if (!kusto_write_contains_decimal(.fabric_arrow_member(schema, "ToString")())) {
     return(invisible(NULL))
   }
   for (path in paths) {
@@ -3152,18 +3152,18 @@ kusto_write_validate_decimals <- function(paths, schema) {
     ))
     tryCatch(
       repeat {
-        batch <- reader$read_next_batch()
+        batch <- reader[["read_next_batch"]]()
         if (is.null(batch)) {
           break
         }
-        for (index in seq_along(batch$schema$names)) {
+        for (index in seq_along(names(batch))) {
           kusto_write_validate_decimal_array(
-            batch$column(index - 1L),
-            batch$schema$names[[index]]
+            batch[[index]],
+            names(batch)[[index]]
           )
         }
       },
-      finally = reader$Close()
+      finally = reader[["Close"]]()
     )
   }
   invisible(NULL)
@@ -3176,19 +3176,19 @@ kusto_write_contains_decimal <- function(type) {
 # Follow only visible values. Filtering nullable containers before flattening
 # excludes unreachable child storage, including sliced arrays and dictionaries.
 kusto_write_validate_decimal_array <- function(value, column) {
-  type <- value$type
-  type_text <- type$ToString()
+  type <- .fabric_arrow_member(value, "type")
+  type_text <- type[["ToString"]]()
   if (!kusto_write_contains_decimal(type_text)) {
     return(invisible(NULL))
   }
   if (inherits(type, "DictionaryType")) {
     return(kusto_write_validate_decimal_array(
-      value$cast(type$value_type),
+      value[["cast"]](type[["value_type"]]),
       column
     ))
   }
   if (grepl("^decimal(?:32|64|128|256)?\\(", type_text, perl = TRUE)) {
-    text <- value$cast(arrow::utf8())$as_vector()
+    text <- value[["cast"]](arrow::utf8())[["as_vector"]]()
     coefficient <- sub("[eE].*$", "", text)
     coefficient <- gsub("[-.]", "", coefficient)
     coefficient <- sub("^0+", "", coefficient)
@@ -3210,9 +3210,9 @@ kusto_write_validate_decimal_array <- function(value, column) {
     }
     return(invisible(NULL))
   }
-  value <- value$Filter(arrow::call_function("is_valid", value))
+  value <- .fabric_arrow_member(value, "Filter")(arrow::call_function("is_valid", value))
   if (inherits(type, "StructType")) {
-    fields <- value$Flatten()
+    fields <- .fabric_arrow_member(value, "Flatten")()
     for (index in seq_along(fields)) {
       kusto_write_validate_decimal_array(
         fields[[index]],
@@ -3223,7 +3223,7 @@ kusto_write_validate_decimal_array <- function(value, column) {
   }
   if (inherits(type, c("ListType", "LargeListType", "FixedSizeListType"))) {
     return(kusto_write_validate_decimal_array(
-      value$values(),
+      value[["values"]](),
       paste0(column, "[]")
     ))
   }
@@ -3251,7 +3251,7 @@ kusto_ingestion_configuration <- function(
     .fabric_abort(".now must be a function")
   }
   request <- httr2::request(paste0(
-    target$url,
+    target[["url"]],
     "/v1/rest/ingestion/configuration"
   )) |>
     httr2::req_headers(
@@ -3268,7 +3268,7 @@ kusto_ingestion_configuration <- function(
   response <- .httr2_perform(
     request,
     credential = credential,
-    audience = .fabric_audience$kusto,
+    audience = .fabric_audience[["kusto"]],
     idempotent = TRUE
   )
   payload <- tryCatch(
@@ -3286,18 +3286,18 @@ kusto_ingestion_configuration <- function(
   )
   if (
     !is.list(payload) ||
-      !is.list(payload$containerSettings) ||
-      !is.list(payload$ingestionSettings)
+      !is.list(payload[["containerSettings"]]) ||
+      !is.list(payload[["ingestionSettings"]])
   ) {
     kusto_ingestion_protocol_error(
       "Kusto ingestion configuration is missing required settings"
     )
   }
   max_data_size <- suppressWarnings(as.numeric(
-    payload$ingestionSettings$maxDataSize
+    payload[["ingestionSettings"]][["maxDataSize"]]
   ))
   max_blobs <- suppressWarnings(as.numeric(
-    payload$ingestionSettings$maxBlobsPerBatch
+    payload[["ingestionSettings"]][["maxBlobsPerBatch"]]
   ))
   if (
     length(max_data_size) != 1L ||
@@ -3315,7 +3315,7 @@ kusto_ingestion_configuration <- function(
       "Kusto ingestion configuration contains invalid service limits"
     )
   }
-  preferred_upload_method <- payload$containerSettings$preferredUploadMethod %||%
+  preferred_upload_method <- payload[["containerSettings"]][["preferredUploadMethod"]] %||%
     "Default"
   if (
     !is.character(preferred_upload_method) ||
@@ -3333,21 +3333,21 @@ kusto_ingestion_configuration <- function(
     default = "Default"
   )[[tolower(preferred_upload_method)]]
   refresh_interval <- kusto_ingestion_refresh_interval(
-    payload$containerSettings$refreshInterval
+    payload[["containerSettings"]][["refreshInterval"]]
   )
   list(
     lake_folders = kusto_ingestion_configuration_paths(
-      payload$containerSettings$lakeFolders,
+      payload[["containerSettings"]][["lakeFolders"]],
       "lakeFolders"
     ),
     storage_containers = kusto_ingestion_configuration_paths(
-      payload$containerSettings$containers,
+      payload[["containerSettings"]][["containers"]],
       "containers"
     ),
     max_data_size = max_data_size,
     max_blobs = max_blobs,
     preferred_upload_method = preferred_upload_method,
-    preferred_ingestion_method = payload$ingestionSettings$preferredIngestionMethod %||%
+    preferred_ingestion_method = payload[["ingestionSettings"]][["preferredIngestionMethod"]] %||%
       NA_character_,
     refresh_interval = refresh_interval,
     retrieved_at = .now(),
@@ -3383,39 +3383,39 @@ kusto_ingestion_refresh_interval <- function(value) {
 }
 
 kusto_ingestion_refresh_due <- function(configuration, now = Sys.time()) {
-  interval <- configuration$refresh_interval %||% Inf
-  retrieved_at <- configuration$retrieved_at
+  interval <- configuration[["refresh_interval"]] %||% Inf
+  retrieved_at <- configuration[["retrieved_at"]]
   is.finite(interval) &&
     inherits(retrieved_at, "POSIXt") &&
     as.numeric(difftime(now, retrieved_at, units = "secs")) >= interval
 }
 
 kusto_write_validate_configuration <- function(serialized, configuration) {
-  if (serialized$total_bytes > configuration$max_data_size) {
+  if (serialized[["total_bytes"]] > configuration[["max_data_size"]]) {
     .fabric_abort(
       paste0(
         "Staging produced ",
-        serialized$total_bytes,
+        serialized[["total_bytes"]],
         " bytes of Parquet data, exceeding Kusto's current maxDataSize of ",
-        configuration$max_data_size,
+        configuration[["max_data_size"]],
         " bytes"
       ),
       class = c("fabric_kql_size_error", "fabric_kql_write_error"),
-      bytes = serialized$total_bytes,
-      max_data_size = configuration$max_data_size
+      bytes = serialized[["total_bytes"]],
+      max_data_size = configuration[["max_data_size"]]
     )
   }
-  if (serialized$file_count > configuration$max_blobs) {
+  if (serialized[["file_count"]] > configuration[["max_blobs"]]) {
     .fabric_abort(
       paste0(
         "Staging produced ",
-        serialized$file_count,
+        serialized[["file_count"]],
         " files, exceeding Kusto's current maxBlobsPerBatch of ",
-        configuration$max_blobs
+        configuration[["max_blobs"]]
       ),
       class = c("fabric_kql_size_error", "fabric_kql_write_error"),
-      file_count = serialized$file_count,
-      max_blobs = configuration$max_blobs
+      file_count = serialized[["file_count"]],
+      max_blobs = configuration[["max_blobs"]]
     )
   }
   invisible(configuration)
@@ -3437,7 +3437,7 @@ kusto_ingestion_configuration_paths <- function(
   paths <- vapply(
     value,
     function(record) {
-      path <- if (is.list(record)) record$path else NULL
+      path <- if (is.list(record)) record[["path"]] else NULL
       if (
         !is.character(path) ||
           length(path) != 1L ||
@@ -3472,7 +3472,7 @@ kusto_ingestion_staging_destination <- function(
     ))
   }
 
-  preferred <- configuration$preferred_upload_method %||% "Default"
+  preferred <- configuration[["preferred_upload_method"]] %||% "Default"
   methods <- switch(
     preferred,
     Storage = c("Storage", "Lake"),
@@ -3481,7 +3481,7 @@ kusto_ingestion_staging_destination <- function(
     c("Lake", "Storage")
   )
   for (method in methods) {
-    if (identical(method, "Lake") && length(configuration$lake_folders)) {
+    if (identical(method, "Lake") && length(configuration[["lake_folders"]])) {
       target <- try(
         kusto_ingestion_staging_folder(configuration),
         silent = TRUE
@@ -3491,7 +3491,7 @@ kusto_ingestion_staging_destination <- function(
       }
     }
     if (
-      identical(method, "Storage") && length(configuration$storage_containers)
+      identical(method, "Storage") && length(configuration[["storage_containers"]])
     ) {
       container <- kusto_ingestion_storage_container(configuration)
       if (!is.null(container)) {
@@ -3512,7 +3512,7 @@ kusto_ingestion_staging_destination <- function(
 }
 
 kusto_ingestion_storage_container <- function(configuration) {
-  for (container in configuration$storage_containers %||% character()) {
+  for (container in configuration[["storage_containers"]] %||% character()) {
     valid <- try(kusto_storage_validate_container(container), silent = TRUE)
     if (!inherits(valid, "try-error")) {
       return(valid)
@@ -3569,13 +3569,13 @@ kusto_write_storage_destination <- function(
 kusto_storage_validate_container <- function(container) {
   parsed <- try(httr2::url_parse(container), silent = TRUE)
   invalid <- inherits(parsed, "try-error") ||
-    !identical(tolower(parsed$scheme %||% ""), "https") ||
-    !nzchar(parsed$hostname %||% "") ||
-    !nzchar(parsed$path %||% "") ||
-    nzchar(parsed$username %||% "") ||
-    nzchar(parsed$password %||% "") ||
-    nzchar(parsed$fragment %||% "") ||
-    !length(parsed$query)
+    !identical(tolower(parsed[["scheme"]] %||% ""), "https") ||
+    !nzchar(parsed[["hostname"]] %||% "") ||
+    !nzchar(parsed[["path"]] %||% "") ||
+    nzchar(parsed[["username"]] %||% "") ||
+    nzchar(parsed[["password"]] %||% "") ||
+    nzchar(parsed[["fragment"]] %||% "") ||
+    !length(parsed[["query"]])
   if (invalid) {
     .fabric_abort(
       "Kusto returned an invalid credentialed Storage container",
@@ -3619,7 +3619,7 @@ kusto_storage_upload <- function(
   single_put_limit = 5000 * 1024^2,
   block_size = getOption("fabricqueryr.storage.block_size", 64 * 1024^2)
 ) {
-  bytes <- file.info(source)$size
+  bytes <- file.info(source)[["size"]]
   if (
     length(bytes) != 1L ||
       is.na(bytes) ||
@@ -3746,7 +3746,7 @@ kusto_remove_staging <- function(
 # Choose a trusted OneLake folder from configuration or an explicit Files URI
 kusto_ingestion_staging_folder <- function(configuration, override = NULL) {
   configured <- is.null(override)
-  candidates <- if (configured) configuration$lake_folders else override
+  candidates <- if (configured) configuration[["lake_folders"]] else override
   if (!length(candidates)) {
     .fabric_abort(
       paste0(
@@ -3764,8 +3764,8 @@ kusto_ingestion_staging_folder <- function(configuration, override = NULL) {
     if (inherits(target, "try-error")) {
       next
     }
-    pieces <- strsplit(target$path, "/", fixed = TRUE)[[1L]]
-    if (!length(pieces) || !nzchar(target$path)) {
+    pieces <- strsplit(target[["path"]], "/", fixed = TRUE)[[1L]]
+    if (!length(pieces) || !nzchar(target[["path"]])) {
       next
     }
     root <- tolower(pieces[[1L]])
@@ -3795,14 +3795,14 @@ kusto_write_storage_sources <- function(paths, storage_credential) {
     paths,
     function(path) {
       target <- onelake_resolve_target(path)
-      target$dfs_base <- "https://onelake.dfs.fabric.microsoft.com"
+      target[["dfs_base"]] <- "https://onelake.dfs.fabric.microsoft.com"
       onelake_path_url(target)
     },
     character(1)
   )
   suffix <- paste0(
     ";token=",
-    fabric_get_token(storage_credential, .fabric_audience$storage)
+    fabric_get_token(storage_credential, .fabric_audience[["storage"]])
   )
   paste0(paths, suffix)
 }
@@ -3812,7 +3812,7 @@ kusto_write_storage_sources <- function(paths, storage_credential) {
   isTRUE(tryCatch(
     {
       directory <- target
-      directory$path <- dirname(target$path)
+      directory[["path"]] <- dirname(target[["path"]])
       onelake_delete_target(
         directory,
         credential,
@@ -3905,7 +3905,7 @@ kusto_write_timeout_error <- function(
     class = classes,
     staging_path = staging_path,
     staging_retained = staging_retained,
-    operation_id = ingestion$id %||% ingestion$operation_id %||% NULL,
+    operation_id = ingestion[["id"]] %||% ingestion[["operation_id"]] %||% NULL,
     ingestion = ingestion,
     parent = parent
   )
@@ -3922,7 +3922,7 @@ kusto_condition_inherits <- function(error, class) {
       return(FALSE)
     }
     seen[[length(seen) + 1L]] <- error
-    error <- error$parent
+    error <- error[["parent"]]
   }
   FALSE
 }
@@ -3941,16 +3941,16 @@ kusto_write_result <- function(
 ) {
   structure(
     list(
-      operation_id = ingestion$id,
-      database = target$database,
-      table = target$table,
-      rows = serialized$rows,
-      bytes = serialized$total_bytes,
-      part_bytes = serialized$bytes,
-      buffer_bytes = serialized$total_buffer_bytes,
-      part_buffer_bytes = serialized$buffer_bytes,
-      file_count = serialized$file_count,
-      columns = serialized$names,
+      operation_id = ingestion[["id"]],
+      database = target[["database"]],
+      table = target[["table"]],
+      rows = serialized[["rows"]],
+      bytes = serialized[["total_bytes"]],
+      part_bytes = serialized[["bytes"]],
+      buffer_bytes = serialized[["total_buffer_bytes"]],
+      part_buffer_bytes = serialized[["buffer_bytes"]],
+      file_count = serialized[["file_count"]],
+      columns = serialized[["names"]],
       source_id = source_ids[[1L]],
       source_ids = source_ids,
       staging_path = staging_path,
@@ -4190,7 +4190,7 @@ fabric_kql_export <- function(
   )
   command <- kusto_export_command(
     query,
-    destination$connection,
+    destination[["connection"]],
     properties
   )
   started <- .now()
@@ -4220,7 +4220,7 @@ fabric_kql_export <- function(
       )
       list(
         response = response,
-        operation_id = kusto_export_operation_id(response$tables)
+        operation_id = kusto_export_operation_id(response[["tables"]])
       )
     },
     error = function(error) {
@@ -4236,17 +4236,17 @@ fabric_kql_export <- function(
           "fabric_kql_export_submission_error",
           "fabric_kql_export_error"
         ),
-        destination = destination$display,
-        status = safe_error$status %||% NULL,
-        response_metadata = safe_error$response_metadata %||% NULL,
+        destination = destination[["display"]],
+        status = safe_error[["status"]] %||% NULL,
+        response_metadata = safe_error[["response_metadata"]] %||% NULL,
         parent = safe_error,
         call = NULL,
         .trace = FALSE
       )
     }
   )
-  submitted <- submission$response
-  operation_id <- submission$operation_id
+  submitted <- submission[["response"]]
+  operation_id <- submission[["operation_id"]]
 
   # 3 Poll the retry-safe management status until one documented terminal state ------------------
 
@@ -4260,7 +4260,7 @@ fabric_kql_export <- function(
         operation_id,
         target,
         destination,
-        properties$format,
+        properties[["format"]],
         timeout,
         last
       )
@@ -4279,7 +4279,7 @@ fabric_kql_export <- function(
           operation_id,
           target,
           destination,
-          properties$format,
+          properties[["format"]],
           timeout,
           last,
           parent = error
@@ -4290,18 +4290,18 @@ fabric_kql_export <- function(
           operation_id,
           target,
           destination,
-          properties$format,
+          properties[["format"]],
           last,
           parent = error
         )
       }
     )
-    last <- kusto_export_status(status_response$tables, operation_id)
+    last <- kusto_export_status(status_response[["tables"]], operation_id)
     .fabric_poll_progress_update(
       progress,
-      if (is.null(last)) "Pending" else last$state
+      if (is.null(last)) "Pending" else last[["state"]]
     )
-    if (!is.null(last) && !last$state %in% c("InProgress", "Scheduled")) {
+    if (!is.null(last) && !last[["state"]] %in% c("InProgress", "Scheduled")) {
       break
     }
     elapsed <- as.numeric(difftime(.now(), started, units = "secs"))
@@ -4310,7 +4310,7 @@ fabric_kql_export <- function(
         operation_id,
         target,
         destination,
-        properties$format,
+        properties[["format"]],
         timeout,
         last
       )
@@ -4320,12 +4320,12 @@ fabric_kql_export <- function(
 
   # 4 Retrieve authoritative artifacts only for a successful operation ----------------------------
 
-  if (!identical(last$state, "Completed")) {
+  if (!identical(last[["state"]], "Completed")) {
     kusto_export_failure_error(
       operation_id,
       target,
       destination,
-      properties$format,
+      properties[["format"]],
       last
     )
   }
@@ -4343,7 +4343,7 @@ fabric_kql_export <- function(
         operation_id,
         target,
         destination,
-        properties$format,
+        properties[["format"]],
         last,
         timeout = TRUE,
         parent = error
@@ -4354,7 +4354,7 @@ fabric_kql_export <- function(
         operation_id,
         target,
         destination,
-        properties$format,
+        properties[["format"]],
         last,
         timeout = kusto_condition_inherits(
           error,
@@ -4364,27 +4364,27 @@ fabric_kql_export <- function(
       )
     }
   )
-  artifacts <- kusto_export_artifacts(detail_response$tables)
+  artifacts <- kusto_export_artifacts(detail_response[["tables"]])
   .fabric_poll_progress_done(progress)
   progress <- NULL
   structure(
     list(
       operation_id = operation_id,
-      database = target$database,
-      state = last$state,
-      status = last$status,
-      destination = destination$display,
-      format = properties$format,
+      database = target[["database"]],
+      state = last[["state"]],
+      status = last[["status"]],
+      destination = destination[["display"]],
+      format = properties[["format"]],
       numeric_policy = numeric_policy,
       artifacts = artifacts,
       file_count = nrow(artifacts),
-      records = sum(artifacts$num_records),
-      started_on = last$started_on,
-      last_updated_on = last$last_updated_on,
-      duration = last$duration,
+      records = sum(artifacts[["num_records"]]),
+      started_on = last[["started_on"]],
+      last_updated_on = last[["last_updated_on"]],
+      duration = last[["duration"]],
       submitted_at = started,
       completed_at = .now(),
-      request_id = submitted$request_id
+      request_id = submitted[["request_id"]]
     ),
     class = "fabric_kql_export_result"
   )
@@ -4400,11 +4400,11 @@ print.fabric_kql_export_result <- function(x, ...) {
   .fabric_print(
     "fabric_kql_export_result",
     list(
-      operation = x$operation_id,
-      database = x$database,
-      state = x$state,
-      files = x$file_count,
-      records = format(x$records, scientific = FALSE)
+      operation = x[["operation_id"]],
+      database = x[["database"]],
+      state = x[["state"]],
+      files = x[["file_count"]],
+      records = format(x[["records"]], scientific = FALSE)
     )
   )
   invisible(x)
@@ -4442,8 +4442,8 @@ kusto_export_validate_decimal_schema <- function(
   # multiple result sets without wrapping or otherwise rewriting the query.
   schemas <- tryCatch(
     kusto_execute_query(
-      url = target$url,
-      database = target$database,
+      url = target[["url"]],
+      database = target[["database"]],
       query = query,
       parameters = list(),
       request_properties = list(query_results_apply_getschema = TRUE),
@@ -4494,10 +4494,10 @@ kusto_export_validate_decimal_schema <- function(
     ) {
       schema_error()
     }
-    names <- schema$ColumnName
-    types <- schema$ColumnType
-    storage_types <- schema$DataType
-    ordinals <- schema$ColumnOrdinal
+    names <- schema[["ColumnName"]]
+    types <- schema[["ColumnType"]]
+    storage_types <- schema[["DataType"]]
+    ordinals <- schema[["ColumnOrdinal"]]
     if (
       !is.character(names) ||
         anyNA(names) ||
@@ -4594,16 +4594,16 @@ kusto_export_destination <- function(
       )
     }
     parts <- kusto_storage_connection_parts(destination)
-    parsed <- try(httr2::url_parse(parts$resource), silent = TRUE)
+    parsed <- try(httr2::url_parse(parts[["resource"]]), silent = TRUE)
     onelake <- !inherits(parsed, "try-error") &&
       !inherits(
-        try(onelake_validate_host(parsed$hostname), silent = TRUE),
+        try(onelake_validate_host(parsed[["hostname"]]), silent = TRUE),
         "try-error"
       )
     if (onelake) {
-      target <- onelake_resolve_target(parts$resource)
+      target <- onelake_resolve_target(parts[["resource"]])
       kusto_export_onelake_target(target)
-      suffix <- if (nzchar(parts$suffix)) parts$suffix else ";impersonate"
+      suffix <- if (nzchar(parts[["suffix"]])) parts[["suffix"]] else ";impersonate"
       connection <- paste0(onelake_path_url(target), suffix)
     } else {
       connection <- kusto_export_writable_storage(destination)
@@ -4650,18 +4650,18 @@ kusto_export_writable_storage <- function(value) {
     .fabric_abort("export destination must not exceed 32,768 bytes")
   }
   parts <- kusto_storage_connection_parts(value)
-  parsed <- try(httr2::url_parse(parts$resource), silent = TRUE)
+  parsed <- try(httr2::url_parse(parts[["resource"]]), silent = TRUE)
   if (inherits(parsed, "try-error")) {
     .fabric_abort("export destination is not a valid storage connection")
   }
-  scheme <- tolower(parsed$scheme %||% "")
-  host <- tolower(parsed$hostname %||% "")
-  path <- parsed$path %||% ""
-  no_password <- !nzchar(parsed$password %||% "")
+  scheme <- tolower(parsed[["scheme"]] %||% "")
+  host <- tolower(parsed[["hostname"]] %||% "")
+  path <- parsed[["path"]] %||% ""
+  no_password <- !nzchar(parsed[["password"]] %||% "")
   credentials_valid <- if (identical(scheme, "abfss")) {
-    nzchar(parsed$username %||% "") && no_password
+    nzchar(parsed[["username"]] %||% "") && no_password
   } else {
-    !nzchar(parsed$username %||% "") && no_password
+    !nzchar(parsed[["username"]] %||% "") && no_password
   }
   azure_https <- identical(scheme, "https") &&
     grepl("^[a-z0-9-]+\\.(?:blob|dfs)\\.core\\.windows\\.net$", host)
@@ -4675,7 +4675,7 @@ kusto_export_writable_storage <- function(value) {
     !credentials_valid ||
       !nzchar(host) ||
       ((!nzchar(path) || identical(path, "/")) && !azure_abfss) ||
-      nzchar(parsed$fragment %||% "") ||
+      nzchar(parsed[["fragment"]] %||% "") ||
       !(azure_https || azure_abfss || azure_adl || amazon_s3)
   ) {
     .fabric_abort(
@@ -4711,7 +4711,7 @@ kusto_export_storage_display <- function(value) {
 # Guard direct export against item roots and managed Delta table storage
 kusto_export_onelake_target <- function(target) {
   onelake_require_mutable_path(target, "KQL export")
-  root <- strsplit(target$path, "/", fixed = TRUE)[[1L]][[1L]]
+  root <- strsplit(target[["path"]], "/", fixed = TRUE)[[1L]][[1L]]
   if (!identical(tolower(root), "files")) {
     .fabric_abort("A OneLake KQL export destination must be below Files/")
   }
@@ -4850,7 +4850,7 @@ kusto_export_literal <- function(value, hidden = FALSE) {
 
 # Build the documented async command without retaining it in public results
 kusto_export_command <- function(query, destination, properties) {
-  compressed <- if (isTRUE(properties$compressed)) " compressed" else ""
+  compressed <- if (isTRUE(properties[["compressed"]])) " compressed" else ""
   values <- properties[setdiff(names(properties), c("format", "compressed"))]
   values <- values[!vapply(values, is.null, logical(1))]
   encoded <- vapply(
@@ -4872,7 +4872,7 @@ kusto_export_command <- function(query, destination, properties) {
     ".export async",
     compressed,
     " to ",
-    properties$format,
+    properties[["format"]],
     " (",
     paste(
       vapply(
@@ -4930,7 +4930,7 @@ kusto_execute_management <- function(
   url <- sub(
     "/v2/rest/query$",
     "/v1/rest/mgmt",
-    target$url,
+    target[["url"]],
     ignore.case = TRUE
   )
   properties <- as.character(jsonlite::toJSON(
@@ -4947,7 +4947,7 @@ kusto_execute_management <- function(
       `x-ms-client-request-id` = client_request_id
     ) |>
     httr2::req_body_json(
-      list(db = target$database, csl = command, properties = properties),
+      list(db = target[["database"]], csl = command, properties = properties),
       auto_unbox = TRUE,
       digits = 22,
       null = "null"
@@ -4955,7 +4955,7 @@ kusto_execute_management <- function(
   response <- .httr2_perform(
     request,
     credential = credential,
-    audience = .fabric_audience$kusto,
+    audience = .fabric_audience[["kusto"]],
     idempotent = idempotent,
     deadline = deadline
   )
@@ -4981,18 +4981,18 @@ kusto_execute_management <- function(
 }
 
 kusto_management_tables <- function(payload, error_class) {
-  if (!is.list(payload) || !is.list(payload$Tables)) {
+  if (!is.list(payload) || !is.list(payload[["Tables"]])) {
     .fabric_abort(
       "Kusto management response has no Tables array",
       class = error_class
     )
   }
-  tables <- payload$Tables
+  tables <- payload[["Tables"]]
   lapply(tables, function(table) {
     if (
       !is.list(table) ||
-        !is.list(table$Columns) ||
-        !is.list(table$Rows)
+        !is.list(table[["Columns"]]) ||
+        !is.list(table[["Rows"]])
     ) {
       .fabric_abort(
         "Kusto management response contains a malformed table",
@@ -5158,12 +5158,12 @@ kusto_storage_redact_condition <- function(error) {
   fields <- unclass(error)
   fields[c("message", "call", "trace", "parent", "rlang")] <- NULL
   fields <- kusto_storage_redact_object(fields)
-  fields$message <- kusto_storage_redact_text(conditionMessage(error))
-  fields$call <- NULL
-  if (inherits(error$parent, "condition")) {
-    fields$parent <- kusto_storage_redact_condition(error$parent)
-  } else if (!is.null(error$parent)) {
-    fields$parent <- kusto_storage_redact_object(error$parent)
+  fields[["message"]] <- kusto_storage_redact_text(conditionMessage(error))
+  fields[["call"]] <- NULL
+  if (inherits(error[["parent"]], "condition")) {
+    fields[["parent"]] <- kusto_storage_redact_condition(error[["parent"]])
+  } else if (!is.null(error[["parent"]])) {
+    fields[["parent"]] <- kusto_storage_redact_object(error[["parent"]])
   }
   structure(fields, class = class(error))
 }
@@ -5219,8 +5219,8 @@ kusto_export_tracking_error <- function(
       "fabric_kql_export_error"
     ),
     operation_id = operation_id,
-    database = target$database,
-    destination = destination$display,
+    database = target[["database"]],
+    destination = destination[["display"]],
     format = format,
     last_status = status,
     parent = parent
@@ -5240,14 +5240,14 @@ kusto_export_failure_error <- function(
       "KQL export ",
       operation_id,
       " finished with state ",
-      status$state,
+      status[["state"]],
       ". Files already written may be incomplete and were not returned as a ",
       "successful export."
     ),
     class = c("fabric_kql_export_failure", "fabric_kql_export_error"),
     operation_id = operation_id,
-    database = target$database,
-    destination = destination$display,
+    database = target[["database"]],
+    destination = destination[["display"]],
     format = format,
     last_status = status
   )
@@ -5274,8 +5274,8 @@ kusto_export_timeout_error <- function(
     ),
     class = c("fabric_kql_export_timeout", "fabric_kql_export_error"),
     operation_id = operation_id,
-    database = target$database,
-    destination = destination$display,
+    database = target[["database"]],
+    destination = destination[["display"]],
     format = format,
     last_status = status,
     parent = parent
@@ -5325,8 +5325,8 @@ kusto_export_details_error <- function(
     class = classes,
     operation_completed = TRUE,
     operation_id = operation_id,
-    database = target$database,
-    destination = destination$display,
+    database = target[["database"]],
+    destination = destination[["display"]],
     format = format,
     last_status = status,
     parent = parent

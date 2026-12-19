@@ -115,9 +115,9 @@ fabric_warehouse_tables <- function(
   )
 
   .fabric_onelake_table_inventory(
-    workspace_id = target$workspace_id,
-    item_id = target$item_id,
-    catalog_aliases = .fabric_onelake_catalog_aliases(target$record, "Warehouse"),
+    workspace_id = target[["workspace_id"]],
+    item_id = target[["item_id"]],
+    catalog_aliases = .fabric_onelake_catalog_aliases(target[["record"]], "Warehouse"),
     schema = schema,
     detail = detail,
     page_size = page_size,
@@ -224,8 +224,8 @@ fabric_warehouse_read_table <- function(
   sql_token = NULL
 ) {
   reference <- fabric_table_reference(table, if (!missing(schema)) schema)
-  table <- reference$name
-  schema <- reference$schema %||% schema
+  table <- reference[["name"]]
+  schema <- reference[["schema"]] %||% schema
 
   result <- match.arg(result)
   backend <- match.arg(backend)
@@ -296,13 +296,13 @@ fabric_warehouse_read_table <- function(
     argument = "warehouse"
   )
   origin <- .fabric_onelake_table_owner(reference)
-  if (!is.null(origin$sql)) {
-    destination$sql <- .fabric_sql_item_target(destination$record)$sql
+  if (!is.null(origin[["sql"]])) {
+    destination[["sql"]] <- .fabric_sql_item_target(destination[["record"]])[["sql"]]
   }
   .fabric_onelake_table_storage(origin, destination)
 
   fabric_sql_query(
-    server = destination$record,
+    server = destination[["record"]],
     sql = sql,
     result = result,
     target_type = "warehouse",
@@ -504,7 +504,7 @@ fabric_warehouse_write_table <- function(
   .fabric_warehouse_nonempty(compression, "compression")
   staging_root <- .fabric_warehouse_files_path(staging_root, "staging_root")
   prepared <- .fabric_warehouse_prepare_data(data)
-  .fabric_warehouse_column_names(prepared$names)
+  .fabric_warehouse_column_names(prepared[["names"]])
 
   parquet_directory <- tempfile("fabricqueryr-warehouse-")
   dir.create(parquet_directory)
@@ -560,7 +560,7 @@ fabric_warehouse_write_table <- function(
   )
   stage_workspace <- staging_workspace %||%
     fabric_item_workspace_id(fabric_as_record(staging_lakehouse)) %||%
-    destination$workspace_id
+    destination[["workspace_id"]]
   stage <- .fabric_warehouse_resolve_item(
     staging_lakehouse,
     stage_workspace,
@@ -577,10 +577,10 @@ fabric_warehouse_write_table <- function(
     .fabric_warehouse_staging_id(),
     sep = "/"
   )
-  storage_targets <- lapply(basename(serialized$paths), function(name) {
+  storage_targets <- lapply(basename(serialized[["paths"]]), function(name) {
     onelake_resolve_target(
-      stage$workspace_record %||% stage$workspace_id,
-      stage$record %||% stage$item_id,
+      stage[["workspace_record"]] %||% stage[["workspace_id"]],
+      stage[["record"]] %||% stage[["item_id"]],
       paste(staging_path, name, sep = "/"),
       dfs_base = if (dfs_base_supplied) dfs_base else NULL
     )
@@ -596,7 +596,7 @@ fabric_warehouse_write_table <- function(
       onelake_upload_target(
         storage_targets[[index]],
         storage_credential,
-        source = serialized$paths[[index]],
+        source = serialized[["paths"]][[index]],
         overwrite = FALSE,
         if_match = NULL,
         chunk_size = getOption(
@@ -623,7 +623,7 @@ fabric_warehouse_write_table <- function(
 
   connection <- tryCatch(
     .fabric_warehouse_connect(
-      destination$record,
+      destination[["record"]],
       backend = backend,
       token = sql_credential,
       read_only = FALSE,
@@ -654,12 +654,12 @@ fabric_warehouse_write_table <- function(
   )
   copy_sql <- .fabric_warehouse_copy_sql(
     table_sql,
-    prepared$names,
+    prepared[["names"]],
     storage_target
   )
   ctas_sql <- .fabric_warehouse_ctas_sql(
     table_sql,
-    prepared$names,
+    prepared[["names"]],
     storage_target
   )
   transaction_open <- FALSE
@@ -689,8 +689,8 @@ fabric_warehouse_write_table <- function(
         connection,
         schema,
         table,
-        prepared$names,
-        prepared$input_schema %||% prepared$schema
+        prepared[["names"]],
+        prepared[["input_schema"]] %||% prepared[["schema"]]
       ),
       error = function(error) {
         .fabric_warehouse_write_abort(
@@ -787,8 +787,8 @@ fabric_warehouse_write_table <- function(
   }
   structure(
     list(
-      workspace_id = destination$workspace_id,
-      warehouse_id = destination$item_id,
+      workspace_id = destination[["workspace_id"]],
+      warehouse_id = destination[["item_id"]],
       schema = schema,
       table = table,
       mode = mode,
@@ -797,12 +797,12 @@ fabric_warehouse_write_table <- function(
       table_recreated = identical(mode, "Overwrite") &&
         identical(overwrite_method, "Drop") &&
         table_exists,
-      rows = serialized$rows,
-      bytes = serialized$total_bytes,
-      file_count = serialized$file_count,
+      rows = serialized[["rows"]],
+      bytes = serialized[["total_bytes"]],
+      file_count = serialized[["file_count"]],
       files = vapply(storage_targets, `[[`, character(1), "path"),
-      staging_workspace_id = stage$workspace_id,
-      staging_lakehouse_id = stage$item_id,
+      staging_workspace_id = stage[["workspace_id"]],
+      staging_lakehouse_id = stage[["item_id"]],
       staging_path = staging_path,
       staging_retained = staging_retained,
       rows_affected = as.numeric(affected)
@@ -864,7 +864,7 @@ fabric_warehouse_write_table <- function(
       api_base,
       use_workspace_endpoint = !api_base_supplied
     )
-    workspace_record <- resolved$raw
+    workspace_record <- resolved[["raw"]]
   }
   supplied_workspace_id <- fabric_workspace_record_id(workspace_record)
   if (
@@ -920,7 +920,7 @@ fabric_warehouse_write_table <- function(
       )
     }
     args <- list(
-      workspace = if (!is.null(workspace_record$id)) {
+      workspace = if (!is.null(workspace_record[["id"]])) {
         workspace_record
       } else {
         workspace_value
@@ -930,7 +930,7 @@ fabric_warehouse_write_table <- function(
       token = credential
     )
     if (isTRUE(api_base_supplied)) {
-      args$api_base <- api_base
+      args[["api_base"]] <- api_base
     }
     record <- do.call(fabric_item, args)
   }
@@ -1006,10 +1006,10 @@ fabric_warehouse_write_table <- function(
 # SQL engine authenticates to this public OneLake origin as the SQL identity
 .fabric_warehouse_source_url <- function(target) {
   folder <- target
-  folder$path <- dirname(target$path)
+  folder[["path"]] <- dirname(target[["path"]])
   # Fabric's Warehouse contract requires the canonical OneLake origin even
   # when the client upload itself uses a workspace-private DFS endpoint
-  folder$dfs_base <- "https://onelake.dfs.fabric.microsoft.com"
+  folder[["dfs_base"]] <- "https://onelake.dfs.fabric.microsoft.com"
   paste0(onelake_path_url(folder), "/*.parquet")
 }
 
@@ -1044,32 +1044,33 @@ fabric_warehouse_write_table <- function(
       )
     }
   )
+  source_fields <- .fabric_arrow_member(prepared[["schema"]], "fields")
+  metadata <- .fabric_arrow_member(prepared[["schema"]], "metadata")
   dictionaries <- vapply(
-    prepared$schema$fields,
-    \(field) inherits(field$type, "DictionaryType"),
+    source_fields,
+    \(field) inherits(field[["type"]], "DictionaryType"),
     logical(1)
   )
-  fields <- lapply(prepared$schema$fields, function(field) {
-    .fabric_arrow_field_type(field, .fabric_warehouse_value_type(field$type))
+  fields <- lapply(source_fields, function(field) {
+    .fabric_arrow_field_type(field, .fabric_warehouse_value_type(field[["type"]]))
   })
   # Serialization normalizes timestamp storage to microseconds; validation
   # must retain the input's actual precision so millisecond data can still be
   # loaded losslessly into datetime2(3).
-  prepared$input_schema <- do.call(arrow::schema, fields)$WithMetadata(
-    prepared$schema$metadata
-  )
+  input_schema <- do.call(arrow::schema, fields)
+  prepared[["input_schema"]] <- .fabric_arrow_member(input_schema, "WithMetadata")(metadata)
   for (field in fields) {
-    type <- field$type
+    type <- field[["type"]]
     unsupported <- inherits(type, c("DurationType", "IntervalType")) ||
-      (inherits(type, "Time64") && type$unit() == arrow::TimeUnit$NANO) ||
-      (inherits(type, "DecimalType") && type$precision() > 38L)
+      (inherits(type, "Time64") && type[["unit"]]() == arrow::TimeUnit[["NANO"]]) ||
+      (inherits(type, "DecimalType") && type[["precision"]]() > 38L)
     if (unsupported) {
       .fabric_abort(
         paste0(
           "Warehouse column `",
-          field$name,
+          field[["name"]],
           "` has unsupported Arrow type ",
-          type$ToString(),
+          type[["ToString"]](),
           ". Explicitly cast it to a supported type before writing."
         ),
         class = c("fabric_warehouse_arrow_error", "fabric_warehouse_error")
@@ -1079,14 +1080,14 @@ fabric_warehouse_write_table <- function(
   unsigned_bytes <- vapply(
     fields,
     function(field) {
-      identical(field$type$ToString(), "uint8")
+      identical(field[["type"]][["ToString"]](), "uint8")
     },
     logical(1)
   )
   timestamps <- vapply(
     fields,
     function(field) {
-      inherits(field$type, "Timestamp")
+      inherits(field[["type"]], "Timestamp")
     },
     logical(1)
   )
@@ -1094,11 +1095,11 @@ fabric_warehouse_write_table <- function(
     return(prepared)
   }
   for (field in fields[timestamps]) {
-    if (field$type$unit() == arrow::TimeUnit$NANO) {
+    if (field[["type"]][["unit"]]() == arrow::TimeUnit[["NANO"]]) {
       .fabric_abort(
         paste0(
           "Warehouse timestamp column `",
-          field$name,
+          field[["name"]],
           "` uses unsupported nanosecond precision. ",
           "Explicitly cast it to a microsecond timestamp before writing."
         ),
@@ -1113,10 +1114,10 @@ fabric_warehouse_write_table <- function(
     .fabric_arrow_field_type(field, arrow::int16())
   })
   schema <- do.call(arrow::schema, fields)
-  prepared$schema <- schema$WithMetadata(prepared$schema$metadata)
-  prepared$reader <- .fabric_warehouse_timestamp_reader(
-    prepared$reader,
-    prepared$schema
+  prepared[["schema"]] <- .fabric_arrow_member(schema, "WithMetadata")(metadata)
+  prepared[["reader"]] <- .fabric_warehouse_timestamp_reader(
+    prepared[["reader"]],
+    prepared[["schema"]]
   )
   prepared
 }
@@ -1124,7 +1125,7 @@ fabric_warehouse_write_table <- function(
 # Dictionary encoding does not change a column's logical SQL value type.
 .fabric_warehouse_value_type <- function(type) {
   while (inherits(type, "DictionaryType")) {
-    type <- type$value_type
+    type <- type[["value_type"]]
   }
   type
 }
@@ -1134,8 +1135,8 @@ fabric_warehouse_write_table <- function(
   force(reader)
   force(schema)
   list(read_next_batch = function() {
-    batch <- reader$read_next_batch()
-    if (is.null(batch)) NULL else batch$cast(schema)
+    batch <- reader[["read_next_batch"]]()
+    if (is.null(batch)) NULL else .fabric_arrow_member(batch, "cast")(schema)
   })
 }
 
@@ -1260,7 +1261,7 @@ fabric_warehouse_write_table <- function(
   isTRUE(tryCatch(
     {
       directory <- target
-      directory$path <- dirname(target$path)
+      directory[["path"]] <- dirname(target[["path"]])
       onelake_delete_target(
         directory,
         credential,
@@ -1384,19 +1385,20 @@ fabric_warehouse_write_table <- function(
       class = c("fabric_warehouse_column_error", "fabric_warehouse_error")
     )
   }
-  for (field in source_schema$fields) {
-    type <- .fabric_warehouse_value_type(field$type)
+  if (is.null(source_schema)) return(invisible(destination))
+  for (field in .fabric_arrow_member(source_schema, "fields")) {
+    type <- .fabric_warehouse_value_type(field[["type"]])
     decimal <- inherits(type, "DecimalType")
     timestamp <- inherits(type, "Timestamp")
     time <- inherits(type, c("Time32Type", "Time64Type", "Time32", "Time64"))
     numeric <- grepl(
       "^(u?int(8|16|32|64)|halffloat|float|double)$",
-      type$ToString()
+      type[["ToString"]]()
     )
     if (!decimal && !timestamp && !time && !numeric) {
       next
     }
-    metadata <- value[match(field$name, destination), , drop = FALSE]
+    metadata <- value[match(field[["name"]], destination), , drop = FALSE]
     required <- c("type_name", "precision", "scale")
     if (!all(required %in% names(metadata)) || anyNA(metadata[required])) {
       .fabric_abort(
@@ -1404,26 +1406,26 @@ fabric_warehouse_write_table <- function(
         class = c("fabric_warehouse_column_error", "fabric_warehouse_error")
       )
     }
-    target <- tolower(metadata$type_name)
+    target <- tolower(metadata[["type_name"]])
     safe <- if (numeric) {
       .fabric_warehouse_numeric_destination_safe(type, metadata)
     } else if (decimal) {
       target %in%
         c("decimal", "numeric") &&
-        metadata$scale >= type$scale() &&
-        metadata$precision - metadata$scale >= type$precision() - type$scale()
+        metadata[["scale"]] >= type[["scale"]]() &&
+        metadata[["precision"]] - metadata[["scale"]] >= type[["precision"]]() - type[["scale"]]()
     } else {
-      scale <- c(0L, 3L, 6L, 9L)[type$unit() + 1L]
+      scale <- c(0L, 3L, 6L, 9L)[type[["unit"]]() + 1L]
       target == (if (timestamp) "datetime2" else "time") &&
-        metadata$scale >= scale
+        metadata[["scale"]] >= scale
     }
     if (!isTRUE(safe)) {
       .fabric_abort(
         paste0(
           "Destination column `",
-          field$name,
+          field[["name"]],
           "` would narrow or change Arrow ",
-          type$ToString(),
+          type[["ToString"]](),
           "; explicitly cast the input to the intended destination type"
         ),
         class = c("fabric_warehouse_column_error", "fabric_warehouse_error")
@@ -1434,23 +1436,23 @@ fabric_warehouse_write_table <- function(
 }
 
 .fabric_warehouse_numeric_destination_safe <- function(type, metadata) {
-  target <- tolower(metadata$type_name)
+  target <- tolower(metadata[["type_name"]])
   floating_precision <- switch(
     target,
     real = 24L,
-    float = metadata$precision,
+    float = metadata[["precision"]],
     0L
   )
-  if (type$ToString() %in% c("halffloat", "float", "double")) {
+  if (type[["ToString"]]() %in% c("halffloat", "float", "double")) {
     source_precision <- switch(
-      type$ToString(),
+      type[["ToString"]](),
       halffloat = 11L,
       float = 24L,
       double = 53L
     )
     return(!is.null(source_precision) && floating_precision >= source_precision)
   }
-  source <- type$ToString()
+  source <- type[["ToString"]]()
   unsigned <- startsWith(source, "uint")
   bits <- as.integer(sub("^u?int", "", source))
   if (floating_precision > 0L) {
@@ -1458,7 +1460,7 @@ fabric_warehouse_write_table <- function(
   }
   if (target %in% c("decimal", "numeric")) {
     digits <- ceiling((bits - as.integer(!unsigned)) * log10(2))
-    return(metadata$precision - metadata$scale >= digits)
+    return(metadata[["precision"]] - metadata[["scale"]] >= digits)
   }
   target_bits <- switch(
     target,

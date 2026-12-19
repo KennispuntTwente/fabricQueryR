@@ -117,8 +117,8 @@ fabric_onelake_table_exists <- function(
     reference,
     default_schema = fabric_default_schema(item_record)
   )
-  .fabric_onelake_table_identifier(table_target$schema, "schema")
-  .fabric_onelake_table_identifier(table_target$table, "table")
+  .fabric_onelake_table_identifier(table_target[["schema"]], "schema")
+  .fabric_onelake_table_identifier(table_target[["table"]], "table")
   context <- .fabric_onelake_exists_context(
     item = item,
     workspace = workspace,
@@ -136,8 +136,8 @@ fabric_onelake_table_exists <- function(
   .fabric_onelake_table_storage(.fabric_onelake_table_owner(reference), context)
   .fabric_onelake_exists(
     context,
-    schema = table_target$schema,
-    table = table_target$table
+    schema = table_target[["schema"]],
+    table = table_target[["table"]]
   )
 }
 
@@ -180,14 +180,14 @@ fabric_onelake_table_exists <- function(
   context <- list(
     record = fabric_as_record(item),
     catalog_aliases = .fabric_onelake_catalog_aliases(item, item_type),
-    workspace_id = target$workspace_id,
-    item_id = target$item_id,
+    workspace_id = target[["workspace_id"]],
+    item_id = target[["item_id"]],
     protocol = protocol,
     protocol_base = protocol_base,
     credential = storage_credential
   )
   if (identical(protocol, "iceberg")) {
-    context$iceberg_prefix <- .fabric_onelake_iceberg_prefix(context)
+    context[["iceberg_prefix"]] <- .fabric_onelake_iceberg_prefix(context)
   }
   context
 }
@@ -199,17 +199,17 @@ fabric_onelake_table_exists <- function(
   path <- if (inherits(parsed, "try-error")) {
     ""
   } else {
-    tolower(sub("/+$", "", parsed$path %||% ""))
+    tolower(sub("/+$", "", parsed[["path"]] %||% ""))
   }
   clean <- !inherits(parsed, "try-error") &&
-    identical(tolower(parsed$scheme %||% ""), "https") &&
-    nzchar(parsed$hostname %||% "") &&
-    !nzchar(parsed$username %||% "") &&
-    !nzchar(parsed$password %||% "") &&
-    (parsed$port %||% "") %in% c("", "443") &&
+    identical(tolower(parsed[["scheme"]] %||% ""), "https") &&
+    nzchar(parsed[["hostname"]] %||% "") &&
+    !nzchar(parsed[["username"]] %||% "") &&
+    !nzchar(parsed[["password"]] %||% "") &&
+    (parsed[["port"]] %||% "") %in% c("", "443") &&
     path %in% c("", paste0("/", protocol)) &&
-    length(parsed$query %||% list()) == 0L &&
-    !nzchar(parsed$fragment %||% "")
+    length(parsed[["query"]] %||% list()) == 0L &&
+    !nzchar(parsed[["fragment"]] %||% "")
   if (!clean) {
     .fabric_abort(
       paste0(
@@ -233,30 +233,30 @@ fabric_onelake_table_exists <- function(
 
 .fabric_onelake_iceberg_prefix <- function(context) {
   request <- httr2::req_url_query(
-    httr2::request(paste0(context$protocol_base, "/v1/config")),
+    httr2::request(paste0(context[["protocol_base"]], "/v1/config")),
     warehouse = paste(
-      context$workspace_id,
-      context$item_id,
+      context[["workspace_id"]],
+      context[["item_id"]],
       sep = "/"
     )
   )
   config <- .httr2_json(
     request,
     simplifyVector = FALSE,
-    credential = context$credential,
-    audience = .fabric_audience$storage
+    credential = context[["credential"]],
+    audience = .fabric_audience[["storage"]]
   )
   prefix_positions <- if (
     is.list(config) &&
-      is.list(config$overrides) &&
-      !is.null(names(config$overrides))
+      is.list(config[["overrides"]]) &&
+      !is.null(names(config[["overrides"]]))
   ) {
-    which(names(config$overrides) == "prefix")
+    which(names(config[["overrides"]]) == "prefix")
   } else {
     integer()
   }
   prefix <- if (length(prefix_positions) == 1L) {
-    config$overrides[[prefix_positions]]
+    config[["overrides"]][[prefix_positions]]
   } else {
     NULL
   }
@@ -295,32 +295,32 @@ fabric_onelake_table_exists <- function(
 }
 
 .fabric_onelake_exists <- function(context, schema, table = NULL) {
-  if (identical(context$protocol, "delta")) {
+  if (identical(context[["protocol"]], "delta")) {
     return(.fabric_onelake_delta_exists(context, schema, table))
   }
   url <- .fabric_onelake_iceberg_exists_url(context, schema, table)
-  .fabric_onelake_exists_request(url, context$credential)
+  .fabric_onelake_exists_request(url, context[["credential"]])
 }
 
 .fabric_onelake_delta_exists <- function(context, schema, table = NULL) {
   collection <- if (is.null(table)) "schemas" else "tables"
-  query <- list(catalog_name = context$item_id)
+  query <- list(catalog_name = context[["item_id"]])
   if (!is.null(table)) {
-    query$schema_name <- schema
+    query[["schema_name"]] <- schema
   }
   records <- tryCatch(
     .fabric_onelake_table_pages(
       paste0(
-        context$protocol_base,
+        context[["protocol_base"]],
         "/",
-        onelake_encode_path(context$workspace_id, context$item_id),
+        onelake_encode_path(context[["workspace_id"]], context[["item_id"]]),
         "/api/2.1/unity-catalog/",
         collection
       ),
       field = collection,
       query = query,
-      catalog_aliases = context$catalog_aliases,
-      credential = context$credential,
+      catalog_aliases = context[["catalog_aliases"]],
+      credential = context[["credential"]],
       page_size = NULL,
       error_class = c(
         "fabric_onelake_table_protocol_error",
@@ -330,8 +330,8 @@ fabric_onelake_table_exists <- function(
     error = function(error) {
       if (
         !is.null(table) &&
-          identical(error$status, 404L) &&
-          identical(error$error_code, "PathNotFound") &&
+          identical(error[["status"]], 404L) &&
+          identical(error[["error_code"]], "PathNotFound") &&
           !.fabric_onelake_delta_exists(context, schema)
       ) {
         return(list())
@@ -342,7 +342,7 @@ fabric_onelake_table_exists <- function(
   names <- vapply(
     records,
     function(record) {
-      value <- if (is.list(record)) record$name else NULL
+      value <- if (is.list(record)) record[["name"]] else NULL
       if (
         !is.character(value) ||
           length(value) != 1L ||
@@ -370,9 +370,9 @@ fabric_onelake_table_exists <- function(
 
 .fabric_onelake_iceberg_exists_url <- function(context, schema, table = NULL) {
   url <- paste0(
-    context$protocol_base,
+    context[["protocol_base"]],
     "/v1/",
-    context$iceberg_prefix,
+    context[["iceberg_prefix"]],
     "/namespaces/",
     onelake_encode_path(schema)
   )
@@ -386,7 +386,7 @@ fabric_onelake_table_exists <- function(
   response <- .httr2_perform(
     httr2::request(url),
     credential = credential,
-    audience = .fabric_audience$storage,
+    audience = .fabric_audience[["storage"]],
     idempotent = TRUE,
     accepted_status = 404L
   )

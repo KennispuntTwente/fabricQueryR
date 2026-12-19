@@ -390,7 +390,7 @@ fabric_onelake_read_file <- function(
           na = na,
           col_types = col_types,
           skip_empty_rows = FALSE,
-          parse_options = arrow::CsvParseOptions$create(
+          parse_options = arrow::CsvParseOptions[["create"]](
             newlines_in_values = TRUE,
             ignore_empty_lines = FALSE
           )
@@ -479,7 +479,7 @@ fabric_onelake_write_file <- function(
   }
   .fabric_onelake_require_arrow()
   prepared <- .fabric_parquet_prepare_data(data, "fabric_onelake_write_file()")
-  .fabric_parquet_column_names(prepared$names)
+  .fabric_parquet_column_names(prepared[["names"]])
 
   local_path <- tempfile(
     "fabricqueryr-onelake-object-",
@@ -518,9 +518,9 @@ fabric_onelake_write_file <- function(
     allow_managed_tables = allow_managed_tables,
     chunk_size = chunk_size
   )
-  metadata$format <- format
-  metadata$rows <- serialized$rows
-  metadata$columns <- list(serialized$names)
+  metadata[["format"]] <- format
+  metadata[["rows"]] <- serialized[["rows"]]
+  metadata[["columns"]] <- list(serialized[["names"]])
   class(metadata) <- unique(c(
     "fabric_onelake_file_write_result",
     class(metadata)
@@ -959,7 +959,7 @@ onelake_resolve_target <- function(
 # Read a workspace-specific DFS endpoint from `record`. Returns URL text or
 # `NULL` so target resolution can fall back to the public OneLake endpoint
 onelake_record_dfs_endpoint <- function(record) {
-  if (inherits(record, "FabricRecord")) record <- record$as_list()
+  if (inherits(record, "FabricRecord")) record <- record[["as_list"]]()
   fields <- c("workspaceOneLakeDfsEndpoint", "oneLakeDfsEndpoint", "dfsEndpoint", "dfs_endpoint")
   containers <- c("oneLakeEndpoints", "one_lake_endpoints", "workspaceOneLakeEndpoints")
   candidates <- list()
@@ -986,27 +986,27 @@ onelake_parse_uri <- function(uri) {
   # Check URI structure now so later code can rely on safe input
 
   parsed <- httr2::url_parse(uri)
-  scheme <- tolower(parsed$scheme %||% "")
+  scheme <- tolower(parsed[["scheme"]] %||% "")
   if (!scheme %in% c("https", "abfs", "abfss")) {
     .fabric_abort("OneLake paths must use HTTPS, ABFS, or ABFSS")
   }
-  onelake_validate_host(parsed$hostname)
+  onelake_validate_host(parsed[["hostname"]])
   if (
     scheme == "https" &&
-      (nzchar(parsed$username %||% "") || nzchar(parsed$password %||% ""))
+      (nzchar(parsed[["username"]] %||% "") || nzchar(parsed[["password"]] %||% ""))
   ) {
     .fabric_abort("A OneLake HTTPS path must not include user information")
   }
 
-  if (scheme != "https" && nzchar(parsed$password %||% "")) {
+  if (scheme != "https" && nzchar(parsed[["password"]] %||% "")) {
     .fabric_abort("An ABFS path must not include a password")
   }
   default_port <- if (scheme == "abfs") "80" else "443"
-  if (!is.null(parsed$port) && !identical(parsed$port, default_port)) {
+  if (!is.null(parsed[["port"]]) && !identical(parsed[["port"]], default_port)) {
     .fabric_abort("A OneLake path must use its default port")
   }
 
-  if (!is.null(parsed$query) || !is.null(parsed$fragment)) {
+  if (!is.null(parsed[["query"]]) || !is.null(parsed[["fragment"]])) {
     .fabric_abort(
       "A OneLake path must not contain a query string or fragment"
     )
@@ -1017,8 +1017,8 @@ onelake_parse_uri <- function(uri) {
   # Read workspace, item, and path once so later checks use a consistent view
 
   if (scheme == "https") {
-    pieces <- strsplit(sub("^/+", "", parsed$path), "/", fixed = TRUE)[[1L]]
-    host_workspace <- onelake_workspace_host_guid(parsed$hostname)
+    pieces <- strsplit(sub("^/+", "", parsed[["path"]]), "/", fixed = TRUE)[[1L]]
+    host_workspace <- onelake_workspace_host_guid(parsed[["hostname"]])
     if (!is.null(host_workspace)) {
       if (!length(pieces) || !nzchar(pieces[[1L]])) {
         .fabric_abort(
@@ -1053,8 +1053,8 @@ onelake_parse_uri <- function(uri) {
       path <- paste(utils::tail(pieces, -2L), collapse = "/")
     }
   } else {
-    workspace <- parsed$username
-    pieces <- strsplit(sub("^/+", "", parsed$path), "/", fixed = TRUE)[[1L]]
+    workspace <- parsed[["username"]]
+    pieces <- strsplit(sub("^/+", "", parsed[["path"]]), "/", fixed = TRUE)[[1L]]
     if (is.null(workspace) || !nzchar(workspace) || !length(pieces)) {
       .fabric_abort("An ABFS path must include workspace and item")
     }
@@ -1089,7 +1089,7 @@ onelake_parse_uri <- function(uri) {
         sub(
           "\\.blob\\.fabric\\.microsoft\\.com$",
           ".dfs.fabric.microsoft.com",
-          tolower(parsed$hostname)
+          tolower(parsed[["hostname"]])
         )
       ),
       workspace = workspace,
@@ -1182,40 +1182,40 @@ onelake_segment <- function(value, name) {
 onelake_validate_endpoint <- function(endpoint) {
   onelake_scalar(endpoint, "dfs_base")
   parsed <- httr2::url_parse(endpoint)
-  if (!identical(tolower(parsed$scheme %||% ""), "https")) {
+  if (!identical(tolower(parsed[["scheme"]] %||% ""), "https")) {
     .fabric_abort("dfs_base must use HTTPS")
   }
 
   if (
-    nzchar(parsed$username %||% "") ||
-      nzchar(parsed$password %||% "")
+    nzchar(parsed[["username"]] %||% "") ||
+      nzchar(parsed[["password"]] %||% "")
   ) {
     .fabric_abort("dfs_base must not include user information")
   }
-  onelake_validate_host(parsed$hostname)
-  if (!is.null(parsed$port) && !identical(parsed$port, "443")) {
+  onelake_validate_host(parsed[["hostname"]])
+  if (!is.null(parsed[["port"]]) && !identical(parsed[["port"]], "443")) {
     .fabric_abort("dfs_base must use the default HTTPS port (443)")
   }
 
   if (
-    !identical(parsed$path %||% "", "") &&
-      !identical(parsed$path %||% "", "/")
+    !identical(parsed[["path"]] %||% "", "") &&
+      !identical(parsed[["path"]] %||% "", "/")
   ) {
     .fabric_abort("dfs_base must not include a path")
   }
 
-  if (!is.null(parsed$query) || !is.null(parsed$fragment)) {
+  if (!is.null(parsed[["query"]]) || !is.null(parsed[["fragment"]])) {
     .fabric_abort("dfs_base must not include a query string or fragment")
   }
   host <- sub(
     "\\.blob\\.fabric\\.microsoft\\.com$",
     ".dfs.fabric.microsoft.com",
-    tolower(parsed$hostname)
+    tolower(parsed[["hostname"]])
   )
   paste0(
     "https://",
     host,
-    if (is.null(parsed$port)) "" else paste0(":", parsed$port)
+    if (is.null(parsed[["port"]])) "" else paste0(":", parsed[["port"]])
   )
 }
 
@@ -1258,7 +1258,7 @@ onelake_normalize_path <- function(path, allow_empty = FALSE) {
 # Require `target` to point below the item root for `operation`. Returns the
 # target invisibly before file-specific work begins
 onelake_require_file_path <- function(target, operation) {
-  if (!nzchar(target$path)) {
+  if (!nzchar(target[["path"]])) {
     .fabric_abort(
       cli::format_inline("{operation} requires a path below the item")
     )
@@ -1281,7 +1281,7 @@ onelake_require_mutable_path <- function(
     .fabric_abort("allow_managed_tables must be TRUE or FALSE")
   }
   onelake_require_file_path(target, operation)
-  pieces <- strsplit(target$path, "/", fixed = TRUE)[[1L]]
+  pieces <- strsplit(target[["path"]], "/", fixed = TRUE)[[1L]]
   if (length(pieces) < 2L) {
     .fabric_abort(paste0(
       operation,
@@ -1324,12 +1324,12 @@ onelake_encode_path <- function(...) {
 # Build the full DFS URL for `target`. Returns encoded HTTPS text used by all
 # OneLake requests
 onelake_path_url <- function(target) {
-  values <- c(target$workspace, target$item)
-  prefix <- paste0(target$dfs_base, "/", onelake_encode_path(values))
-  if (!nzchar(target$path)) {
+  values <- c(target[["workspace"]], target[["item"]])
+  prefix <- paste0(target[["dfs_base"]], "/", onelake_encode_path(values))
+  if (!nzchar(target[["path"]])) {
     return(prefix)
   }
-  encoded_path <- target$.encoded_path %||% onelake_encode_path(target$path)
+  encoded_path <- target[[".encoded_path"]] %||% onelake_encode_path(target[["path"]])
   paste0(prefix, "/", encoded_path)
 }
 
@@ -1431,7 +1431,7 @@ onelake_list_target <- function(
   }
 
   directory <- paste(
-    c(target$item, if (nzchar(target$path)) target$path),
+    c(target[["item"]], if (nzchar(target[["path"]])) target[["path"]]),
     collapse = "/"
   )
   continuation <- NULL
@@ -1451,9 +1451,9 @@ onelake_list_target <- function(
   seen_urls <- character()
   repeat {
     workspace_url <- paste0(
-      target$dfs_base,
+      target[["dfs_base"]],
       "/",
-      onelake_encode_path(target$workspace)
+      onelake_encode_path(target[["workspace"]])
     )
     req <- onelake_request(workspace_url)
     query <- list(
@@ -1465,28 +1465,28 @@ onelake_list_target <- function(
     )
 
     if (!is.null(begin_from)) {
-      query$beginFrom <- begin_from
+      query[["beginFrom"]] <- begin_from
     }
 
     if (!is.null(continuation)) {
-      query$continuation <- continuation
+      query[["continuation"]] <- continuation
     }
     req <- do.call(httr2::req_url_query, query)
     page_number <- page_number + 1L
     seen_urls <- .httr2_pagination_guard(
-      req$url,
+      req[["url"]],
       seen_urls,
       page_number,
-      max_pages = limits$max_pages,
-      deadline = limits$deadline,
+      max_pages = limits[["max_pages"]],
+      deadline = limits[["deadline"]],
       .now = .now,
       error_class = c("fabric_onelake_pagination_error", "fabric_onelake_error")
     )
     response <- .httr2_perform(
       req,
       credential = credential,
-      audience = .fabric_audience$storage,
-      deadline = limits$deadline,
+      audience = .fabric_audience[["storage"]],
+      deadline = limits[["deadline"]],
       .now = .now
     )
     body <- tryCatch(
@@ -1600,17 +1600,17 @@ onelake_list_tibble <- function(records, target) {
 
   rows <- lapply(seq_along(records), function(index) {
     record <- onelake_list_record(records[[index]], target, index)
-    relative <- onelake_item_relative_path(record$name, target$item)
+    relative <- onelake_item_relative_path(record[["name"]], target[["item"]])
     data.frame(
       path = relative,
       name = if (nzchar(relative)) basename(relative) else "",
-      is_directory = record$is_directory,
-      content_length = record$content_length,
-      etag = record$etag,
-      last_modified = record$last_modified,
-      owner = record$owner,
-      group = record$group,
-      permissions = record$permissions,
+      is_directory = record[["is_directory"]],
+      content_length = record[["content_length"]],
+      etag = record[["etag"]],
+      last_modified = record[["last_modified"]],
+      owner = record[["owner"]],
+      group = record[["group"]],
+      permissions = record[["permissions"]],
       stringsAsFactors = FALSE
     )
   })
@@ -1648,7 +1648,7 @@ onelake_list_record <- function(record, target, index) {
       record_number = index
     )
   }
-  full_path <- record$name
+  full_path <- record[["name"]]
   if (
     !is.character(full_path) ||
       length(full_path) != 1L ||
@@ -1662,8 +1662,8 @@ onelake_list_record <- function(record, target, index) {
     )
   }
   safe_path <- try(onelake_normalize_path(full_path), silent = TRUE)
-  relative <- onelake_item_relative_path(full_path, target$item)
-  requested <- target$path
+  relative <- onelake_item_relative_path(full_path, target[["item"]])
+  requested <- target[["path"]]
   within_request <- !is.null(relative) &&
     !inherits(safe_path, "try-error") &&
     (!nzchar(requested) ||
@@ -1676,7 +1676,7 @@ onelake_list_record <- function(record, target, index) {
       record_number = index
     )
   }
-  length_value <- record$contentLength
+  length_value <- record[["contentLength"]]
   content_length <- if (is.null(length_value)) {
     NA_real_
   } else {
@@ -1699,18 +1699,18 @@ onelake_list_record <- function(record, target, index) {
   }
   list(
     name = full_path,
-    is_directory = onelake_directory_flag(record$isDirectory, index),
+    is_directory = onelake_directory_flag(record[["isDirectory"]], index),
     content_length = content_length,
-    etag = onelake_list_optional_text(record$etag, "etag", index),
+    etag = onelake_list_optional_text(record[["etag"]], "etag", index),
     last_modified = onelake_list_optional_text(
-      record$lastModified,
+      record[["lastModified"]],
       "lastModified",
       index
     ),
-    owner = onelake_list_optional_text(record$owner, "owner", index),
-    group = onelake_list_optional_text(record$group, "group", index),
+    owner = onelake_list_optional_text(record[["owner"]], "owner", index),
+    group = onelake_list_optional_text(record[["group"]], "group", index),
     permissions = onelake_list_optional_text(
-      record$permissions,
+      record[["permissions"]],
       "permissions",
       index
     )
@@ -1765,7 +1765,7 @@ onelake_metadata_target <- function(
   response <- .httr2_perform(
     onelake_request(onelake_path_url(target), "HEAD"),
     credential = credential,
-    audience = .fabric_audience$storage,
+    audience = .fabric_audience[["storage"]],
     accepted_status = accepted_status
   )
 
@@ -1786,8 +1786,8 @@ onelake_response_metadata <- function(
   header <- function(name) httr2::resp_header(response, name)
   length_value <- content_length %||% header("content-length")
   tibble::tibble(
-    path = target$path,
-    name = if (nzchar(target$path)) basename(target$path) else target$item,
+    path = target[["path"]],
+    name = if (nzchar(target[["path"]])) basename(target[["path"]]) else target[["item"]],
     is_directory = identical(
       tolower(header("x-ms-resource-type") %||% ""),
       "directory"
@@ -1961,7 +1961,7 @@ onelake_download_target <- function(
   range_header <- onelake_validate_range(range)
   headers <- list()
   if (!is.null(range_header)) {
-    headers$Range <- range_header
+    headers[["Range"]] <- range_header
   }
 
   if (!is.null(if_match)) {
@@ -1980,9 +1980,9 @@ onelake_download_target <- function(
     response <- .httr2_perform(
       req,
       credential = credential,
-      audience = .fabric_audience$storage
+      audience = .fabric_audience[["storage"]]
     )
-    bytes <- if (is.raw(response$body) && length(response$body) == 0L) {
+    bytes <- if (is.raw(response[["body"]]) && length(response[["body"]]) == 0L) {
       raw()
     } else {
       httr2::resp_body_raw(response)
@@ -2017,10 +2017,10 @@ onelake_download_target <- function(
   response <- .httr2_perform(
     req,
     credential = credential,
-    audience = .fabric_audience$storage,
+    audience = .fabric_audience[["storage"]],
     download_path = temporary
   )
-  observed_length <- unname(file.info(temporary, extra_cols = FALSE)$size[[1L]])
+  observed_length <- unname(file.info(temporary, extra_cols = FALSE)[["size"]][[1L]])
   onelake_validate_download(response, range, observed_length)
   onelake_commit_download(temporary, dest, overwrite = overwrite)
   invisible(normalizePath(dest, winslash = "/", mustWork = TRUE))
@@ -2204,15 +2204,15 @@ onelake_commit_new_download <- function(temporary, dest) {
     {
       if (identical(format, "csv")) {
         arrow::write_csv_arrow(
-          prepared$reader,
+          prepared[["reader"]],
           path,
           include_header = include_header,
           na = na
         )
       } else {
-        arrow::write_ipc_stream(prepared$reader, path)
+        arrow::write_ipc_stream(prepared[["reader"]], path)
       }
-      bytes <- file.info(path)$size
+      bytes <- file.info(path)[["size"]]
       if (
         length(bytes) != 1L ||
           is.na(bytes) ||
@@ -2225,7 +2225,7 @@ onelake_commit_new_download <- function(temporary, dest) {
         path = path,
         rows = NA_real_,
         bytes = as.numeric(bytes),
-        names = prepared$names
+        names = prepared[["names"]]
       )
     },
     error = function(error) {
@@ -2252,12 +2252,12 @@ onelake_commit_new_download <- function(temporary, dest) {
     na = na,
     col_types = col_types,
     skip_empty_rows = FALSE,
-    parse_options = arrow::CsvParseOptions$create(
+    parse_options = arrow::CsvParseOptions[["create"]](
       newlines_in_values = TRUE,
       ignore_empty_lines = FALSE
     )
   )
-  schema <- source$schema
+  schema <- source[["schema"]]
   explicit <- if (is.null(col_types)) character() else names(col_types)
   unknown <- setdiff(explicit, names(schema))
   if (length(unknown)) {
@@ -2269,9 +2269,9 @@ onelake_commit_new_download <- function(temporary, dest) {
   if (identical(csv_numeric, "infer")) {
     return(schema)
   }
-  fields <- lapply(schema$fields, function(field) {
-    if (!field$name %in% explicit && field$type$Equals(arrow::float64())) {
-      arrow::field(field$name, arrow::utf8(), nullable = field$nullable)
+  fields <- lapply(.fabric_arrow_member(schema, "fields"), function(field) {
+    if (!field[["name"]] %in% explicit && field[["type"]][["Equals"]](arrow::float64())) {
+      arrow::field(field[["name"]], arrow::utf8(), nullable = field[["nullable"]])
     } else {
       field
     }
@@ -2314,7 +2314,7 @@ onelake_commit_new_download <- function(temporary, dest) {
           na = na,
           col_types = col_types,
           skip_empty_rows = FALSE,
-          parse_options = arrow::CsvParseOptions$create(
+          parse_options = arrow::CsvParseOptions[["create"]](
             newlines_in_values = TRUE,
             ignore_empty_lines = FALSE
           )
@@ -2326,8 +2326,8 @@ onelake_commit_new_download <- function(temporary, dest) {
       } else {
         # Retained batches must not pin a memory mapping when Windows deletes
         # the owned temporary file after stream release.
-        input <- arrow::ReadableFile$create(path)
-        reader <- arrow::RecordBatchStreamReader$create(input)
+        input <- arrow::ReadableFile[["create"]](path)
+        reader <- arrow::RecordBatchStreamReader[["create"]](input)
         owner <- list(input = input, reader = reader)
       }
       stream <- nanoarrow::as_nanoarrow_array_stream(reader)
@@ -2363,10 +2363,10 @@ onelake_commit_new_download <- function(temporary, dest) {
 # the file is absent after a small bounded retry for Windows handle release
 .fabric_onelake_release_object_file <- function(reader, input, path) {
   if (!is.null(reader)) {
-    try(reader$Close(), silent = TRUE)
+    try(reader[["Close"]](), silent = TRUE)
   }
   if (!is.null(input)) {
-    try(input$close(), silent = TRUE)
+    try(input[["close"]](), silent = TRUE)
   }
 
   for (attempt in seq_len(3L)) {
@@ -2392,7 +2392,7 @@ onelake_upload_source <- function(source) {
       "source must be a raw vector or an existing local file"
     )
   }
-  size <- file.info(source)$size
+  size <- file.info(source)[["size"]]
   if (is.na(size)) {
     .fabric_abort("Could not determine source file size")
   }
@@ -2402,7 +2402,7 @@ onelake_upload_source <- function(source) {
 # Create missing parent directories for `target`. Returns invisibly and is used
 # before uploads when `create_parents` is enabled
 onelake_create_parents <- function(target, credential) {
-  pieces <- strsplit(target$path, "/", fixed = TRUE)[[1L]]
+  pieces <- strsplit(target[["path"]], "/", fixed = TRUE)[[1L]]
   if (length(pieces) <= 2L) {
     return(invisible(TRUE))
   }
@@ -2414,7 +2414,7 @@ onelake_create_parents <- function(target, credential) {
 
   for (parent_path in parent_paths) {
     parent <- target
-    parent$path <- parent_path
+    parent[["path"]] <- parent_path
     status <- onelake_metadata_target(
       parent,
       credential,
@@ -2435,7 +2435,7 @@ onelake_create_parents <- function(target, credential) {
     response <- .httr2_perform(
       req,
       credential = credential,
-      audience = .fabric_audience$storage,
+      audience = .fabric_audience[["storage"]],
       accepted_status = c(409L, 412L)
     )
     if (httr2::resp_status(response) %in% c(409L, 412L)) {
@@ -2457,7 +2457,7 @@ onelake_validate_parent_directory <- function(metadata, parent_path) {
     is.data.frame(metadata) &&
     nrow(metadata) == 1L &&
     "is_directory" %in% names(metadata) &&
-    isTRUE(metadata$is_directory[[1L]])
+    isTRUE(metadata[["is_directory"]][[1L]])
   if (!directory) {
     .fabric_abort(
       paste0(
@@ -2474,7 +2474,7 @@ onelake_validate_parent_directory <- function(metadata, parent_path) {
 # Reserve the parent of a staged part before its writer can upload or clean up.
 onelake_reserve_staging <- function(target, credential) {
   directory <- target
-  directory$path <- dirname(target$path)
+  directory[["path"]] <- dirname(target[["path"]])
   onelake_create_parents(directory, credential)
   request <- onelake_request(
     onelake_path_url(directory),
@@ -2486,7 +2486,7 @@ onelake_reserve_staging <- function(target, credential) {
   .httr2_perform(
     request,
     credential = credential,
-    audience = .fabric_audience$storage,
+    audience = .fabric_audience[["storage"]],
     idempotent = FALSE
   )
   invisible(TRUE)
@@ -2566,11 +2566,11 @@ onelake_upload_target <- function(
     .httr2_perform(
       create,
       credential = credential,
-      audience = .fabric_audience$storage,
+      audience = .fabric_audience[["storage"]],
       idempotent = FALSE
     ),
     fabric_http_error = function(error) {
-      status <- error$status %||% NA_integer_
+      status <- error[["status"]] %||% NA_integer_
       # A rejected create gives us no ownership of the path. In particular,
       # 409/412 can mean another writer already owns this staging name.
       # A request timeout remains ambiguous and still needs best-effort cleanup.
@@ -2585,11 +2585,11 @@ onelake_upload_target <- function(
 
   # Append each source chunk in order while tracking its exact byte position
 
-  progress <- if (upload$size > 0) {
-    filename <- basename(target$path)
+  progress <- if (upload[["size"]] > 0) {
+    filename <- basename(target[["path"]])
     cli::cli_progress_bar(
       "Uploading {.file {filename}}",
-      total = upload$size,
+      total = upload[["size"]],
       type = "download",
       auto_terminate = TRUE
     )
@@ -2606,7 +2606,7 @@ onelake_upload_target <- function(
     .httr2_perform(
       append,
       credential = credential,
-      audience = .fabric_audience$storage,
+      audience = .fabric_audience[["storage"]],
       idempotent = FALSE
     )
     if (!is.null(progress)) {
@@ -2629,14 +2629,14 @@ onelake_upload_target <- function(
   ) |>
     httr2::req_url_query(
       action = "flush",
-      position = format(upload$size, scientific = FALSE, trim = TRUE),
+      position = format(upload[["size"]], scientific = FALSE, trim = TRUE),
       close = "true"
     ) |>
     httr2::req_body_raw(raw())
   .httr2_perform(
     flush,
     credential = credential,
-    audience = .fabric_audience$storage,
+    audience = .fabric_audience[["storage"]],
     idempotent = FALSE
   )
 
@@ -2648,9 +2648,9 @@ onelake_upload_target <- function(
     `x-ms-rename-source` = paste0(
       "/",
       onelake_encode_path(c(
-        temporary$workspace,
-        temporary$item,
-        temporary$path
+        temporary[["workspace"]],
+        temporary[["item"]],
+        temporary[["path"]]
       ))
     )
   )
@@ -2679,7 +2679,7 @@ onelake_upload_target <- function(
       error,
       target = target,
       temporary = temporary,
-      upload_size = upload$size,
+      upload_size = upload[["size"]],
       overwrite = overwrite,
       if_match = if_match
     )
@@ -2688,13 +2688,13 @@ onelake_upload_target <- function(
     .httr2_perform(
       rename,
       credential = credential,
-      audience = .fabric_audience$storage,
+      audience = .fabric_audience[["storage"]],
       idempotent = FALSE
     ),
     fabric_http_transport_error = ambiguous,
     fabric_http_deadline_error = ambiguous,
     fabric_http_error = function(error) {
-      status <- error$status %||% NA_integer_
+      status <- error[["status"]] %||% NA_integer_
       if (is.na(status) || status >= 500L) {
         return(ambiguous(error))
       }
@@ -2705,7 +2705,7 @@ onelake_upload_target <- function(
   if (!is.null(progress)) {
     cli::cli_progress_done(id = progress)
   }
-  onelake_response_metadata(response, target, content_length = upload$size)
+  onelake_response_metadata(response, target, content_length = upload[["size"]])
 }
 
 # Raise a safe, resumable diagnostic when a final upload rename may have been
@@ -2731,10 +2731,10 @@ onelake_abort_ambiguous_upload_commit <- function(
       "target and staging URLs before retrying"
     ),
     class = "fabric_onelake_commit_ambiguous",
-    workspace = target$workspace,
-    item = target$item,
-    target_path = target$path,
-    staging_path = temporary$path,
+    workspace = target[["workspace"]],
+    item = target[["item"]],
+    target_path = target[["path"]],
+    staging_path = temporary[["path"]],
     target_url = onelake_path_url(target),
     staging_url = onelake_path_url(temporary),
     overwrite = overwrite,
@@ -2745,7 +2745,7 @@ onelake_abort_ambiguous_upload_commit <- function(
     commit_error = list(
       message = .httr2_redact(conditionMessage(error)),
       class = class(error),
-      status = error$status %||% NULL
+      status = error[["status"]] %||% NULL
     )
   )
 }
@@ -2772,29 +2772,29 @@ onelake_upload_chunk_size <- function(value) {
 # Read `upload` in `chunk_size` pieces and call `callback` with bytes and offset
 # Returns invisibly after raw or file input is fully consumed
 onelake_upload_chunks <- function(upload, chunk_size, callback) {
-  if (upload$size == 0) {
+  if (upload[["size"]] == 0) {
     return(invisible(TRUE))
   }
 
-  if (identical(upload$kind, "raw")) {
+  if (identical(upload[["kind"]], "raw")) {
     position <- 0
-    while (position < upload$size) {
-      end <- min(position + chunk_size, upload$size)
-      callback(upload$value[seq.int(position + 1, end)], position)
+    while (position < upload[["size"]]) {
+      end <- min(position + chunk_size, upload[["size"]])
+      callback(upload[["value"]][seq.int(position + 1, end)], position)
       position <- end
     }
 
     return(invisible(TRUE))
   }
 
-  connection <- file(upload$value, open = "rb")
+  connection <- file(upload[["value"]], open = "rb")
   on.exit(close(connection), add = TRUE)
   position <- 0
-  while (position < upload$size) {
+  while (position < upload[["size"]]) {
     bytes <- readBin(
       connection,
       what = "raw",
-      n = min(chunk_size, upload$size - position)
+      n = min(chunk_size, upload[["size"]] - position)
     )
 
     if (!length(bytes)) {
@@ -2810,9 +2810,9 @@ onelake_upload_chunks <- function(upload, chunk_size, callback) {
 # used for failure-safe upload cleanup
 onelake_upload_temporary_target <- function(target) {
   temporary <- target
-  parent <- dirname(target$path)
+  parent <- dirname(target[["path"]])
   temporary_name <- basename(tempfile(".fabricqueryr-upload-"))
-  temporary$path <- paste(
+  temporary[["path"]] <- paste(
     c(if (!identical(parent, ".")) parent, temporary_name),
     collapse = "/"
   )
@@ -2848,7 +2848,7 @@ onelake_delete_target <- function(
 
   if (is.null(is_directory)) {
     metadata <- onelake_metadata_target(target, credential)
-    is_directory <- metadata$is_directory[[1L]]
+    is_directory <- metadata[["is_directory"]][[1L]]
   }
 
   if (
@@ -2884,20 +2884,20 @@ onelake_delete_target <- function(
     )
     query <- list(req)
     if (is_directory) {
-      query$recursive <- if (recursive) "true" else "false"
+      query[["recursive"]] <- if (recursive) "true" else "false"
     }
 
     if (!is.null(continuation)) {
-      query$continuation <- continuation
+      query[["continuation"]] <- continuation
     }
     req <- do.call(httr2::req_url_query, query)
     page_number <- page_number + 1L
     seen_urls <- .httr2_pagination_guard(
-      req$url,
+      req[["url"]],
       seen_urls,
       page_number,
-      max_pages = limits$max_pages,
-      deadline = limits$deadline,
+      max_pages = limits[["max_pages"]],
+      deadline = limits[["deadline"]],
       .now = .now,
       error_class = c("fabric_onelake_pagination_error", "fabric_onelake_error")
     )
@@ -2905,10 +2905,10 @@ onelake_delete_target <- function(
     response <- .httr2_perform(
       req,
       credential = credential,
-      audience = .fabric_audience$storage,
+      audience = .fabric_audience[["storage"]],
       idempotent = FALSE,
       accepted_status = 404L,
-      deadline = limits$deadline,
+      deadline = limits[["deadline"]],
       .now = .now
     )
     continuation <- httr2::resp_header(response, "x-ms-continuation")

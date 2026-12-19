@@ -176,9 +176,9 @@ fabric_onelake_shortcuts <- function(
     request <- httr2::req_url_query(request, parentPath = parent_path)
   }
   records <- .httr2_collection(
-    request$url,
-    credential = context$credential,
-    audience = .fabric_audience$fabric
+    request[["url"]],
+    credential = context[["credential"]],
+    audience = .fabric_audience[["fabric"]]
   )
   .fabric_shortcut_tibble(records)
 }
@@ -216,8 +216,8 @@ fabric_onelake_shortcut_get <- function(
   body <- .httr2_json(
     httr2::request(.fabric_shortcut_resource_url(context, path, name)),
     simplifyVector = FALSE,
-    credential = context$credential,
-    audience = .fabric_audience$fabric
+    credential = context[["credential"]],
+    audience = .fabric_audience[["fabric"]]
   )
   .fabric_shortcut_result(body, path, name)
 }
@@ -291,8 +291,8 @@ fabric_onelake_shortcut_create <- function(
   body <- .httr2_json(
     request,
     simplifyVector = FALSE,
-    credential = context$credential,
-    audience = .fabric_audience$fabric,
+    credential = context[["credential"]],
+    audience = .fabric_audience[["fabric"]],
     idempotent = FALSE
   )
   result <- .fabric_shortcut_result(body, path, name, generated = conflict_policy == "GenerateUniqueName")
@@ -358,7 +358,7 @@ fabric_onelake_shortcuts_bulk_create <- function(
   )
   identities <- vapply(
     requests,
-    function(request) paste(request$path, request$name, sep = "/"),
+    function(request) paste(request[["path"]], request[["name"]], sep = "/"),
     character(1)
   )
   if (anyDuplicated(identities)) {
@@ -381,8 +381,8 @@ fabric_onelake_shortcuts_bulk_create <- function(
   }
   .fabric_operation_submit(
     request,
-    credential = context$credential,
-    api_base = context$api_base,
+    credential = context[["credential"]],
+    api_base = context[["api_base"]],
     idempotent = FALSE,
     result_expected = TRUE
   )
@@ -415,9 +415,9 @@ fabric_onelake_shortcut_cache_reset <- function(
     use_workspace_endpoint = missing(api_base)
   )
   request <- httr2::request(paste0(
-    workspace$api_base,
+    workspace[["api_base"]],
     "/workspaces/",
-    workspace$id,
+    workspace[["id"]],
     "/onelake/resetShortcutCache"
   )) |>
     httr2::req_method("POST") |>
@@ -425,7 +425,7 @@ fabric_onelake_shortcut_cache_reset <- function(
   .fabric_operation_submit(
     request,
     credential = credential,
-    api_base = workspace$api_base,
+    api_base = workspace[["api_base"]],
     idempotent = FALSE,
     result_expected = FALSE
   )
@@ -474,8 +474,8 @@ fabric_onelake_shortcut_delete <- function(
   .httr2_allow_absent(
     .httr2_perform(
       request,
-      credential = context$credential,
-      audience = .fabric_audience$fabric,
+      credential = context[["credential"]],
+      audience = .fabric_audience[["fabric"]],
       idempotent = FALSE
     ),
     "ShortcutNotFound"
@@ -511,10 +511,10 @@ fabric_onelake_shortcut_delete <- function(
     use_workspace_endpoint = use_workspace_endpoint
   )
   list(
-    workspace_id = destination$workspace_id,
-    item_id = destination$item_id,
-    item_type = destination$item_type,
-    api_base = destination$api_base,
+    workspace_id = destination[["workspace_id"]],
+    item_id = destination[["item_id"]],
+    item_type = destination[["item_type"]],
+    api_base = destination[["api_base"]],
     discovery_api_base = base,
     credential = credential
   )
@@ -522,11 +522,11 @@ fabric_onelake_shortcut_delete <- function(
 
 .fabric_shortcut_collection_url <- function(context) {
   paste0(
-    context$api_base,
+    context[["api_base"]],
     "/workspaces/",
-    context$workspace_id,
+    context[["workspace_id"]],
     "/items/",
-    context$item_id,
+    context[["item_id"]],
     "/shortcuts"
   )
 }
@@ -562,14 +562,14 @@ fabric_onelake_shortcut_delete <- function(
       target,
       target_workspace,
       target_item_type,
-      context$credential,
-      context$discovery_api_base,
+      context[["credential"]],
+      context[["discovery_api_base"]],
       use_workspace_endpoint = use_workspace_endpoint
     )
     return(list(
       oneLake = list(
-        workspaceId = resolved$workspace_id,
-        itemId = resolved$item_id,
+        workspaceId = resolved[["workspace_id"]],
+        itemId = resolved[["item_id"]],
         path = target_path
       )
     ))
@@ -646,22 +646,22 @@ fabric_onelake_shortcut_delete <- function(
     )
   }
 
-  path <- .fabric_shortcut_path(request$path, paste0(label, "$path"))
-  .fabric_shortcut_segment(request$name, paste0(label, "$name"))
+  path <- .fabric_shortcut_path(request[["path"]], paste0(label, "$path"))
+  .fabric_shortcut_segment(request[["name"]], paste0(label, "$name"))
   result <- list(
     path = path,
-    name = request$name,
+    name = request[["name"]],
     target = .fabric_shortcut_create_target(
-      request$target,
-      request$target_workspace,
-      request$target_path,
-      request$target_item_type,
+      request[["target"]],
+      request[["target_workspace"]],
+      request[["target_path"]],
+      request[["target_item_type"]],
       context,
       use_workspace_endpoint = use_workspace_endpoint
     )
   )
-  if (!is.null(request$transform)) {
-    result$transform <- .fabric_shortcut_transform(request$transform, label)
+  if (!is.null(request[["transform"]])) {
+    result[["transform"]] <- .fabric_shortcut_transform(request[["transform"]], label)
   }
   result
 }
@@ -698,20 +698,20 @@ fabric_onelake_shortcut_delete <- function(
       class = c("fabric_shortcut_transform_error", "fabric_shortcut_error")
     )
   }
-  transform$type <- .fabric_shortcut_transform_choice(
-    transform$type,
+  transform[["type"]] <- .fabric_shortcut_transform_choice(
+    transform[["type"]],
     "csvToDelta",
     paste0(label, "$transform$type")
   )
-  if (!is.null(transform$includeSubfolders)) {
+  if (!is.null(transform[["includeSubfolders"]])) {
     .fabric_shortcut_boolean(
-      transform$includeSubfolders,
+      transform[["includeSubfolders"]],
       paste0(label, "$transform$includeSubfolders")
     )
   }
-  if (!is.null(transform$properties)) {
-    transform$properties <- .fabric_shortcut_transform_properties(
-      transform$properties,
+  if (!is.null(transform[["properties"]])) {
+    transform[["properties"]] <- .fabric_shortcut_transform_properties(
+      transform[["properties"]],
       label
     )
   }
@@ -748,9 +748,9 @@ fabric_onelake_shortcut_delete <- function(
       class = c("fabric_shortcut_transform_error", "fabric_shortcut_error")
     )
   }
-  if (!is.null(properties$delimiter)) {
-    properties$delimiter <- .fabric_shortcut_transform_choice(
-      properties$delimiter,
+  if (!is.null(properties[["delimiter"]])) {
+    properties[["delimiter"]] <- .fabric_shortcut_transform_choice(
+      properties[["delimiter"]],
       c(",", " ", "\t", "|", "&", ";"),
       paste0(label, "$transform$properties$delimiter")
     )
@@ -814,7 +814,7 @@ fabric_onelake_shortcut_delete <- function(
   )
   declared <- target[["type"]]
   if ("type" %in% names(target)) {
-    target$type <- NULL
+    target[["type"]] <- NULL
   }
   supplied <- names(target)
   supplied <- supplied[!is.na(supplied) & nzchar(supplied)]
@@ -850,7 +850,7 @@ fabric_onelake_shortcut_delete <- function(
     )
   }
   if ("type" %in% names(details)) {
-    details$type <- NULL
+    details[["type"]] <- NULL
   }
   if (.fabric_shortcut_has_secret_field(details)) {
     .fabric_abort(
@@ -883,12 +883,12 @@ fabric_onelake_shortcut_delete <- function(
         class = c("fabric_shortcut_target_error", "fabric_shortcut_error")
       )
     }
-    .fabric_job_guid(details$workspaceId, "OneLake target workspace ID")
-    .fabric_job_guid(details$itemId, "OneLake target item ID")
-    if (!is.null(details$connectionId)) {
-      .fabric_job_guid(details$connectionId, "OneLake target connection ID")
+    .fabric_job_guid(details[["workspaceId"]], "OneLake target workspace ID")
+    .fabric_job_guid(details[["itemId"]], "OneLake target item ID")
+    if (!is.null(details[["connectionId"]])) {
+      .fabric_job_guid(details[["connectionId"]], "OneLake target connection ID")
     }
-    details$path <- .fabric_shortcut_path(details$path, "target path")
+    details[["path"]] <- .fabric_shortcut_path(details[["path"]], "target path")
   } else {
     details <- .fabric_shortcut_external_target(details, name)
   }
@@ -948,46 +948,46 @@ fabric_onelake_shortcut_delete <- function(
     )
   }
 
-  .fabric_job_guid(details$connectionId, "shortcut connection ID")
+  .fabric_job_guid(details[["connectionId"]], "shortcut connection ID")
   if (identical(type, "dataverse")) {
-    details$deltaLakeFolder <- .fabric_shortcut_target_string(
-      details$deltaLakeFolder,
+    details[["deltaLakeFolder"]] <- .fabric_shortcut_target_string(
+      details[["deltaLakeFolder"]],
       "Dataverse deltaLakeFolder"
     )
-    details$environmentDomain <- .fabric_shortcut_target_url(
-      details$environmentDomain,
+    details[["environmentDomain"]] <- .fabric_shortcut_target_url(
+      details[["environmentDomain"]],
       "Dataverse environmentDomain"
     )
-    details$tableName <- .fabric_shortcut_target_string(
-      details$tableName,
+    details[["tableName"]] <- .fabric_shortcut_target_string(
+      details[["tableName"]],
       "Dataverse tableName"
     )
     return(details)
   }
 
-  details$location <- .fabric_shortcut_target_url(
-    details$location,
+  details[["location"]] <- .fabric_shortcut_target_url(
+    details[["location"]],
     paste0(type, " location")
   )
-  if (!is.null(details$subpath)) {
-    details$subpath <- .fabric_shortcut_target_string(
-      details$subpath,
+  if (!is.null(details[["subpath"]])) {
+    details[["subpath"]] <- .fabric_shortcut_target_string(
+      details[["subpath"]],
       paste0(type, " subpath"),
       allow_empty = TRUE
     )
   }
   if (identical(type, "s3Compatible")) {
-    details$bucket <- .fabric_shortcut_target_string(
-      details$bucket,
+    details[["bucket"]] <- .fabric_shortcut_target_string(
+      details[["bucket"]],
       "s3Compatible bucket"
     )
   }
   if (
     identical(type, "oneDriveSharePoint") &&
-      !is.null(details$updateFabricItemSensitivity) &&
-      (!is.logical(details$updateFabricItemSensitivity) ||
-        length(details$updateFabricItemSensitivity) != 1L ||
-        is.na(details$updateFabricItemSensitivity))
+      !is.null(details[["updateFabricItemSensitivity"]]) &&
+      (!is.logical(details[["updateFabricItemSensitivity"]]) ||
+        length(details[["updateFabricItemSensitivity"]]) != 1L ||
+        is.na(details[["updateFabricItemSensitivity"]]))
   ) {
     .fabric_abort(
       "oneDriveSharePoint updateFabricItemSensitivity must be TRUE or FALSE",
@@ -1016,12 +1016,12 @@ fabric_onelake_shortcut_delete <- function(
   value <- .fabric_shortcut_target_string(value, label)
   parsed <- try(httr2::url_parse(value), silent = TRUE)
   invalid <- inherits(parsed, "try-error") ||
-    !identical(tolower(parsed$scheme %||% ""), "https") ||
-    !nzchar(parsed$hostname %||% "") ||
-    nzchar(parsed$username %||% "") ||
-    nzchar(parsed$password %||% "") ||
-    length(parsed$query %||% list()) > 0L ||
-    nzchar(parsed$fragment %||% "")
+    !identical(tolower(parsed[["scheme"]] %||% ""), "https") ||
+    !nzchar(parsed[["hostname"]] %||% "") ||
+    nzchar(parsed[["username"]] %||% "") ||
+    nzchar(parsed[["password"]] %||% "") ||
+    length(parsed[["query"]] %||% list()) > 0L ||
+    nzchar(parsed[["fragment"]] %||% "")
   if (invalid) {
     .fabric_abort(
       paste0(label, " must be an HTTPS URL without credentials or query data"),
@@ -1075,8 +1075,8 @@ fabric_onelake_shortcut_delete <- function(
 
 .fabric_shortcut_result <- function(body, path, name, generated = FALSE) {
   result <- .fabric_shortcut_tibble(list(body))
-  if (!identical(tolower(result$path), tolower(path)) ||
-      (!generated && !identical(tolower(result$name), tolower(name)))) {
+  if (!identical(tolower(result[["path"]]), tolower(path)) ||
+      (!generated && !identical(tolower(result[["name"]]), tolower(name)))) {
     .fabric_abort(
       "Fabric returned a different shortcut path or name",
       class = c("fabric_shortcut_protocol_error", "fabric_shortcut_error")
@@ -1087,9 +1087,9 @@ fabric_onelake_shortcut_delete <- function(
 
 .fabric_shortcut_check_target <- function(result, expected) {
   kind <- names(expected)[[1L]]
-  actual <- result$target[[1L]][[kind]]
+  actual <- result[["target"]][[1L]][[kind]]
   fields <- intersect(c("workspaceId", "itemId", "path", "connectionId"), names(expected[[kind]]))
-  if (!identical(tolower(result$target_type), tolower(kind)) ||
+  if (!identical(tolower(result[["target_type"]]), tolower(kind)) ||
       !is.list(actual) || anyDuplicated(names(actual)) ||
       !all(vapply(fields, function(field) {
         value <- .fabric_shortcut_optional_string(actual[[field]])

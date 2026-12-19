@@ -346,12 +346,12 @@ fabric_graphql_schema <- function(
   # A partial type graph is unsafe for discovery and code generation. Fabric's
   # default-disabled setting is the common cause, so make its remedy explicit
 
-  schema <- if (is.list(result$data)) {
-    result$data[["__schema"]] %||% NULL
+  schema <- if (is.list(result[["data"]])) {
+    result[["data"]][["__schema"]] %||% NULL
   } else {
     NULL
   }
-  if (length(result$errors) || !is.list(schema)) {
+  if (length(result[["errors"]]) || !is.list(schema)) {
     graphql_schema_abort(result)
   }
 
@@ -359,8 +359,8 @@ fabric_graphql_schema <- function(
 
   structure(
     schema,
-    errors = result$errors,
-    response = result$response,
+    errors = result[["errors"]],
+    response = result[["response"]],
     class = c("fabric_graphql_schema", "list")
   )
 }
@@ -454,7 +454,7 @@ fabric_graphql_paginate <- function(
       is.na(max_pages) ||
       !is.finite(max_pages) ||
       max_pages < 1 ||
-      max_pages > .Machine$integer.max ||
+      max_pages > .Machine[["integer.max"]] ||
       max_pages != floor(max_pages)
   ) {
     .fabric_abort("max_pages must be one positive integer")
@@ -504,12 +504,12 @@ fabric_graphql_paginate <- function(
       {
         result <- graphql_execute_context(context, variables)
         pages[[page_number]] <- result
-        if (is.null(result$data) && length(result$errors)) {
+        if (is.null(result[["data"]]) && length(result[["errors"]])) {
           .fabric_abort(
-            graphql_error_message(result$errors),
+            graphql_error_message(result[["errors"]]),
             class = "fabric_graphql_error",
             result = result,
-            errors = result$errors
+            errors = result[["errors"]]
           )
         }
         candidate <- next_cursor(result)
@@ -522,7 +522,7 @@ fabric_graphql_paginate <- function(
         candidate
       },
       error = function(error) {
-        failed_result <- result %||% error$result
+        failed_result <- result %||% error[["result"]]
         if (
           is.null(result) && inherits(failed_result, "fabric_graphql_result")
         ) {
@@ -625,7 +625,7 @@ fabric_graphql_cursor <- function(
     }
 
     # Follow the configured field path to the connection object
-    connection <- graphql_at_path(result$data, path)
+    connection <- graphql_at_path(result[["data"]], path)
     if (is.null(connection)) {
       .fabric_abort(
         sprintf(
@@ -738,10 +738,10 @@ fabric_graphql_collect <- function(pages, path) {
     )
   }
   path <- graphql_validate_path(path)
-  if (!is.list(pages$pages)) {
+  if (!is.list(pages[["pages"]])) {
     .fabric_abort("pages$pages must be a list of GraphQL results")
   }
-  complete <- pages$complete
+  complete <- pages[["complete"]]
   graphql_validate_scalar(
     complete,
     is.logical,
@@ -750,12 +750,12 @@ fabric_graphql_collect <- function(pages, path) {
 
   # 2 Locate and bind the selected row objects -----------------------------------------------------
 
-  rows <- graphql_collect_page_rows(pages$pages, path)
+  rows <- graphql_collect_page_rows(pages[["pages"]], path)
   result <- graphql_rows_result(
     rows,
     complete = complete,
-    errors = pages$errors %||% list(),
-    page_count = length(pages$pages),
+    errors = pages[["errors"]] %||% list(),
+    page_count = length(pages[["pages"]]),
     path = path
   )
 
@@ -888,16 +888,16 @@ graphql_request_context <- function(
 # result and keeps pagination from duplicating request argument plumbing
 graphql_execute_context <- function(context, variables) {
   graphql_execute(
-    context$endpoint,
-    query = context$query,
+    context[["endpoint"]],
+    query = context[["query"]],
     variables = variables,
-    operation_name = context$operation_name,
-    error_policy = context$error_policy,
-    timeout = context$timeout,
-    idempotent = context$idempotent,
-    credential = context$credential,
-    audience = context$audience,
-    numeric_policy = context$numeric_policy
+    operation_name = context[["operation_name"]],
+    error_policy = context[["error_policy"]],
+    timeout = context[["timeout"]],
+    idempotent = context[["idempotent"]],
+    credential = context[["credential"]],
+    audience = context[["audience"]],
+    numeric_policy = context[["numeric_policy"]]
   )
 }
 
@@ -909,14 +909,14 @@ graphql_resolve_audience <- function(audience, token, auth_args) {
   }
 
   application <- if (inherits(token, "fabric_credential")) {
-    isTRUE(token$client_credentials)
+    isTRUE(token[["client_credentials"]])
   } else {
     is.null(token) && fabric_uses_client_credentials(auth_args)
   }
   if (application) {
-    .fabric_audience$fabric
+    .fabric_audience[["fabric"]]
   } else {
-    .fabric_audience$graphql
+    .fabric_audience[["graphql"]]
   }
 }
 
@@ -936,11 +936,11 @@ graphql_execute <- function(
 ) {
   body <- list(query = query)
   if (length(variables)) {
-    body$variables <- variables
+    body[["variables"]] <- variables
   }
 
   if (!is.null(operation_name)) {
-    body$operationName <- operation_name
+    body[["operationName"]] <- operation_name
   }
   req <- httr2::request(endpoint)
   req <- httr2::req_headers(req, Accept = "application/graphql-response+json")
@@ -975,7 +975,7 @@ graphql_decode_response <- function(response, numeric_policy) {
     simplifyVector = FALSE,
     bigint_as_char = TRUE
   )
-  if (is.null(decoded$data)) {
+  if (is.null(decoded[["data"]])) {
     return(decoded)
   }
   lexical <- jsonlite::parse_json(
@@ -984,13 +984,13 @@ graphql_decode_response <- function(response, numeric_policy) {
     ),
     simplifyVector = FALSE
   )
-  data <- decoded$data
+  data <- decoded[["data"]]
   if (identical(numeric_policy, "exact")) {
-    data <- fabric_json_restore_decimal_tokens(data, lexical$data)
+    data <- fabric_json_restore_decimal_tokens(data, lexical[["data"]])
   }
   decoded["data"] <- list(fabric_json_restore_unsafe_integer_tokens(
     data,
-    lexical$data
+    lexical[["data"]]
   ))
   decoded
 }
@@ -1019,7 +1019,7 @@ graphql_parse_response <- function(
       "The GraphQL response contains neither data nor errors"
     )
   }
-  errors <- response$errors
+  errors <- response[["errors"]]
   if (is.null(errors)) {
     errors <- list()
   } else if (!is.list(errors)) {
@@ -1038,9 +1038,9 @@ graphql_parse_response <- function(
 
   result <- structure(
     list(
-      data = if (has_data) response$data else NULL,
+      data = if (has_data) response[["data"]] else NULL,
       errors = errors,
-      extensions = response$extensions %||% NULL,
+      extensions = response[["extensions"]] %||% NULL,
       response = response
     ),
     class = c("fabric_graphql_result", "list")
@@ -1076,12 +1076,12 @@ graphql_error_message <- function(errors) {
       if (!is.list(error)) {
         return(as.character(error))
       }
-      message <- error$message %||% "Unknown GraphQL error"
-      path <- error$path
+      message <- error[["message"]] %||% "Unknown GraphQL error"
+      path <- error[["path"]]
       if (!is.null(path) && length(path)) {
         message <- paste0(message, " [path: ", paste(path, collapse = "."), "]")
       }
-      code <- error$extensions$code %||% NULL
+      code <- error[["extensions"]][["code"]] %||% NULL
       if (!is.null(code)) {
         message <- paste0(message, " [code: ", code, "]")
       }
@@ -1095,8 +1095,8 @@ graphql_error_message <- function(errors) {
 # Stop after unsuccessful introspection. The typed condition retains the
 # GraphQL result while directing Fabric users to the documented setting
 graphql_schema_abort <- function(result) {
-  service_message <- if (length(result$errors)) {
-    paste0(" ", graphql_error_message(result$errors))
+  service_message <- if (length(result[["errors"]])) {
+    paste0(" ", graphql_error_message(result[["errors"]]))
   } else {
     " The response did not contain a __schema object."
   }
@@ -1114,7 +1114,7 @@ graphql_schema_abort <- function(result) {
     ),
     class = "fabric_graphql_introspection_error",
     result = result,
-    errors = result$errors,
+    errors = result[["errors"]],
     call = NULL
   )
 }
@@ -1145,9 +1145,9 @@ graphql_collect_page_rows <- function(pages, path) {
         page_number
       ))
     }
-    located <- graphql_find_path(page$data, path)
-    if (!located$found || is.null(located$value)) {
-      if (graphql_errors_overlap_path(page$errors, path)) {
+    located <- graphql_find_path(page[["data"]], path)
+    if (!located[["found"]] || is.null(located[["value"]])) {
+      if (graphql_errors_overlap_path(page[["errors"]], path)) {
         next
       }
       .fabric_abort(sprintf(
@@ -1156,7 +1156,7 @@ graphql_collect_page_rows <- function(pages, path) {
         page_number
       ))
     }
-    page_rows <- located$value
+    page_rows <- located[["value"]]
     if (!is.list(page_rows) || !is.null(names(page_rows))) {
       .fabric_abort(sprintf(
         "GraphQL row path '%s' must point to an array of rows on page %d",
@@ -1343,7 +1343,7 @@ graphql_errors_overlap_path <- function(errors, path) {
   any(vapply(
     errors,
     function(error) {
-      error_path <- if (is.list(error)) error$path %||% NULL else NULL
+      error_path <- if (is.list(error)) error[["path"]] %||% NULL else NULL
       if (!length(error_path)) {
         return(FALSE)
       }
@@ -1359,7 +1359,7 @@ graphql_errors_overlap_path <- function(errors, path) {
 # stable pagination object exposed by `fabric_graphql_paginate()`
 graphql_pages_result <- function(pages, variables, complete) {
   errors <- unlist(
-    lapply(pages, function(page) page$errors),
+    lapply(pages, function(page) page[["errors"]]),
     recursive = FALSE
   )
   structure(
@@ -1477,14 +1477,14 @@ graphql_validate_endpoint <- function(endpoint) {
   parsed <- try(httr2::url_parse(endpoint), silent = TRUE)
   if (
     inherits(parsed, "try-error") ||
-      !identical(parsed$scheme, "https") ||
-      is.null(parsed$hostname) ||
-      !nzchar(parsed$hostname) ||
-      nzchar(parsed$username %||% "") ||
-      nzchar(parsed$password %||% "") ||
-      (nzchar(parsed$port %||% "") && !identical(parsed$port, "443")) ||
-      length(parsed$query %||% list()) > 0L ||
-      nzchar(parsed$fragment %||% "")
+      !identical(parsed[["scheme"]], "https") ||
+      is.null(parsed[["hostname"]]) ||
+      !nzchar(parsed[["hostname"]]) ||
+      nzchar(parsed[["username"]] %||% "") ||
+      nzchar(parsed[["password"]] %||% "") ||
+      (nzchar(parsed[["port"]] %||% "") && !identical(parsed[["port"]], "443")) ||
+      length(parsed[["query"]] %||% list()) > 0L ||
+      nzchar(parsed[["fragment"]] %||% "")
   ) {
     .fabric_abort("api must be a valid HTTPS GraphQL endpoint")
   }
@@ -1582,7 +1582,7 @@ graphql_validate_scalar <- function(
 # or `NULL` for the cursor callback to report clearly
 graphql_at_path <- function(value, path) {
   located <- graphql_find_path(value, path)
-  if (located$found) located$value else NULL
+  if (located[["found"]]) located[["value"]] else NULL
 }
 
 # Follow field names while distinguishing a present GraphQL null from a missing

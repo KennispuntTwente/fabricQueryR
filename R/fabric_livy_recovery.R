@@ -107,8 +107,8 @@ fabric_livy_sessions <- function(
     audience
   )
   fabric_livy_list(
-    context$collection,
-    context$credential,
+    context[["collection"]],
+    context[["credential"]],
     top,
     skip,
     count
@@ -141,8 +141,8 @@ fabric_livy_batches <- function(
     audience
   )
   fabric_livy_list(
-    context$collection,
-    context$credential,
+    context[["collection"]],
+    context[["credential"]],
     top,
     skip,
     count
@@ -184,13 +184,13 @@ fabric_livy_session_attach <- function(
   )
   response <- fabric_livy_json(
     "GET",
-    paste0(context$collection, "/", session_id),
-    context$credential
+    paste0(context[["collection"]], "/", session_id),
+    context[["credential"]]
   )
   fabric_livy_validate_attached_response(response, session_id, "session")
-  FabricLivySession$new(
-    livy_url = context$collection,
-    credential = context$credential,
+  FabricLivySession[["new"]](
+    livy_url = context[["collection"]],
+    credential = context[["credential"]],
     payload = NULL,
     response = response,
     high_concurrency = high_concurrency,
@@ -226,14 +226,14 @@ fabric_livy_batch_attach <- function(
   )
   response <- fabric_livy_json(
     "GET",
-    paste0(context$collection, "/", batch_id),
-    context$credential
+    paste0(context[["collection"]], "/", batch_id),
+    context[["credential"]]
   )
   fabric_livy_validate_attached_response(response, batch_id, "batch")
-  FabricLivyBatch$new(
+  FabricLivyBatch[["new"]](
     response = response,
-    url = context$collection,
-    credential = context$credential,
+    url = context[["collection"]],
+    credential = context[["credential"]],
     verbose = verbose
   )
 }
@@ -325,10 +325,10 @@ fabric_livy_list_result <- function(response, skip) {
   }
 
   total_count <- fabric_livy_optional_count(
-    response$totalCountOfMatchedItems,
+    response[["totalCountOfMatchedItems"]],
     "totalCountOfMatchedItems"
   )
-  page_size <- fabric_livy_optional_count(response$pageSize, "pageSize")
+  page_size <- fabric_livy_optional_count(response[["pageSize"]], "pageSize")
   ids <- vapply(items, fabric_livy_item_field, character(1), name = "id")
   if (anyNA(ids) || !all(nzchar(ids))) {
     .fabric_abort(
@@ -417,7 +417,7 @@ fabric_livy_optional_count <- function(value, name) {
       is.na(value) ||
       !is.finite(value) ||
       value < 0 ||
-      value > .Machine$integer.max ||
+      value > .Machine[["integer.max"]] ||
       value != trunc(value)
   ) {
     .fabric_abort(

@@ -171,12 +171,12 @@ fabric_lakehouse_table <- function(
     storage_token = storage_token
   )
   table_target <- .fabric_onelake_table_target(
-    table, schema, default_schema = context$default_schema, context = context
+    table, schema, default_schema = context[["default_schema"]], context = context
   )
   fabric_records <- if (enrich_fabric) {
     .fabric_lakehouse_fabric_inventory(
-      context$item_target,
-      context$credential,
+      context[["item_target"]],
+      context[["credential"]],
       page_size = NULL
     )
   } else {
@@ -288,10 +288,10 @@ fabric_warehouse_table <- function(
     )
   }
   list(
-    workspace_id = item_target$workspace_id,
-    item_id = item_target$lakehouse_id %||% item_target$item_id,
-    catalog_aliases = .fabric_onelake_catalog_aliases(item_target$record %||% item, item_type),
-    default_schema = item_target$default_schema %||% fabric_default_schema(item_target$record),
+    workspace_id = item_target[["workspace_id"]],
+    item_id = item_target[["lakehouse_id"]] %||% item_target[["item_id"]],
+    catalog_aliases = .fabric_onelake_catalog_aliases(item_target[["record"]] %||% item, item_type),
+    default_schema = item_target[["default_schema"]] %||% fabric_default_schema(item_target[["record"]]),
     table_base = table_base,
     credential = credential,
     storage_credential = storage_credential,
@@ -343,9 +343,9 @@ fabric_warehouse_table <- function(
 
 .fabric_onelake_catalog_url <- function(context) {
   paste0(
-    context$table_base,
+    context[["table_base"]],
     "/",
-    onelake_encode_path(context$workspace_id, context$item_id),
+    onelake_encode_path(context[["workspace_id"]], context[["item_id"]]),
     "/api/2.1/unity-catalog"
   )
 }
@@ -354,17 +354,17 @@ fabric_warehouse_table <- function(
   records <- .fabric_onelake_table_pages(
     paste0(.fabric_onelake_catalog_url(context), "/schemas"),
     field = "schemas",
-    query = list(catalog_name = context$item_id),
-    catalog_aliases = context$catalog_aliases,
-    credential = context$storage_credential,
+    query = list(catalog_name = context[["item_id"]]),
+    catalog_aliases = context[["catalog_aliases"]],
+    credential = context[["storage_credential"]],
     page_size = page_size,
-    error_class = context$error_class
+    error_class = context[["error_class"]]
   )
   rows <- lapply(
     records,
     .fabric_onelake_schema_row,
-    item_id = context$item_id,
-    error_class = context$error_class
+    item_id = context[["item_id"]],
+    error_class = context[["error_class"]]
   )
   .fabric_onelake_schema_tibble(rows)
 }
@@ -421,12 +421,12 @@ fabric_warehouse_table <- function(
     owner = vapply(rows, `[[`, character(1), "owner"),
     schema_id = vapply(rows, `[[`, character(1), "schema_id"),
     created_at = as.POSIXct(
-      vapply(rows, function(row) as.numeric(row$created_at), numeric(1)),
+      vapply(rows, function(row) as.numeric(row[["created_at"]]), numeric(1)),
       origin = "1970-01-01",
       tz = "UTC"
     ),
     updated_at = as.POSIXct(
-      vapply(rows, function(row) as.numeric(row$updated_at), numeric(1)),
+      vapply(rows, function(row) as.numeric(row[["updated_at"]]), numeric(1)),
       origin = "1970-01-01",
       tz = "UTC"
     ),
@@ -441,15 +441,15 @@ fabric_warehouse_table <- function(
   if (!is.null(context)) {
     storage <- .fabric_onelake_table_storage(.fabric_onelake_table_owner(reference), context)
     if (use_storage && is.null(schema) && !is.null(storage)) {
-      return(list(table = storage$table, schema = storage$schema %||% ""))
+      return(list(table = storage[["table"]], schema = storage[["schema"]] %||% ""))
     }
   }
   .fabric_onelake_table_identifiers(reference, default_schema)
 }
 
 .fabric_onelake_table_identifiers <- function(reference, default_schema) {
-  table <- reference$name
-  schema <- reference$schema %||% default_schema %||% "dbo"
+  table <- reference[["name"]]
+  schema <- reference[["schema"]] %||% default_schema %||% "dbo"
   .fabric_lakehouse_nonempty(table, "table")
   .fabric_lakehouse_nonempty(schema, "schema")
   list(table = table, schema = schema)
@@ -457,12 +457,12 @@ fabric_warehouse_table <- function(
 
 # Catalog ownership takes precedence over a shortcut's physical location.
 .fabric_onelake_table_owner <- function(reference) {
-  record <- reference$record
+  record <- reference[["record"]]
   if (is.null(record)) return(NULL)
   storage <- .fabric_onelake_table_storage_target(record)
   metadata <- fabric_table_metadata(record, "schema_metadata")
   raw <- fabric_table_metadata(record, "raw")
-  source <- reference$owner
+  source <- reference[["owner"]]
   if (is.list(metadata)) {
     for (field in c("item_id", "workspace_id")) {
       if (!is.null(source[[field]]) && !is.null(metadata[[field]]) &&
@@ -471,9 +471,9 @@ fabric_warehouse_table <- function(
       }
     }
   }
-  catalog <- source$item_id %||%
+  catalog <- source[["item_id"]] %||%
     if (is.list(metadata)) fabric_record_value(metadata, "item_id", "catalog_name")
-  owner <- source$workspace_id %||%
+  owner <- source[["workspace_id"]] %||%
     if (is.list(metadata)) fabric_record_value(metadata, "workspace_id")
   if (is.null(catalog) && is.list(raw)) {
     catalog <- fabric_record_value(raw, "catalog_name")
@@ -484,11 +484,11 @@ fabric_warehouse_table <- function(
     fabric_table_conflict("An external table's storage path cannot establish its catalog owner.")
   }
   list(
-    item = catalog %||% storage$item,
-    workspace = owner %||% if (is.null(catalog)) storage$workspace,
-    sql = source$sql,
-    name = reference$name,
-    schema = reference$schema,
+    item = catalog %||% storage[["item"]],
+    workspace = owner %||% if (is.null(catalog)) storage[["workspace"]],
+    sql = source[["sql"]],
+    name = reference[["name"]],
+    schema = reference[["schema"]],
     storage = storage
   )
 }
@@ -497,19 +497,19 @@ fabric_warehouse_table <- function(
   origin, target, lakehouse_read = FALSE
 ) {
   if (is.null(origin)) return(NULL)
-  if (!is.null(origin$sql)) {
-    if (!is.null(target$sql)) {
-      if (!identical(origin$sql, target$sql)) {
+  if (!is.null(origin[["sql"]])) {
+    if (!is.null(target[["sql"]])) {
+      if (!identical(origin[["sql"]], target[["sql"]])) {
         fabric_table_conflict("The table belongs to a different SQL endpoint or database.")
       }
       # Server strings have no Fabric IDs. The full SQL coordinates must match.
-      if (is.null(target$item_id) || is.null(origin$item)) return(NULL)
-    } else if (is.null(origin$item)) {
+      if (is.null(target[["item_id"]]) || is.null(origin[["item"]])) return(NULL)
+    } else if (is.null(origin[["item"]])) {
       fabric_table_conflict("Cannot verify a SQL catalog against this OneLake item.")
     }
   }
-  record <- target$record %||% target$item_target$record %||%
-    target$item_target$lakehouse_record
+  record <- target[["record"]] %||% target[["item_target"]][["record"]] %||%
+    target[["item_target"]][["lakehouse_record"]]
   item_type <- if (lakehouse_read) "Lakehouse" else fabric_record_value(record, "type")
   item_name <- function(value) {
     if (is.null(value)) return(NULL)
@@ -518,8 +518,8 @@ fabric_warehouse_table <- function(
     }
     sub(paste0("\\.", item_type, "$"), "", value, ignore.case = TRUE)
   }
-  item <- c(target$item_id, fabric_record_value(record, "displayName"))
-  workspace <- c(target$workspace_id, fabric_record_value(record, "workspaceDisplayName"))
+  item <- c(target[["item_id"]], fabric_record_value(record, "displayName"))
+  workspace <- c(target[["workspace_id"]], fabric_record_value(record, "workspaceDisplayName"))
   matches <- function(value, choices) {
     if (is.null(value)) return(TRUE)
     if (!is.character(value) || length(value) != 1L || is.na(value)) return(FALSE)
@@ -527,8 +527,8 @@ fabric_warehouse_table <- function(
     tolower(value) %in% tolower(choices)
   }
   if (
-    !matches(item_name(origin$item), item_name(item)) ||
-      !matches(origin$workspace, workspace)
+    !matches(item_name(origin[["item"]]), item_name(item)) ||
+      !matches(origin[["workspace"]], workspace)
   ) {
     .fabric_abort(
       if (lakehouse_read) {
@@ -545,16 +545,16 @@ fabric_warehouse_table <- function(
       )
     )
   }
-  storage <- origin$storage
-  if (is.null(storage) || !matches(item_name(storage$item), item_name(item)) ||
-      !matches(storage$workspace, workspace)) {
+  storage <- origin[["storage"]]
+  if (is.null(storage) || !matches(item_name(storage[["item"]]), item_name(item)) ||
+      !matches(storage[["workspace"]], workspace)) {
     return(NULL)
   }
   # A local shortcut can point at another table in the same item. Use
   # storage to infer a flat layout only when it describes the selected name.
-  if (!identical(storage$table, origin$name) ||
-      (!is.null(storage$schema) && !is.null(origin$schema) &&
-       !identical(storage$schema, origin$schema))) {
+  if (!identical(storage[["table"]], origin[["name"]]) ||
+      (!is.null(storage[["schema"]]) && !is.null(origin[["schema"]]) &&
+       !identical(storage[["schema"]], origin[["schema"]]))) {
     return(NULL)
   }
   storage
@@ -588,7 +588,7 @@ fabric_warehouse_table <- function(
   if (inherits(target, "try-error")) {
     return(NULL)
   }
-  pieces <- strsplit(target$path, "/", fixed = TRUE)[[1L]]
+  pieces <- strsplit(target[["path"]], "/", fixed = TRUE)[[1L]]
   if (
     !length(pieces) %in% c(2L, 3L) ||
       !identical(tolower(pieces[[1L]]), "tables")
@@ -596,8 +596,8 @@ fabric_warehouse_table <- function(
     return(NULL)
   }
   list(
-    workspace = target$workspace,
-    item = target$item,
+    workspace = target[["workspace"]],
+    item = target[["item"]],
     table = pieces[[length(pieces)]],
     schema = if (length(pieces) == 3L) pieces[[2L]] else NULL
   )
@@ -609,9 +609,9 @@ fabric_warehouse_table <- function(
   fabric_records = list()
 ) {
   full_name <- paste(
-    context$item_id,
-    table_target$schema,
-    table_target$table,
+    context[["item_id"]],
+    table_target[["schema"]],
+    table_target[["table"]],
     sep = "."
   )
   request <- httr2::req_url_query(
@@ -620,32 +620,32 @@ fabric_warehouse_table <- function(
       "/tables/",
       utils::URLencode(full_name, reserved = TRUE, repeated = TRUE)
     )),
-    catalog_name = context$item_id,
-    schema_name = table_target$schema
+    catalog_name = context[["item_id"]],
+    schema_name = table_target[["schema"]]
   )
   record <- .httr2_json(
     request,
     simplifyVector = FALSE,
-    credential = context$storage_credential,
-    audience = .fabric_audience$storage
+    credential = context[["storage_credential"]],
+    audience = .fabric_audience[["storage"]]
   )
   .fabric_onelake_validate_identity(
-    record, c(context$item_id, context$catalog_aliases), table_target$schema,
-    context$error_class, table_target$table, require_name = TRUE
+    record, c(context[["item_id"]], context[["catalog_aliases"]]), table_target[["schema"]],
+    context[["error_class"]], table_target[["table"]], require_name = TRUE
   )
-  schema_record <- list(name = table_target$schema)
-  schema_record$lakehouse_schema_enabled <- .fabric_lakehouse_schema_enabled(
-    context$item_target$lakehouse_record
+  schema_record <- list(name = table_target[["schema"]])
+  schema_record[["lakehouse_schema_enabled"]] <- .fabric_lakehouse_schema_enabled(
+    context[["item_target"]][["lakehouse_record"]]
   )
   row <- .fabric_onelake_table_row(
     record,
-    workspace_id = context$workspace_id,
-    item_id = context$item_id,
-    schema_name = table_target$schema,
+    workspace_id = context[["workspace_id"]],
+    item_id = context[["item_id"]],
+    schema_name = table_target[["schema"]],
     schema_record = schema_record,
     fabric_record = .fabric_lakehouse_match_fabric_table(
       record,
-      table_target$schema,
+      table_target[["schema"]],
       fabric_records
     )
   )

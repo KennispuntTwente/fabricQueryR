@@ -280,9 +280,9 @@ fabric_pbi_refresh <- function(
     }
   )
   if (
-    identical(request$mode, "standard") &&
+    identical(request[["mode"]], "standard") &&
       identical(principal_type, "unknown") &&
-      !length(request$payload)
+      !length(request[["payload"]])
   ) {
     .fabric_abort(
       paste0(
@@ -293,9 +293,9 @@ fabric_pbi_refresh <- function(
     )
   }
   if (
-    identical(request$mode, "standard") &&
+    identical(request[["mode"]], "standard") &&
       identical(principal_type, "service_principal") &&
-      length(request$payload)
+      length(request[["payload"]])
   ) {
     .fabric_abort(
       "notify_option does not apply to service-principal refreshes",
@@ -312,7 +312,7 @@ fabric_pbi_refresh <- function(
     "POST",
     url,
     credential,
-    payload = request$payload,
+    payload = request[["payload"]],
     idempotent = FALSE
   )
   refresh_id <- .pbi_refresh_response_id(response, target)
@@ -322,9 +322,9 @@ fabric_pbi_refresh <- function(
     target = target,
     credential = credential,
     api_base = api_base,
-    location = response$location,
-    retry_after = response$retry_after,
-    mode = request$mode
+    location = response[["location"]],
+    retry_after = response[["retry_after"]],
+    mode = request[["mode"]]
   )
 }
 
@@ -429,7 +429,7 @@ fabric_pbi_refresh_status <- function(
 
   # Delaying only the first handle check avoids querying sooner than the submission response asks
 
-  next_poll_at <- context$refresh$next_poll_at
+  next_poll_at <- context[["refresh"]][["next_poll_at"]]
   if (!is.null(next_poll_at)) {
     delay <- as.numeric(difftime(next_poll_at, .now(), units = "secs"))
     if (is.finite(delay) && delay > 0) {
@@ -502,21 +502,21 @@ fabric_pbi_refresh_wait <- function(
     override_auth = override_auth
   )
   last <- NULL
-  next_poll_at <- if (is.null(context$refresh$retry_after)) {
+  next_poll_at <- if (is.null(context[["refresh"]][["retry_after"]])) {
     NULL
   } else {
-    context$refresh$next_poll_at
+    context[["refresh"]][["next_poll_at"]]
   }
   if (
     is.null(next_poll_at) &&
-      !is.null(context$refresh$submitted_at) &&
-      !is.null(context$refresh$retry_after)
+      !is.null(context[["refresh"]][["submitted_at"]]) &&
+      !is.null(context[["refresh"]][["retry_after"]])
   ) {
-    next_poll_at <- context$refresh$submitted_at +
-      context$refresh$retry_after
+    next_poll_at <- context[["refresh"]][["submitted_at"]] +
+      context[["refresh"]][["retry_after"]]
   }
   retry_after <- if (is.null(next_poll_at)) {
-    context$refresh$retry_after
+    context[["refresh"]][["retry_after"]]
   } else {
     max(
       0,
@@ -528,7 +528,7 @@ fabric_pbi_refresh_wait <- function(
 
   # Client cancellation and timeout remain distinct from service cancellation and timeout states
 
-  progress <- .fabric_poll_progress("Power BI refresh", context$id)
+  progress <- .fabric_poll_progress("Power BI refresh", context[["id"]])
   abort_timeout <- function(parent = NULL) {
     outcome <- if (isTRUE(cancel_on_timeout)) {
       .pbi_refresh_cancel_outcome(context, .sleep = .sleep, .now = .now)
@@ -539,16 +539,16 @@ fabric_pbi_refresh_wait <- function(
       sprintf(
         "Timed out after %s seconds waiting for Power BI refresh %s",
         format(timeout, trim = TRUE),
-        context$id
+        context[["id"]]
       ),
       class = c(
         "fabric_pbi_refresh_wait_timeout",
         "fabric_pbi_refresh_error"
       ),
-      refresh = context$refresh,
+      refresh = context[["refresh"]],
       last_status = last,
-      cancel_accepted = outcome$accepted,
-      cancel_error = outcome$error,
+      cancel_accepted = outcome[["accepted"]],
+      cancel_error = outcome[["error"]],
       parent = parent
     )
   }
@@ -565,10 +565,10 @@ fabric_pbi_refresh_wait <- function(
           "fabric_pbi_refresh_cancelled_by_caller",
           "fabric_pbi_refresh_error"
         ),
-        refresh = context$refresh,
+        refresh = context[["refresh"]],
         last_status = last,
-        cancel_accepted = outcome$accepted,
-        cancel_error = outcome$error
+        cancel_accepted = outcome[["accepted"]],
+        cancel_error = outcome[["error"]]
       )
     }
 
@@ -600,7 +600,7 @@ fabric_pbi_refresh_wait <- function(
       error = function(error) {
         if (
           inherits(error, "fabric_pbi_refresh_not_found") &&
-            context$refresh$mode %in% c("standard", "unknown")
+            context[["refresh"]][["mode"]] %in% c("standard", "unknown")
         ) {
           return(NULL)
         }
@@ -624,32 +624,32 @@ fabric_pbi_refresh_wait <- function(
       retry_after <- NULL
       next
     }
-    context$refresh <- last$refresh
-    retry_after <- last$retry_after
-    .fabric_poll_progress_update(progress, last$state)
-    if (last$state %in% .fabric_pbi_refresh_active_states) {
+    context[["refresh"]] <- last[["refresh"]]
+    retry_after <- last[["retry_after"]]
+    .fabric_poll_progress_update(progress, last[["state"]])
+    if (last[["state"]] %in% .fabric_pbi_refresh_active_states) {
       next
     }
-    if (!last$state %in% .fabric_pbi_refresh_terminal_states) {
+    if (!last[["state"]] %in% .fabric_pbi_refresh_terminal_states) {
       .fabric_abort(
-        paste0("Power BI returned an unknown refresh state: ", last$state),
+        paste0("Power BI returned an unknown refresh state: ", last[["state"]]),
         class = c(
           "fabric_pbi_refresh_unknown_status",
           "fabric_pbi_refresh_error"
         ),
-        refresh = context$refresh,
+        refresh = context[["refresh"]],
         refresh_status = last
       )
     }
     if (
-      last$state %in%
+      last[["state"]] %in%
         .fabric_pbi_refresh_success_states ||
         !isTRUE(error_on_failure)
     ) {
       .fabric_poll_progress_done(progress)
       return(last)
     }
-    .pbi_refresh_abort_terminal(last, context$refresh)
+    .pbi_refresh_abort_terminal(last, context[["refresh"]])
   }
 }
 
@@ -712,10 +712,10 @@ print.fabric_pbi_refresh <- function(x, ...) {
   .fabric_print(
     "fabric_pbi_refresh",
     list(
-      refresh = x$id,
-      dataset = x$dataset_id,
-      workspace = x$workspace_id %||% "My Workspace",
-      mode = x$mode
+      refresh = x[["id"]],
+      dataset = x[["dataset_id"]],
+      workspace = x[["workspace_id"]] %||% "My Workspace",
+      mode = x[["mode"]]
     )
   )
   invisible(x)
@@ -732,9 +732,9 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
   .fabric_print(
     "fabric_pbi_refresh_detail",
     list(
-      refresh = x$id,
-      state = x$state,
-      attempts = x$number_of_attempts %||% length(x$attempts)
+      refresh = x[["id"]],
+      state = x[["state"]],
+      attempts = x[["number_of_attempts"]] %||% length(x[["attempts"]])
     )
   )
   invisible(x)
@@ -841,8 +841,8 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
       credential = credential,
       api_base = api_base
     )
-    workspace_id <- ids$group_id
-    dataset_id <- ids$dataset_id
+    workspace_id <- ids[["group_id"]]
+    dataset_id <- ids[["dataset_id"]]
   }
   if (is.null(workspace_id) && !isTRUE(my_workspace)) {
     .fabric_abort(
@@ -973,7 +973,7 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
     )
   )
   if (!length(payload)) {
-    payload$type <- "Automatic"
+    payload[["type"]] <- "Automatic"
   }
   list(mode = mode, payload = payload)
 }
@@ -988,10 +988,10 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
     return(principal_type)
   }
   if (
-    inherits(token, "fabric_credential") && !is.null(token$client_credentials)
+    inherits(token, "fabric_credential") && !is.null(token[["client_credentials"]])
   ) {
     return(
-      if (isTRUE(token$client_credentials)) "service_principal" else "delegated"
+      if (isTRUE(token[["client_credentials"]])) "service_principal" else "delegated"
     )
   }
   if (!is.null(token)) {
@@ -1023,7 +1023,7 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
     if (!is.null(refresh_id)) {
       .fabric_abort("refresh_id cannot be combined with a refresh detail")
     }
-    handle <- refresh$refresh
+    handle <- refresh[["refresh"]]
     for (field in c("id", "request_id", "dataset_id", "workspace_id", "my_workspace")) {
       expected <- handle[[if (field == "request_id") "id" else field]]
       actual <- refresh[[field]]
@@ -1065,16 +1065,16 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
     handle <- refresh
     if (override_auth) {
       reference <- .pbi_refresh_credential_reference(credential)
-      handle$credential <- reference$reference
-      handle$.credential_key <- reference$key
+      handle[["credential"]] <- reference[["reference"]]
+      handle[[".credential_key"]] <- reference[["key"]]
     }
-    base <- pbi_api_base(handle$api_base %||% api_base)
+    base <- pbi_api_base(handle[["api_base"]] %||% api_base)
     return(list(
-      id = handle$id,
+      id = handle[["id"]],
       target = list(
-        workspace_id = handle$workspace_id,
-        dataset_id = handle$dataset_id,
-        my_workspace = handle$my_workspace
+        workspace_id = handle[["workspace_id"]],
+        dataset_id = handle[["dataset_id"]],
+        my_workspace = handle[["my_workspace"]]
       ),
       api_base = base,
       credential = credential,
@@ -1136,8 +1136,8 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
   request <- httr2::request(url) |>
     httr2::req_method(method)
   if (!is.null(payload) && length(payload)) {
-    if (!is.null(payload$objects)) {
-      payload$objects <- I(payload$objects)
+    if (!is.null(payload[["objects"]])) {
+      payload[["objects"]] <- I(payload[["objects"]])
     }
     request <- httr2::req_body_json(
       request,
@@ -1151,7 +1151,7 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
   response <- .httr2_perform(
     request,
     credential = credential,
-    audience = .fabric_audience$power_bi,
+    audience = .fabric_audience[["power_bi"]],
     idempotent = idempotent,
     accepted_status = accepted_status,
     deadline = deadline,
@@ -1193,9 +1193,9 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
       unresolved("Power BI accepted the refresh without a valid refresh Location.")
     }
     scope <- fabric_route_scope(location)
-    expected <- list(workspace_id = target$workspace_id, item_id = target$dataset_id)
+    expected <- list(workspace_id = target[["workspace_id"]], item_id = target[["dataset_id"]])
     if (fabric_scope_conflict(scope, expected) ||
-        (isTRUE(target$my_workspace) && !is.null(scope$workspace_id))) {
+        (isTRUE(target[["my_workspace"]]) && !is.null(scope[["workspace_id"]]))) {
       unresolved("The accepted refresh Location refers to another workspace or dataset.")
     }
   }
@@ -1225,7 +1225,7 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
   }
   response <- .pbi_refresh_request(
     "GET",
-    request$url,
+    request[["url"]],
     credential,
     idempotent = TRUE,
     deadline = deadline,
@@ -1237,14 +1237,14 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
       "refresh history must be a JSON object containing `value`"
     )
   }
-  body <- response$body
+  body <- response[["body"]]
   .pbi_refresh_object(body, "refresh history")
   if (!"value" %in% names(body)) {
     .pbi_refresh_protocol_abort(
       "refresh history must contain a `value` array"
     )
   }
-  values <- body$value
+  values <- body[["value"]]
   .pbi_refresh_object_array(values, "refresh history `value`")
   values
 }
@@ -1282,20 +1282,20 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
   .now = Sys.time
 ) {
   values <- .pbi_refresh_history_values(
-    context$api_base,
-    context$target,
-    context$credential,
+    context[["api_base"]],
+    context[["target"]],
+    context[["credential"]],
     deadline = deadline,
     .sleep = .sleep,
     .now = .now
   )
   ids <- .pbi_refresh_history_ids(values)
-  index <- match(tolower(context$id), tolower(ids))
+  index <- match(tolower(context[["id"]]), tolower(ids))
   if (is.na(index)) {
     .fabric_abort(
       sprintf(
         "Power BI refresh %s is not available in refresh history",
-        context$id
+        context[["id"]]
       ),
       class = c("fabric_pbi_refresh_not_found", "fabric_pbi_refresh_error")
     )
@@ -1305,7 +1305,7 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
 
 # Classify one refresh-history value into the public request mode
 .pbi_refresh_history_mode <- function(value) {
-  if (identical(value$refreshType, "ViaEnhancedApi")) {
+  if (identical(value[["refreshType"]], "ViaEnhancedApi")) {
     "enhanced"
   } else {
     "standard"
@@ -1348,9 +1348,9 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
   structure(
     list(
       id = refresh_id,
-      workspace_id = target$workspace_id,
-      dataset_id = target$dataset_id,
-      my_workspace = target$my_workspace,
+      workspace_id = target[["workspace_id"]],
+      dataset_id = target[["dataset_id"]],
+      my_workspace = target[["my_workspace"]],
       location = location,
       retry_after = retry_after,
       submitted_at = submitted_at,
@@ -1361,8 +1361,8 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
       },
       mode = mode,
       api_base = api_base,
-      credential = reference$reference,
-      .credential_key = reference$key
+      credential = reference[["reference"]],
+      .credential_key = reference[["key"]]
     ),
     class = "fabric_pbi_refresh"
   )
@@ -1379,7 +1379,7 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
 
 # Recover an in-process credential or ask the caller to authenticate again
 .pbi_refresh_credential <- function(refresh) {
-  stored <- refresh$credential
+  stored <- refresh[["credential"]]
   if (inherits(stored, "fabric_credential")) {
     return(stored)
   }
@@ -1410,19 +1410,19 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
   .sleep = Sys.sleep,
   .now = Sys.time
 ) {
-  history_fallback <- context$refresh$mode %in% c("standard", "unknown")
+  history_fallback <- context[["refresh"]][["mode"]] %in% c("standard", "unknown")
   response <- tryCatch(
     .pbi_refresh_request(
       "GET",
-      .pbi_refresh_item_url(context$api_base, context$target, context$id),
-      context$credential,
+      .pbi_refresh_item_url(context[["api_base"]], context[["target"]], context[["id"]]),
+      context[["credential"]],
       idempotent = TRUE,
       deadline = deadline,
       .sleep = .sleep,
       .now = .now
     ),
     fabric_http_error = function(cnd) {
-      if (history_fallback && isTRUE(cnd$status %in% c(400L, 404L))) {
+      if (history_fallback && isTRUE(cnd[["status"]] %in% c(400L, 404L))) {
         return(NULL)
       }
       rlang::cnd_signal(cnd)
@@ -1430,10 +1430,10 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
   )
   if (!is.null(response)) {
     return(.pbi_refresh_detail(
-      response$body,
-      context$refresh,
-      status_code = response$status_code,
-      retry_after = response$retry_after,
+      response[["body"]],
+      context[["refresh"]],
+      status_code = response[["status_code"]],
+      retry_after = response[["retry_after"]],
       received_at = .now()
     ))
   }
@@ -1444,9 +1444,9 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
     .sleep = .sleep,
     .now = .now
   )
-  refresh <- context$refresh
-  if (identical(refresh$mode, "unknown")) {
-    refresh$mode <- .pbi_refresh_history_mode(value)
+  refresh <- context[["refresh"]]
+  if (identical(refresh[["mode"]], "unknown")) {
+    refresh[["mode"]] <- .pbi_refresh_history_mode(value)
   }
   .pbi_refresh_detail(
     value,
@@ -1463,16 +1463,16 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
   .sleep = Sys.sleep,
   .now = Sys.time
 ) {
-  if (identical(context$refresh$mode, "unknown")) {
+  if (identical(context[["refresh"]][["mode"]], "unknown")) {
     value <- .pbi_refresh_history_value(
       context,
       deadline = deadline,
       .sleep = .sleep,
       .now = .now
     )
-    context$refresh$mode <- .pbi_refresh_history_mode(value)
+    context[["refresh"]][["mode"]] <- .pbi_refresh_history_mode(value)
   }
-  if (identical(context$refresh$mode, "standard")) {
+  if (identical(context[["refresh"]][["mode"]], "standard")) {
     .fabric_abort(
       "Standard Power BI refreshes cannot be cancelled",
       class = c(
@@ -1484,8 +1484,8 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
   .httr2_allow_absent(
     .pbi_refresh_request(
       "DELETE",
-      .pbi_refresh_item_url(context$api_base, context$target, context$id),
-      context$credential,
+      .pbi_refresh_item_url(context[["api_base"]], context[["target"]], context[["id"]]),
+      context[["credential"]],
       idempotent = FALSE,
       accepted_status = 202L,
       deadline = deadline,
@@ -1536,18 +1536,18 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
   request_id <- body[["requestId"]]
   if (
     !is.null(request_id) &&
-      (!is.character(request_id) || !identical(tolower(request_id), tolower(refresh$id)))
+      (!is.character(request_id) || !identical(tolower(request_id), tolower(refresh[["id"]])))
   ) {
     .pbi_refresh_protocol_abort("the returned requestId does not match the requested refresh")
   }
-  refresh$retry_after <- retry_after
-  refresh$next_poll_at <- if (is.null(retry_after)) {
+  refresh[["retry_after"]] <- retry_after
+  refresh[["next_poll_at"]] <- if (is.null(retry_after)) {
     NULL
   } else {
     received_at + retry_after
   }
-  raw_messages <- body$messages %||% list()
-  raw_attempts <- body$refreshAttempts %||% list()
+  raw_messages <- body[["messages"]] %||% list()
+  raw_attempts <- body[["refreshAttempts"]] %||% list()
   .pbi_refresh_object_array(raw_messages, "refresh detail `messages`")
   .pbi_refresh_object_array(raw_attempts, "refresh detail `refreshAttempts`")
   messages <- lapply(raw_messages, .pbi_refresh_message)
@@ -1557,46 +1557,46 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
   )
   message_types <- tolower(vapply(
     messages,
-    function(message) message$type %||% "",
+    function(message) message[["type"]] %||% "",
     character(1)
   ))
   has_warnings <- "warning" %in% message_types
   has_errors <- "error" %in% message_types
-  service_error <- .pbi_refresh_service_error(body$serviceExceptionJson)
-  end_time <- .pbi_refresh_time(body$endTime)
+  service_error <- .pbi_refresh_service_error(body[["serviceExceptionJson"]])
+  end_time <- .pbi_refresh_time(body[["endTime"]])
   state <- .pbi_refresh_state(
-    status = body$status,
-    extended_status = body$extendedStatus,
+    status = body[["status"]],
+    extended_status = body[["extendedStatus"]],
     status_code = status_code,
     has_warnings = has_warnings,
     history = history,
     ended = !is.null(end_time)
   )
-  refresh_type <- body$refreshType %||% body$initiatedBy
+  refresh_type <- body[["refreshType"]] %||% body[["initiatedBy"]]
   details_url <- .pbi_refresh_details_url(refresh)
   structure(
     list(
-      id = refresh$id,
-      request_id = refresh$id,
-      dataset_id = refresh$dataset_id,
-      workspace_id = refresh$workspace_id,
-      my_workspace = refresh$my_workspace,
+      id = refresh[["id"]],
+      request_id = refresh[["id"]],
+      dataset_id = refresh[["dataset_id"]],
+      workspace_id = refresh[["workspace_id"]],
+      my_workspace = refresh[["my_workspace"]],
       state = state,
-      status = body$status %||% "Unknown",
-      extended_status = body$extendedStatus,
+      status = body[["status"]] %||% "Unknown",
+      extended_status = body[["extendedStatus"]],
       refresh_type = refresh_type,
-      type = body$type,
-      current_refresh_type = body$currentRefreshType,
-      commit_mode = body$commitMode,
-      start_time = .pbi_refresh_time(body$startTime),
+      type = body[["type"]],
+      current_refresh_type = body[["currentRefreshType"]],
+      commit_mode = body[["commitMode"]],
+      start_time = .pbi_refresh_time(body[["startTime"]]),
       end_time = end_time,
-      number_of_attempts = body$numberOfAttempts %||% length(attempts),
+      number_of_attempts = body[["numberOfAttempts"]] %||% length(attempts),
       attempts = attempts,
-      objects = body$objects %||% list(),
+      objects = body[["objects"]] %||% list(),
       messages = messages,
       has_warnings = has_warnings,
       has_errors = has_errors || !is.null(service_error),
-      service_exception = body$serviceExceptionJson,
+      service_exception = body[["serviceExceptionJson"]],
       service_error = service_error,
       details_url = details_url,
       retry_after = retry_after,
@@ -1611,9 +1611,9 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
 # Normalize one automatic refresh attempt and its diagnostic information
 .pbi_refresh_attempt <- function(attempt) {
   .pbi_refresh_object(attempt, "refresh attempt")
-  service_error <- .pbi_refresh_service_error(attempt$serviceExceptionJson)
-  end_time <- .pbi_refresh_time(attempt$endTime)
-  status <- attempt$status
+  service_error <- .pbi_refresh_service_error(attempt[["serviceExceptionJson"]])
+  end_time <- .pbi_refresh_time(attempt[["endTime"]])
+  status <- attempt[["status"]]
   if (is.null(status)) {
     status <- if (!is.null(service_error)) {
       "Failed"
@@ -1624,14 +1624,14 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
     }
   }
   list(
-    id = attempt$attemptId,
-    type = attempt$type,
+    id = attempt[["attemptId"]],
+    type = attempt[["type"]],
     status = status,
-    start_time = .pbi_refresh_time(attempt$startTime),
+    start_time = .pbi_refresh_time(attempt[["startTime"]]),
     end_time = end_time,
-    service_exception = attempt$serviceExceptionJson,
+    service_exception = attempt[["serviceExceptionJson"]],
     service_error = service_error,
-    execution_metrics = attempt$executionMetrics %||% list(),
+    execution_metrics = attempt[["executionMetrics"]] %||% list(),
     raw = attempt
   )
 }
@@ -1640,9 +1640,9 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
 .pbi_refresh_message <- function(message) {
   .pbi_refresh_object(message, "refresh message")
   list(
-    code = message$code,
-    type = message$type,
-    message = message$message,
+    code = message[["code"]],
+    type = message[["type"]],
+    message = message[["message"]],
     raw = message
   )
 }
@@ -1813,29 +1813,29 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
 
 # Build the documented Fabric refresh-details browser link
 .pbi_refresh_details_url <- function(refresh) {
-  workspace <- refresh$workspace_id %||%
-    if (isTRUE(refresh$my_workspace)) "me" else NULL
+  workspace <- refresh[["workspace_id"]] %||%
+    if (isTRUE(refresh[["my_workspace"]])) "me" else NULL
   if (is.null(workspace)) {
     return(NULL)
   }
   sprintf(
     "https://app.powerbi.com/groups/%s/datasets/%s/refreshdetails/%s",
     workspace,
-    refresh$dataset_id,
-    refresh$id
+    refresh[["dataset_id"]],
+    refresh[["id"]]
   )
 }
 
 # Build the refresh collection URL for a shared or personal workspace
 .pbi_refresh_collection_url <- function(api_base, target) {
-  if (isTRUE(target$my_workspace)) {
-    sprintf("%s/datasets/%s/refreshes", api_base, target$dataset_id)
+  if (isTRUE(target[["my_workspace"]])) {
+    sprintf("%s/datasets/%s/refreshes", api_base, target[["dataset_id"]])
   } else {
     sprintf(
       "%s/groups/%s/datasets/%s/refreshes",
       api_base,
-      target$workspace_id,
-      target$dataset_id
+      target[["workspace_id"]],
+      target[["dataset_id"]]
     )
   }
 }
@@ -2001,7 +2001,7 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
 # Validate a scalar whole number with an inclusive lower bound
 .pbi_refresh_whole_number <- function(value, name, minimum) {
   .pbi_refresh_number(value, name, minimum)
-  if (value != floor(value) || value > .Machine$integer.max) {
+  if (value != floor(value) || value > .Machine[["integer.max"]]) {
     .fabric_abort(paste0(
       name,
       " must be a whole number within R's integer range"
@@ -2013,7 +2013,7 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
 # Raise a typed condition for a terminal service failure
 .pbi_refresh_abort_terminal <- function(detail, refresh) {
   class_name <- switch(
-    detail$state,
+    detail[["state"]],
     Failed = "fabric_pbi_refresh_failed",
     TimedOut = "fabric_pbi_refresh_service_timeout",
     Cancelled = "fabric_pbi_refresh_cancelled",
@@ -2022,12 +2022,12 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
   )
   message <- paste0(
     "Power BI refresh ",
-    refresh$id,
+    refresh[["id"]],
     " finished with state ",
-    detail$state
+    detail[["state"]]
   )
-  service_message <- detail$service_error$errorDescription %||%
-    detail$service_error$message
+  service_message <- detail[["service_error"]][["errorDescription"]] %||%
+    detail[["service_error"]][["message"]]
   if (
     is.character(service_message) &&
       length(service_message) == 1L &&

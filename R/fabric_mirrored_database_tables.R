@@ -139,15 +139,15 @@ fabric_mirrored_database_tables <- function(
     storage_token
   )
   .fabric_onelake_table_inventory(
-    workspace_id = context$workspace_id,
-    item_id = context$item_id,
-    catalog_aliases = context$catalog_aliases,
+    workspace_id = context[["workspace_id"]],
+    item_id = context[["item_id"]],
+    catalog_aliases = context[["catalog_aliases"]],
     schema = schema,
     detail = detail,
     page_size = page_size,
-    credential = context$storage_credential,
-    table_base = context$table_base,
-    error_class = context$error_class
+    credential = context[["storage_credential"]],
+    table_base = context[["table_base"]],
+    error_class = context[["error_class"]]
   )
 }
 
@@ -182,7 +182,7 @@ fabric_mirrored_database_table <- function(
     storage_token
   )
   table_target <- .fabric_onelake_table_target(
-    table, schema, context$default_schema, context = context
+    table, schema, context[["default_schema"]], context = context
   )
   .fabric_onelake_table_detail(context, table_target)
 }
@@ -223,17 +223,17 @@ fabric_mirrored_database_read_table <- function(
     storage_token = storage_token
   )
   table_target <- .fabric_onelake_table_target(
-    table, schema, context$default_schema, context = context, use_storage = TRUE
+    table, schema, context[["default_schema"]], context = context, use_storage = TRUE
   )
   fabric_onelake_read_delta_table(
-    table_path = table_target$table,
-    workspace_name = context$item_target$workspace_record %||% context$workspace_id,
-    lakehouse_name = context$item_target$record,
-    schema = table_target$schema,
+    table_path = table_target[["table"]],
+    workspace_name = context[["item_target"]][["workspace_record"]] %||% context[["workspace_id"]],
+    lakehouse_name = context[["item_target"]][["record"]],
+    schema = table_target[["schema"]],
     item_type = "MirroredDatabase",
     tenant_id = tenant_id,
     client_id = client_id,
-    token = context$storage_credential,
+    token = context[["storage_credential"]],
     auth_args = list(),
     version = version,
     verbose = verbose,

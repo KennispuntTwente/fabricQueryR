@@ -1,9 +1,9 @@
 # Select lossless R representations before nanoarrow converts any buffers.
 .fabric_arrow_exact_ptype <- function(schema) {
-  if (!is.null(schema$dictionary)) {
-    return(.fabric_arrow_exact_ptype(schema$dictionary))
+  if (!is.null(schema[["dictionary"]])) {
+    return(.fabric_arrow_exact_ptype(schema[["dictionary"]]))
   }
-  format <- schema$format
+  format <- schema[["format"]]
   if (grepl("^d:", format) || format %in% c("l", "L")) {
     return(character())
   }
@@ -11,18 +11,18 @@
     return(double())
   }
   if (identical(format, "+s")) {
-    columns <- lapply(schema$children, .fabric_arrow_exact_ptype)
+    columns <- lapply(schema[["children"]], .fabric_arrow_exact_ptype)
     return(structure(columns, class = "data.frame", row.names = integer()))
   }
   prototype <- nanoarrow::infer_nanoarrow_ptype(schema)
-  if (inherits(prototype, "vctrs_list_of") && length(schema$children) == 1L) {
-    attr(prototype, "ptype") <- .fabric_arrow_exact_ptype(schema$children[[1L]])
+  if (inherits(prototype, "vctrs_list_of") && length(schema[["children"]]) == 1L) {
+    attr(prototype, "ptype") <- .fabric_arrow_exact_ptype(schema[["children"]][[1L]])
   }
   prototype
 }
 
 .fabric_arrow_exact_tibble <- function(stream) {
-  schema <- stream$get_schema()
+  schema <- stream[["get_schema"]]()
   has_uint64 <- .fabric_arrow_has_uint64(schema)
   conversion_schema <- if (has_uint64) {
     # Signed and unsigned 64-bit integers share their physical buffer layout.
@@ -56,7 +56,7 @@
 # structs in backing buffers that are not part of the selected result.
 .fabric_arrow_validate_struct_collection <- function(
   array,
-  rows = seq_len(array$length) - 1,
+  rows = seq_len(array[["length"]]) - 1,
   path = character()
 ) {
   schema <- nanoarrow::infer_nanoarrow_schema(array)
@@ -66,16 +66,16 @@
   if (!length(rows)) {
     return(invisible(NULL))
   }
-  supported_layout <- schema$format %in%
+  supported_layout <- schema[["format"]] %in%
     c("+s", "+l", "+L", "+m") ||
-    startsWith(schema$format, "+w:") ||
-    !is.null(array$dictionary)
+    startsWith(schema[["format"]], "+w:") ||
+    !is.null(array[["dictionary"]])
   if (!supported_layout) {
     .fabric_abort(
       c(
         paste0(
           "Cannot collect Arrow structs inside layout `",
-          schema$format,
+          schema[["format"]],
           "` to a tibble."
         ),
         "i" = "Use result = \"arrow_stream\" to retain the Arrow representation."
@@ -85,24 +85,24 @@
         "fabric_arrow_error",
         "fabric_error"
       ),
-      arrow_format = schema$format
+      arrow_format = schema[["format"]]
     )
   }
   logical_schema <- schema
-  while (!is.null(logical_schema$dictionary)) {
-    logical_schema <- logical_schema$dictionary
+  while (!is.null(logical_schema[["dictionary"]])) {
+    logical_schema <- logical_schema[["dictionary"]]
   }
-  validity <- if (length(array$buffers)) {
-    nanoarrow::convert_buffer(array$buffers[[1L]], logical())
+  validity <- if (length(array[["buffers"]])) {
+    nanoarrow::convert_buffer(array[["buffers"]][[1L]], logical())
   } else {
     logical()
   }
   valid <- if (length(validity)) {
-    validity[array$offset + rows + 1]
+    validity[array[["offset"]] + rows + 1]
   } else {
     logical()
   }
-  if (identical(logical_schema$format, "+s") && !all(valid)) {
+  if (identical(logical_schema[["format"]], "+s") && !all(valid)) {
     column <- if (length(path)) paste(path, collapse = ".") else "<rows>"
     .fabric_abort(
       c(
@@ -130,26 +130,26 @@
   if (!length(rows)) {
     return(invisible(NULL))
   }
-  if (!is.null(array$dictionary)) {
+  if (!is.null(array[["dictionary"]])) {
     indices <- nanoarrow::convert_array(
       nanoarrow::nanoarrow_array_modify(array, list(dictionary = NULL)),
       to = double()
     )
     .fabric_arrow_validate_struct_collection(
-      array$dictionary,
+      array[["dictionary"]],
       unique(indices[rows + 1]),
       path
     )
-  } else if (identical(schema$format, "+s")) {
-    for (index in seq_along(array$children)) {
+  } else if (identical(schema[["format"]], "+s")) {
+    for (index in seq_along(array[["children"]])) {
       .fabric_arrow_validate_struct_collection(
-        array$children[[index]],
+        array[["children"]][[index]],
         rows,
-        c(path, names(schema$children)[[index]])
+        c(path, names(schema[["children"]])[[index]])
       )
     }
-  } else if (schema$format %in% c("+l", "+L", "+m")) {
-    offset_schema <- if (identical(schema$format, "+L")) {
+  } else if (schema[["format"]] %in% c("+l", "+L", "+m")) {
+    offset_schema <- if (identical(schema[["format"]], "+L")) {
       nanoarrow::na_int64()
     } else {
       nanoarrow::na_int32()
@@ -157,13 +157,13 @@
     offsets <- nanoarrow::nanoarrow_array_modify(
       nanoarrow::nanoarrow_array_init(offset_schema),
       list(
-        length = array$offset + array$length + 1,
-        buffers = list(raw(), array$buffers[[2L]])
+        length = array[["offset"]] + array[["length"]] + 1,
+        buffers = list(raw(), array[["buffers"]][[2L]])
       )
     )
     offsets <- nanoarrow::convert_array(offsets, to = double())
-    starts <- offsets[array$offset + rows + 1]
-    sizes <- offsets[array$offset + rows + 2] - starts
+    starts <- offsets[array[["offset"]] + rows + 1]
+    sizes <- offsets[array[["offset"]] + rows + 2] - starts
     child_rows <- unlist(
       Map(
         function(start, size) {
@@ -175,20 +175,20 @@
       use.names = FALSE
     )
     .fabric_arrow_validate_struct_collection(
-      array$children[[1L]],
+      array[["children"]][[1L]],
       child_rows,
       c(path, "[]")
     )
-  } else if (startsWith(schema$format, "+w:")) {
-    size <- as.numeric(substring(schema$format, 4L))
+  } else if (startsWith(schema[["format"]], "+w:")) {
+    size <- as.numeric(substring(schema[["format"]], 4L))
     child_rows <- unlist(
-      lapply(array$offset + rows, function(row) {
+      lapply(array[["offset"]] + rows, function(row) {
         row * size + seq_len(size) - 1
       }),
       use.names = FALSE
     )
     .fabric_arrow_validate_struct_collection(
-      array$children[[1L]],
+      array[["children"]][[1L]],
       child_rows,
       c(path, "[]")
     )
@@ -197,30 +197,30 @@
 }
 
 .fabric_arrow_schema_has_struct <- function(schema) {
-  identical(schema$format, "+s") ||
-    (!is.null(schema$dictionary) &&
-      .fabric_arrow_schema_has_struct(schema$dictionary)) ||
-    any(vapply(schema$children, .fabric_arrow_schema_has_struct, logical(1)))
+  identical(schema[["format"]], "+s") ||
+    (!is.null(schema[["dictionary"]]) &&
+      .fabric_arrow_schema_has_struct(schema[["dictionary"]])) ||
+    any(vapply(schema[["children"]], .fabric_arrow_schema_has_struct, logical(1)))
 }
 
 .fabric_arrow_has_uint64 <- function(schema) {
-  identical(schema$format, "L") ||
-    (!is.null(schema$dictionary) &&
-      .fabric_arrow_has_uint64(schema$dictionary)) ||
-    any(vapply(schema$children, .fabric_arrow_has_uint64, logical(1)))
+  identical(schema[["format"]], "L") ||
+    (!is.null(schema[["dictionary"]]) &&
+      .fabric_arrow_has_uint64(schema[["dictionary"]])) ||
+    any(vapply(schema[["children"]], .fabric_arrow_has_uint64, logical(1)))
 }
 
 .fabric_arrow_uint64_signed_schema <- function(schema) {
   updates <- list()
-  if (identical(schema$format, "L")) {
-    updates$format <- "l"
+  if (identical(schema[["format"]], "L")) {
+    updates[["format"]] <- "l"
   }
-  if (!is.null(schema$dictionary)) {
-    updates$dictionary <- .fabric_arrow_uint64_signed_schema(schema$dictionary)
+  if (!is.null(schema[["dictionary"]])) {
+    updates[["dictionary"]] <- .fabric_arrow_uint64_signed_schema(schema[["dictionary"]])
   }
-  if (length(schema$children)) {
-    updates$children <- lapply(
-      schema$children,
+  if (length(schema[["children"]])) {
+    updates[["children"]] <- lapply(
+      schema[["children"]],
       .fabric_arrow_uint64_signed_schema
     )
   }
@@ -231,22 +231,22 @@
 # its children. Normalize those slices before converting any nested buffers.
 .fabric_arrow_normalize_struct_slices <- function(array) {
   schema <- nanoarrow::infer_nanoarrow_schema(array)
-  children <- array$children
+  children <- array[["children"]]
   updates <- list()
-  if (identical(schema$format, "+s")) {
-    validity <- nanoarrow::convert_buffer(array$buffers[[1L]], logical())
+  if (identical(schema[["format"]], "+s")) {
+    validity <- nanoarrow::convert_buffer(array[["buffers"]][[1L]], logical())
     if (length(validity)) {
-      validity <- validity[array$offset + seq_len(array$length)]
+      validity <- validity[array[["offset"]] + seq_len(array[["length"]])]
     }
     children <- lapply(children, function(child) {
       child_schema <- nanoarrow::infer_nanoarrow_schema(child)
-      child_is_null <- identical(child_schema$format, "n")
+      child_is_null <- identical(child_schema[["format"]], "n")
       child_updates <- list(
-        offset = child$offset + array$offset,
-        length = array$length,
+        offset = child[["offset"]] + array[["offset"]],
+        length = array[["length"]],
         null_count = if (child_is_null) {
-          array$length
-        } else if (child$null_count == 0L) {
+          array[["length"]]
+        } else if (child[["null_count"]] == 0L) {
           0L
         } else {
           -1L
@@ -254,43 +254,43 @@
       )
       if (!all(validity) && !child_is_null) {
         child_validity <- nanoarrow::convert_buffer(
-          child$buffers[[1L]],
+          child[["buffers"]][[1L]],
           logical()
         )
         child_validity <- if (length(child_validity)) {
-          child_validity[child_updates$offset + seq_len(array$length)] &
+          child_validity[child_updates[["offset"]] + seq_len(array[["length"]])] &
             validity
         } else {
           validity
         }
-        child_updates$buffers <- child$buffers
-        child_updates$buffers[[1L]] <- nanoarrow::as_nanoarrow_array(c(
-          rep(TRUE, child_updates$offset),
+        child_updates[["buffers"]] <- child[["buffers"]]
+        child_updates[["buffers"]][[1L]] <- nanoarrow::as_nanoarrow_array(c(
+          rep(TRUE, child_updates[["offset"]]),
           child_validity
-        ))$buffers[[2L]]
-        child_updates$null_count <- sum(!child_validity)
+        ))[["buffers"]][[2L]]
+        child_updates[["null_count"]] <- sum(!child_validity)
       }
       nanoarrow::nanoarrow_array_modify(
         child,
         child_updates
       )
     })
-    if (array$offset != 0L) {
+    if (array[["offset"]] != 0L) {
       if (length(validity)) {
-        updates$buffers <- list(
-          nanoarrow::as_nanoarrow_array(validity)$buffers[[2L]]
+        updates[["buffers"]] <- list(
+          nanoarrow::as_nanoarrow_array(validity)[["buffers"]][[2L]]
         )
-        updates$null_count <- sum(!validity)
+        updates[["null_count"]] <- sum(!validity)
       }
-      updates$offset <- 0L
+      updates[["offset"]] <- 0L
     }
   }
   if (length(children)) {
-    updates$children <- lapply(children, .fabric_arrow_normalize_struct_slices)
+    updates[["children"]] <- lapply(children, .fabric_arrow_normalize_struct_slices)
   }
-  if (!is.null(array$dictionary)) {
-    updates$dictionary <- .fabric_arrow_normalize_struct_slices(
-      array$dictionary
+  if (!is.null(array[["dictionary"]])) {
+    updates[["dictionary"]] <- .fabric_arrow_normalize_struct_slices(
+      array[["dictionary"]]
     )
   }
   nanoarrow::nanoarrow_array_modify(array, updates)
@@ -302,10 +302,10 @@
   if (is.null(value)) {
     return(NULL)
   }
-  if (!is.null(schema$dictionary)) {
-    return(.fabric_arrow_uint64_restore(value, schema$dictionary))
+  if (!is.null(schema[["dictionary"]])) {
+    return(.fabric_arrow_uint64_restore(value, schema[["dictionary"]]))
   }
-  if (identical(schema$format, "L")) {
+  if (identical(schema[["format"]], "L")) {
     negative <- !is.na(value) & startsWith(value, "-")
     magnitude <- substring(value[negative], 2L)
     magnitude <- paste0(strrep("0", 27L - nchar(magnitude)), magnitude)
@@ -320,18 +320,18 @@
       middle + (middle < 0) * 1e9,
       low + (low < 0) * 1e9
     )
-  } else if (identical(schema$format, "+s")) {
+  } else if (identical(schema[["format"]], "+s")) {
     for (index in seq_along(value)) {
       value[[index]] <- .fabric_arrow_uint64_restore(
         value[[index]],
-        schema$children[[index]]
+        schema[["children"]][[index]]
       )
     }
-  } else if (is.list(value) && length(schema$children) == 1L) {
+  } else if (is.list(value) && length(schema[["children"]]) == 1L) {
     for (index in seq_along(value)) {
       value[index] <- list(.fabric_arrow_uint64_restore(
         value[[index]],
-        schema$children[[1L]]
+        schema[["children"]][[1L]]
       ))
     }
   }
@@ -341,21 +341,21 @@
 # Use familiar scalar R types where their reserved NA encodings cannot collide.
 # Nested lists retain the lossless prototypes selected above.
 .fabric_arrow_exact_restore <- function(value, schema) {
-  if (!is.null(schema$dictionary)) {
-    return(.fabric_arrow_exact_restore(value, schema$dictionary))
+  if (!is.null(schema[["dictionary"]])) {
+    return(.fabric_arrow_exact_restore(value, schema[["dictionary"]]))
   }
-  if (identical(schema$format, "+s")) {
+  if (identical(schema[["format"]], "+s")) {
     for (index in seq_along(value)) {
       value[[index]] <- .fabric_arrow_exact_restore(
         value[[index]],
-        schema$children[[index]]
+        schema[["children"]][[index]]
       )
     }
-  } else if (identical(schema$format, "i")) {
+  } else if (identical(schema[["format"]], "i")) {
     if (!any(value == -2147483648, na.rm = TRUE)) {
       value <- as.integer(value)
     }
-  } else if (identical(schema$format, "l")) {
+  } else if (identical(schema[["format"]], "l")) {
     if (!any(value == "-9223372036854775808", na.rm = TRUE)) {
       value <- bit64::as.integer64(value)
     }

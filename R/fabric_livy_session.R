@@ -239,7 +239,7 @@ fabric_livy_session <- function(
     auth_args,
     audience
   )
-  FabricLivySession$new(
+  FabricLivySession[["new"]](
     livy_url = endpoint,
     credential = credential,
     payload = payload,
@@ -318,22 +318,22 @@ FabricLivySession <- R6::R6Class(
       )
       fabric_livy_check_flag(high_concurrency, "high_concurrency")
       fabric_livy_check_flag(verbose, "verbose")
-      self$high_concurrency <- high_concurrency
-      self$verbose <- verbose
+      self[["high_concurrency"]] <- high_concurrency
+      self[["verbose"]] <- verbose
       credential_reference <- fabric_livy_credential_reference(credential)
-      private$credential_ref <- credential_reference$reference
-      private$credential_key <- credential_reference$key
+      private[["credential_ref"]] <- credential_reference[["reference"]]
+      private[["credential_key"]] <- credential_reference[["key"]]
       type <- if (high_concurrency) {
         "highConcurrencySessions"
       } else {
         "sessions"
       }
-      private$collection_url <- fabric_livy_endpoint(livy_url, type)
+      private[["collection_url"]] <- fabric_livy_endpoint(livy_url, type)
       if (is.null(response)) {
         inform(verbose, "Creating Fabric Livy session")
         response <- fabric_livy_json(
           "POST",
-          private$collection_url,
+          private[["collection_url"]],
           credential,
           payload = payload,
           idempotent = FALSE
@@ -341,9 +341,9 @@ FabricLivySession <- R6::R6Class(
       }
       id <- as.character(response[["id"]] %||% "")
       fabric_livy_check_string(id, "Livy session response id")
-      self$id <- id
-      self$url <- paste0(private$collection_url, "/", id)
-      private$update(response)
+      self[["id"]] <- id
+      self[["url"]] <- paste0(private[["collection_url"]], "/", id)
+      private[["update"]](response)
       invisible(self)
     },
 
@@ -351,23 +351,23 @@ FabricLivySession <- R6::R6Class(
     #' @param ... Unused
     #' @returns `self`, invisibly
     print = function(...) {
-      label <- if (self$high_concurrency) {
+      label <- if (self[["high_concurrency"]]) {
         "Fabric high-concurrency Livy session"
       } else {
         "Fabric Livy session"
       }
       fields <- list(
-        id = self$id %||% "<not created>",
-        state = self$state %||% "<unknown>"
+        id = self[["id"]] %||% "<not created>",
+        state = self[["state"]] %||% "<unknown>"
       )
-      if (self$high_concurrency) {
+      if (self[["high_concurrency"]]) {
         fields[["session/repl"]] <- paste0(
-          self$session_id %||% "<pending>",
+          self[["session_id"]] %||% "<pending>",
           "/",
-          self$repl_id %||% "<pending>"
+          self[["repl_id"]] %||% "<pending>"
         )
       }
-      fields$closed <- self$closed
+      fields[["closed"]] <- self[["closed"]]
       .fabric_print(label, fields)
       invisible(self)
     },
@@ -377,17 +377,17 @@ FabricLivySession <- R6::R6Class(
     #' @param deadline Internal wall-clock deadline for the status request
     #' @returns The raw session response list
     status = function(refresh = TRUE, deadline = NULL) {
-      private$assert_open()
+      private[["assert_open"]]()
       fabric_livy_check_flag(refresh, "refresh")
       if (isTRUE(refresh)) {
-        private$update(fabric_livy_json(
+        private[["update"]](fabric_livy_json(
           "GET",
-          self$url,
-          fabric_livy_handle_credential(private$credential_ref),
+          self[["url"]],
+          fabric_livy_handle_credential(private[["credential_ref"]]),
           deadline = deadline
         ))
       }
-      self$response
+      self[["response"]]
     },
 
     #' @description Wait until the session can accept statements
@@ -395,46 +395,46 @@ FabricLivySession <- R6::R6Class(
     #' @param poll_interval Polling interval in seconds
     #' @returns `self`, invisibly
     wait = function(timeout = 600, poll_interval = 3) {
-      private$assert_open()
+      private[["assert_open"]]()
       fabric_livy_check_number(timeout, "timeout")
       fabric_livy_check_number(poll_interval, "poll_interval")
       deadline <- Sys.time() + timeout
       progress <- .fabric_poll_progress(
         "Fabric Livy session",
-        self$id,
-        verbose = self$verbose
+        self[["id"]],
+        verbose = self[["verbose"]]
       )
       repeat {
         if (fabric_livy_remaining(deadline) <= 0) {
-          fabric_livy_abort_timeout("session", self, self$response)
+          fabric_livy_abort_timeout("session", self, self[["response"]])
         }
         response <- tryCatch(
-          self$status(deadline = deadline),
+          self[["status"]](deadline = deadline),
           fabric_http_deadline_error = function(error) {
-            fabric_livy_abort_timeout("session", self, self$response)
+            fabric_livy_abort_timeout("session", self, self[["response"]])
           }
         )
         state <- fabric_livy_state(response)
         .fabric_poll_progress_update(progress, state)
-        ready <- if (self$high_concurrency) {
+        ready <- if (self[["high_concurrency"]]) {
           identical(state, "idle") &&
-            nzchar(self$session_id %||% "") &&
-            nzchar(self$repl_id %||% "")
+            nzchar(self[["session_id"]] %||% "") &&
+            nzchar(self[["repl_id"]] %||% "")
         } else {
           identical(state, "idle")
         }
 
         fabric_state <- tolower(
-          response$fabricSessionStateInfo$state %||% ""
+          response[["fabricSessionStateInfo"]][["state"]] %||% ""
         )
-        result <- tolower(response$result %||% "")
-        error_message <- response$fabricSessionStateInfo[["errorMessage"]]
+        result <- tolower(response[["result"]] %||% "")
+        error_message <- response[["fabricSessionStateInfo"]][["errorMessage"]]
         if (
           state %in%
             .fabric_livy_session_terminal_states ||
             fabric_state %in% c("error", "cancelled", "canceled") ||
             result %in% c("failed", "cancelled", "canceled") ||
-            length(response$fabricSessionStateInfo[["error"]]) > 0L ||
+            length(response[["fabricSessionStateInfo"]][["error"]]) > 0L ||
             any(nzchar(trimws(error_message)), na.rm = TRUE)
         ) {
           fabric_livy_abort_session(response)
@@ -457,27 +457,27 @@ FabricLivySession <- R6::R6Class(
       kind = c("spark", "pyspark", "sparkr", "sql"),
       source_id = NULL
     ) {
-      private$assert_open()
+      private[["assert_open"]]()
       fabric_livy_check_string(code, "code")
       kind <- match.arg(kind)
       if (!is.null(source_id)) {
         fabric_livy_check_string(source_id, "source_id")
       }
 
-      state <- tolower(self$state %||% "")
+      state <- tolower(self[["state"]] %||% "")
       if (state != "idle" && !state %in% .fabric_livy_session_terminal_states) {
-        self$status()
+        self[["status"]]()
       }
-      if (!identical(tolower(self$state %||% ""), "idle")) {
+      if (!identical(tolower(self[["state"]] %||% ""), "idle")) {
         .fabric_abort(
           "The Livy session is not ready; call session$wait() first"
         )
       }
-      endpoint <- private$statement_collection()
+      endpoint <- private[["statement_collection"]]()
       response <- fabric_livy_json(
         "POST",
         endpoint,
-        fabric_livy_handle_credential(private$credential_ref),
+        fabric_livy_handle_credential(private[["credential_ref"]]),
         payload = Filter(
           Negate(is.null),
           list(
@@ -489,12 +489,12 @@ FabricLivySession <- R6::R6Class(
         kind = kind,
         idempotent = FALSE
       )
-      FabricLivyStatement$new(
+      FabricLivyStatement[["new"]](
         session = self,
         response = response,
         url = paste0(endpoint, "/", response[["id"]]),
-        credential = fabric_livy_handle_credential(private$credential_ref),
-        verbose = self$verbose,
+        credential = fabric_livy_handle_credential(private[["credential_ref"]]),
+        verbose = self[["verbose"]],
         kind = kind
       )
     },
@@ -515,26 +515,26 @@ FabricLivySession <- R6::R6Class(
     ) {
       fabric_livy_check_number(timeout, "timeout")
       fabric_livy_check_number(poll_interval, "poll_interval")
-      statement <- self$submit(
+      statement <- self[["submit"]](
         code = code,
         kind = match.arg(kind),
         source_id = source_id
       )
-      statement$wait(
+      statement[["wait"]](
         timeout = timeout,
         poll_interval = poll_interval
       )
-      statement$result(refresh = FALSE)
+      statement[["result"]](refresh = FALSE)
     },
 
     #' @description List every statement in this execution context
     #' @returns The raw Livy statements response
     statements = function() {
-      private$assert_open()
+      private[["assert_open"]]()
       response <- fabric_livy_json(
         "GET",
-        private$statement_collection(),
-        fabric_livy_handle_credential(private$credential_ref)
+        private[["statement_collection"]](),
+        fabric_livy_handle_credential(private[["credential_ref"]])
       )
       fabric_livy_statement_collection(response)
     },
@@ -542,16 +542,16 @@ FabricLivySession <- R6::R6Class(
     #' @description Reset a regular session's inactivity timeout
     #' @returns `self`, invisibly
     reset_timeout = function() {
-      private$assert_open()
-      if (self$high_concurrency) {
+      private[["assert_open"]]()
+      if (self[["high_concurrency"]]) {
         .fabric_abort(
           "reset_timeout() is not supported for high-concurrency sessions"
         )
       }
       fabric_livy_ok(
         "POST",
-        paste0(self$url, "/reset-timeout"),
-        fabric_livy_handle_credential(private$credential_ref),
+        paste0(self[["url"]], "/reset-timeout"),
+        fabric_livy_handle_credential(private[["credential_ref"]]),
         payload = structure(list(), names = character()),
         idempotent = FALSE
       )
@@ -562,20 +562,20 @@ FabricLivySession <- R6::R6Class(
     #' @param deadline Internal wall-clock deadline for the cleanup request
     #' @returns `TRUE` when closed or `FALSE` when already closed, invisibly
     close = function(deadline = NULL) {
-      if (isTRUE(self$closed)) {
+      if (isTRUE(self[["closed"]])) {
         return(invisible(FALSE))
       }
-      inform(self$verbose, "Closing Fabric Livy session")
+      inform(self[["verbose"]], "Closing Fabric Livy session")
       fabric_livy_ok(
         "DELETE",
-        self$url,
-        fabric_livy_handle_credential(private$credential_ref),
+        self[["url"]],
+        fabric_livy_handle_credential(private[["credential_ref"]]),
         idempotent = TRUE,
         accepted_status = 404L,
         deadline = deadline
       )
-      self$closed <- TRUE
-      inform(self$verbose, "Fabric Livy session closed", type = "success")
+      self[["closed"]] <- TRUE
+      inform(self[["verbose"]], "Fabric Livy session closed", type = "success")
       invisible(TRUE)
     }
   ),
@@ -587,7 +587,7 @@ FabricLivySession <- R6::R6Class(
     # Check that the session is still usable before a public method sends a
     # request. It takes no input and either returns quietly or raises an error
     assert_open = function() {
-      if (isTRUE(self$closed)) {
+      if (isTRUE(self[["closed"]])) {
         .fabric_abort("The Livy session is closed")
       }
     },
@@ -595,12 +595,12 @@ FabricLivySession <- R6::R6Class(
     # Copy fields from one Livy response onto the session and return that
     # response invisibly. Status-changing public methods use this after a call
     update = function(response) {
-      fabric_livy_validate_id(response[["id"]], self$id, "session")
-      if (self$high_concurrency) {
+      fabric_livy_validate_id(response[["id"]], self[["id"]], "session")
+      if (self[["high_concurrency"]]) {
         # The acquisition ID is distinct from the eventual execution target.
-        fabric_livy_validate_id(response[["sessionId"]], self$session_id, "backing session")
-        fabric_livy_validate_id(response[["replId"]], self$repl_id, "REPL")
-        if (is.null(self$session_id) &&
+        fabric_livy_validate_id(response[["sessionId"]], self[["session_id"]], "backing session")
+        fabric_livy_validate_id(response[["replId"]], self[["repl_id"]], "REPL")
+        if (is.null(self[["session_id"]]) &&
             xor(is.null(response[["sessionId"]]), is.null(response[["replId"]]))) {
           .fabric_abort(
             "Livy returned an incomplete high-concurrency session and REPL pair",
@@ -608,23 +608,23 @@ FabricLivySession <- R6::R6Class(
           )
         }
       }
-      self$response <- response
-      self$state <- response$state %||% self$state
-      self$session_id <- response[["sessionId"]] %||% self$session_id
-      self$repl_id <- response[["replId"]] %||% self$repl_id
+      self[["response"]] <- response
+      self[["state"]] <- response[["state"]] %||% self[["state"]]
+      self[["session_id"]] <- response[["sessionId"]] %||% self[["session_id"]]
+      self[["repl_id"]] <- response[["replId"]] %||% self[["repl_id"]]
       invisible(response)
     },
 
     # Build and return the statement collection URL for this session. Submit
     # and statement-list methods use it for normal and shared sessions
     statement_collection = function() {
-      if (!self$high_concurrency) {
-        return(paste0(self$url, "/statements"))
+      if (!self[["high_concurrency"]]) {
+        return(paste0(self[["url"]], "/statements"))
       }
 
       if (
-        !nzchar(self$session_id %||% "") ||
-          !nzchar(self$repl_id %||% "")
+        !nzchar(self[["session_id"]] %||% "") ||
+          !nzchar(self[["repl_id"]] %||% "")
       ) {
         .fabric_abort(paste0(
           "The high-concurrency session has no sessionId/replId yet; ",
@@ -632,11 +632,11 @@ FabricLivySession <- R6::R6Class(
         ))
       }
       paste0(
-        private$collection_url,
+        private[["collection_url"]],
         "/",
-        self$session_id,
+        self[["session_id"]],
         "/repls/",
-        self$repl_id,
+        self[["repl_id"]],
         "/statements"
       )
     }
@@ -669,14 +669,14 @@ fabric_livy_statement_collection <- function(response) {
       class = "fabric_livy_protocol_error"
     )
   }
-  total <- response$total_statements
+  total <- response[["total_statements"]]
   if (
     !is.numeric(total) ||
       length(total) != 1L ||
       is.na(total) ||
       !is.finite(total) ||
       total < 0 ||
-      total > .Machine$integer.max ||
+      total > .Machine[["integer.max"]] ||
       total != floor(total) ||
       total != length(statements)
   ) {
@@ -710,7 +710,7 @@ fabric_livy_statement_collection <- function(response) {
       class = "fabric_livy_protocol_error"
     )
   }
-  response$total_statements <- as.integer(total)
+  response[["total_statements"]] <- as.integer(total)
   response
 }
 
@@ -769,17 +769,17 @@ FabricLivyStatement <- R6::R6Class(
     initialize = function(session, response, url, credential, verbose = TRUE, kind = NULL) {
       id <- as.character(response[["id"]] %||% "")
       fabric_livy_check_string(id, "Livy statement response id")
-      self$id <- response[["id"]]
-      self$url <- url
-      self$state <- response$state
-      self$response <- response
-      self$started_local <- Sys.time()
-      self$verbose <- verbose
-      private$session <- session
-      private$kind <- kind
+      self[["id"]] <- response[["id"]]
+      self[["url"]] <- url
+      self[["state"]] <- response[["state"]]
+      self[["response"]] <- response
+      self[["started_local"]] <- Sys.time()
+      self[["verbose"]] <- verbose
+      private[["session"]] <- session
+      private[["kind"]] <- kind
       credential_reference <- fabric_livy_credential_reference(credential)
-      private$credential_ref <- credential_reference$reference
-      private$credential_key <- credential_reference$key
+      private[["credential_ref"]] <- credential_reference[["reference"]]
+      private[["credential_key"]] <- credential_reference[["key"]]
       invisible(self)
     },
 
@@ -790,9 +790,9 @@ FabricLivyStatement <- R6::R6Class(
       .fabric_print(
         "Fabric Livy statement",
         list(
-          id = self$id,
-          state = self$state %||% "<unknown>",
-          url = self$url
+          id = self[["id"]],
+          state = self[["state"]] %||% "<unknown>",
+          url = self[["url"]]
         )
       )
       invisible(self)
@@ -830,20 +830,20 @@ FabricLivyStatement <- R6::R6Class(
         )
         request <- list(
           method = "GET",
-          url = self$url,
-          credential = fabric_livy_handle_credential(private$credential_ref),
-          kind = private$kind,
+          url = self[["url"]],
+          credential = fabric_livy_handle_credential(private[["credential_ref"]]),
+          kind = private[["kind"]],
           deadline = deadline
         )
         if (length(query)) {
-          request$query <- query
+          request[["query"]] <- query
         }
         response <- do.call(fabric_livy_json, request)
-        fabric_livy_validate_id(response[["id"]], self$id, "statement")
-        self$response <- response
-        self$state <- self$response$state %||% self$state
+        fabric_livy_validate_id(response[["id"]], self[["id"]], "statement")
+        self[["response"]] <- response
+        self[["state"]] <- self[["response"]][["state"]] %||% self[["state"]]
       }
-      self$response
+      self[["response"]]
     },
 
     #' @description Wait for the statement to reach a terminal state
@@ -862,23 +862,23 @@ FabricLivyStatement <- R6::R6Class(
       deadline <- Sys.time() + timeout
       progress <- .fabric_poll_progress(
         "Fabric Livy statement",
-        self$id,
-        verbose = self$verbose
+        self[["id"]],
+        verbose = self[["verbose"]]
       )
       repeat {
         if (fabric_livy_remaining(deadline) <= 0) {
-          fabric_livy_abort_timeout("statement", self, self$response)
+          fabric_livy_abort_timeout("statement", self, self[["response"]])
         }
         response <- tryCatch(
-          self$status(deadline = deadline),
+          self[["status"]](deadline = deadline),
           fabric_http_deadline_error = function(error) {
-            fabric_livy_abort_timeout("statement", self, self$response)
+            fabric_livy_abort_timeout("statement", self, self[["response"]])
           }
         )
         state <- fabric_livy_state(response)
         .fabric_poll_progress_update(progress, state)
         output_error <- identical(
-          tolower(response$output$status %||% ""),
+          tolower(response[["output"]][["status"]] %||% ""),
           "error"
         )
 
@@ -886,7 +886,7 @@ FabricLivyStatement <- R6::R6Class(
           identical(state, "available") ||
             state %in% .fabric_livy_statement_failure_states
         ) {
-          self$completed_local <- self$completed_local %||% Sys.time()
+          self[["completed_local"]] <- self[["completed_local"]] %||% Sys.time()
           if (
             isTRUE(error_on_failure) &&
               (state %in% .fabric_livy_statement_failure_states || output_error)
@@ -914,7 +914,7 @@ FabricLivyStatement <- R6::R6Class(
       size = NULL
     ) {
       fabric_livy_check_flag(error_on_failure, "error_on_failure")
-      response <- self$status(refresh = refresh, from = from, size = size)
+      response <- self[["status"]](refresh = refresh, from = from, size = size)
       state <- fabric_livy_state(response)
       if (
         !identical(state, "available") &&
@@ -925,7 +925,7 @@ FabricLivyStatement <- R6::R6Class(
         )
       }
       output_error <- identical(
-        tolower(response$output$status %||% ""),
+        tolower(response[["output"]][["status"]] %||% ""),
         "error"
       )
 
@@ -935,13 +935,13 @@ FabricLivyStatement <- R6::R6Class(
       ) {
         fabric_livy_abort_statement(response)
       }
-      self$completed_local <- self$completed_local %||% Sys.time()
+      self[["completed_local"]] <- self[["completed_local"]] %||% Sys.time()
       invisible(fabric_livy_output(
         response,
-        started_local = self$started_local,
-        completed_local = self$completed_local,
-        url = self$url,
-        kind = private$kind
+        started_local = self[["started_local"]],
+        completed_local = self[["completed_local"]],
+        url = self[["url"]],
+        kind = private[["kind"]]
       ))
     },
 
@@ -950,8 +950,8 @@ FabricLivyStatement <- R6::R6Class(
     cancel = function() {
       response <- fabric_livy_json(
         "POST",
-        paste0(self$url, "/cancel"),
-        fabric_livy_handle_credential(private$credential_ref),
+        paste0(self[["url"]], "/cancel"),
+        fabric_livy_handle_credential(private[["credential_ref"]]),
         payload = structure(list(), names = character()),
         idempotent = FALSE
       )

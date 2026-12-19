@@ -197,12 +197,12 @@ fabric_catalog_search <- function(
         httr2::req_body_json(body),
       simplifyVector = FALSE,
       credential = credential,
-      audience = .fabric_audience$fabric,
+      audience = .fabric_audience[["fabric"]],
       idempotent = TRUE
     )
     page <- .fabric_catalog_page(page, page_number)
-    records <- c(records, page$value)
-    continuation_token <- page$continuation_token
+    records <- c(records, page[["value"]])
+    continuation_token <- page[["continuation_token"]]
     if (is.null(continuation_token)) {
       break
     }
@@ -311,8 +311,8 @@ fabric_catalog_search <- function(
       .fabric_catalog_abort_protocol("Fabric returned conflicting catalog workspace IDs")
     }
   }
-  entry$workspaceId <- workspace[["id"]]
-  entry$workspaceDisplayName <- workspace[["displayName"]]
+  entry[["workspaceId"]] <- workspace[["id"]]
+  entry[["workspaceDisplayName"]] <- workspace[["displayName"]]
   workspace_context <- list(
     id = workspace[["id"]], displayName = workspace[["displayName"]], raw = workspace
   )

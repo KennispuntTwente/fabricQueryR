@@ -356,18 +356,18 @@ fabric_lakehouse_read_table <- function(
   }
 
   reference <- fabric_table_reference(table, schema)
-  table_record <- reference$record
+  table_record <- reference[["record"]]
   table_schema <- NULL
   storage_target <- NULL
   if (!is.null(table_record)) {
-    table <- reference$name
-    table_schema <- reference$schema
+    table <- reference[["name"]]
+    table_schema <- reference[["schema"]]
     origin <- .fabric_onelake_table_owner(reference)
     is_name <- function(x) is.character(x) && length(x) == 1L && !fabric_is_guid(x)
     if ((is_name(lakehouse) || is_name(workspace)) &&
-        any(fabric_is_guid(c(origin$item, origin$workspace)))) {
+        any(fabric_is_guid(c(origin[["item"]], origin[["workspace"]])))) {
       credential <- fabric_credential(tenant_id, client_id, token, auth_args)
-      if (credential$type %in% c("AzureAuth", "callback")) {
+      if (credential[["type"]] %in% c("AzureAuth", "callback")) {
         if (is_name(lakehouse)) {
           lakehouse <- sub("\\.Lakehouse$", "", lakehouse, ignore.case = TRUE)
           lakehouse_record <- list(
@@ -379,21 +379,21 @@ fabric_lakehouse_read_table <- function(
           lakehouse, workspace, credential, fabric_api_base(api_base %||% .fabric_api_base),
           use_workspace_endpoint = is.null(api_base)
         )
-        if (is.character(lakehouse)) lakehouse <- resolved$lakehouse_id
-        workspace <- resolved$workspace_record %||% resolved$workspace_id
+        if (is.character(lakehouse)) lakehouse <- resolved[["lakehouse_id"]]
+        workspace <- resolved[["workspace_record"]] %||% resolved[["workspace_id"]]
       }
     }
     target <- list(
       record = lakehouse_record,
-      item_id = lakehouse_record$id %||% lakehouse,
+      item_id = lakehouse_record[["id"]] %||% lakehouse,
       workspace_id = fabric_item_workspace_id(lakehouse_record) %||%
-        fabric_as_record(workspace)$id %||% workspace
+        fabric_as_record(workspace)[["id"]] %||% workspace
     )
     storage_target <- .fabric_onelake_table_storage(origin, target, lakehouse_read = TRUE)
     if (!schema_supplied && !is.null(storage_target)) {
-      table <- storage_target$table
+      table <- storage_target[["table"]]
       # An explicit empty schema keeps a physical Tables/<name> location.
-      schema <- storage_target$schema %||% ""
+      schema <- storage_target[["schema"]] %||% ""
     } else if (!schema_supplied && identical(table_schema, "dbo")) {
       # For a schema-less Lakehouse, dbo exists only in the catalog. A
       # shortcut's source or a name-based URI may not identify a local path.
@@ -401,7 +401,7 @@ fabric_lakehouse_read_table <- function(
         fabric_table_metadata(table_record, "schema_metadata")[["lakehouse_schema_enabled"]]
       if (is.null(enabled)) {
         credential <- fabric_credential(tenant_id, client_id, token, auth_args)
-        if (!credential$type %in% c("AzureAuth", "callback")) {
+        if (!credential[["type"]] %in% c("AzureAuth", "callback")) {
           .fabric_abort(
             paste0(
               "Cannot tell whether this Lakehouse has a dbo folder. ",
@@ -510,10 +510,10 @@ fabric_lakehouse_tables <- function(
   # 3 List schemas, then every OneLake metadata page ---------------------------------------------
 
   .fabric_onelake_table_inventory(
-    workspace_id = target$workspace_id,
-    item_id = target$lakehouse_id,
+    workspace_id = target[["workspace_id"]],
+    item_id = target[["lakehouse_id"]],
     catalog_aliases = .fabric_onelake_catalog_aliases(lakehouse, "Lakehouse"),
-    lakehouse_schema_enabled = .fabric_lakehouse_schema_enabled(target$lakehouse_record),
+    lakehouse_schema_enabled = .fabric_lakehouse_schema_enabled(target[["lakehouse_record"]]),
     schema = schema,
     detail = detail,
     page_size = page_size,
@@ -537,7 +537,7 @@ fabric_lakehouse_tables <- function(
     fabric_http_error = function(error) {
       if (
         identical(
-          error$error_code,
+          error[["error_code"]],
           "UnsupportedOperationForSchemasEnabledLakehouse"
         )
       ) {
@@ -559,20 +559,20 @@ fabric_lakehouse_tables <- function(
   page_size
 ) {
   request <- httr2::request(paste0(
-    target$api_base,
+    target[["api_base"]],
     "/workspaces/",
-    target$workspace_id,
+    target[["workspace_id"]],
     "/lakehouses/",
-    target$lakehouse_id,
+    target[["lakehouse_id"]],
     "/tables"
   ))
   if (!is.null(page_size)) {
     request <- httr2::req_url_query(request, maxResults = as.integer(page_size))
   }
   .httr2_collection(
-    request$url,
+    request[["url"]],
     credential = credential,
-    audience = .fabric_audience$fabric,
+    audience = .fabric_audience[["fabric"]],
     value_key = "data"
   )
 }
@@ -633,7 +633,7 @@ fabric_lakehouse_load_table <- function(
     base,
     use_workspace_endpoint = !api_base_supplied
   )
-  settings$schema <- schema %||% .fabric_lakehouse_load_schema(target, credential)
+  settings[["schema"]] <- schema %||% .fabric_lakehouse_load_schema(target, credential)
   .fabric_lakehouse_load_submit(
     target,
     settings,
@@ -676,7 +676,7 @@ fabric_lakehouse_write_table <- function(
   .fabric_operation_poll_interval(poll_interval)
   .fabric_operation_timeout(timeout)
   prepared <- .fabric_lakehouse_prepare_data(data)
-  .fabric_lakehouse_column_names(prepared$names)
+  .fabric_lakehouse_column_names(prepared[["names"]])
   .fabric_lakehouse_nonempty(compression, "compression")
   staging_root <- .fabric_lakehouse_files_path(staging_root, "staging_root")
 
@@ -739,17 +739,17 @@ fabric_lakehouse_write_table <- function(
     base,
     use_workspace_endpoint = !api_base_supplied
   )
-  settings$schema <- schema %||% .fabric_lakehouse_load_schema(target, credential)
+  settings[["schema"]] <- schema %||% .fabric_lakehouse_load_schema(target, credential)
   staging_path <- paste(
     staging_root,
     .fabric_lakehouse_staging_id(),
     sep = "/"
   )
-  settings$path <- staging_path
-  storage_targets <- lapply(basename(serialized$paths), function(name) {
+  settings[["path"]] <- staging_path
+  storage_targets <- lapply(basename(serialized[["paths"]]), function(name) {
     onelake_resolve_target(
-      target$workspace_record %||% target$workspace_id,
-      target$lakehouse_record %||% target$lakehouse_id,
+      target[["workspace_record"]] %||% target[["workspace_id"]],
+      target[["lakehouse_record"]] %||% target[["lakehouse_id"]],
       paste(staging_path, name, sep = "/"),
       dfs_base = if (dfs_base_supplied) dfs_base else NULL
     )
@@ -765,7 +765,7 @@ fabric_lakehouse_write_table <- function(
       onelake_upload_target(
         storage_targets[[index]],
         storage_credential,
-        source = serialized$paths[[index]],
+        source = serialized[["paths"]][[index]],
         overwrite = FALSE,
         if_match = NULL,
         chunk_size = getOption(
@@ -845,19 +845,19 @@ fabric_lakehouse_write_table <- function(
   }
   structure(
     list(
-      workspace_id = target$workspace_id,
-      lakehouse_id = target$lakehouse_id,
-      schema = settings$schema,
-      table = settings$table,
-      mode = settings$mode,
-      rows = serialized$rows,
-      bytes = serialized$total_bytes,
-      file_count = serialized$file_count,
+      workspace_id = target[["workspace_id"]],
+      lakehouse_id = target[["lakehouse_id"]],
+      schema = settings[["schema"]],
+      table = settings[["table"]],
+      mode = settings[["mode"]],
+      rows = serialized[["rows"]],
+      bytes = serialized[["total_bytes"]],
+      file_count = serialized[["file_count"]],
       files = vapply(storage_targets, `[[`, character(1), "path"),
       staging_path = staging_path,
       staging_retained = staging_retained,
       operation_status = state,
-      operation = state$operation
+      operation = state[["operation"]]
     ),
     class = "fabric_lakehouse_write_result"
   )
@@ -889,12 +889,12 @@ fabric_lakehouse_write_table <- function(
     use_workspace_endpoint = use_workspace_endpoint
   )
   list(
-    workspace_id = target$workspace_id,
-    lakehouse_id = target$item_id,
-    api_base = target$api_base,
+    workspace_id = target[["workspace_id"]],
+    lakehouse_id = target[["item_id"]],
+    api_base = target[["api_base"]],
     default_schema = fabric_default_schema(lakehouse_record),
     lakehouse_record = lakehouse_record,
-    workspace_record = target$workspace_record
+    workspace_record = target[["workspace_record"]]
   )
 }
 
@@ -909,22 +909,22 @@ fabric_lakehouse_write_table <- function(
   path <- if (inherits(parsed, "try-error")) {
     ""
   } else {
-    sub("/+$", "", parsed$path %||% "")
+    sub("/+$", "", parsed[["path"]] %||% "")
   }
   host <- if (inherits(parsed, "try-error")) {
     ""
   } else {
-    tolower(parsed$hostname %||% "")
+    tolower(parsed[["hostname"]] %||% "")
   }
   clean <- !inherits(parsed, "try-error") &&
-    identical(tolower(parsed$scheme %||% ""), "https") &&
+    identical(tolower(parsed[["scheme"]] %||% ""), "https") &&
     nzchar(host) &&
-    !nzchar(parsed$username %||% "") &&
-    !nzchar(parsed$password %||% "") &&
-    (parsed$port %||% "") %in% c("", "443") &&
+    !nzchar(parsed[["username"]] %||% "") &&
+    !nzchar(parsed[["password"]] %||% "") &&
+    (parsed[["port"]] %||% "") %in% c("", "443") &&
     path %in% c("", "/delta") &&
-    length(parsed$query %||% list()) == 0L &&
-    !nzchar(parsed$fragment %||% "")
+    length(parsed[["query"]] %||% list()) == 0L &&
+    !nzchar(parsed[["fragment"]] %||% "")
   if (!clean) {
     .fabric_abort(
       "table_api_base must be an HTTPS origin with an optional /delta path",
@@ -997,7 +997,7 @@ fabric_lakehouse_write_table <- function(
   for (schema_index in seq_along(schema_names)) {
     schema_name <- schema_names[[schema_index]]
     if (!is.null(lakehouse_schema_enabled)) {
-      schema_records[[schema_index]]$lakehouse_schema_enabled <- lakehouse_schema_enabled
+      schema_records[[schema_index]][["lakehouse_schema_enabled"]] <- lakehouse_schema_enabled
     }
     records <- .fabric_onelake_table_pages(
       paste0(catalog_url, "/tables"),
@@ -1042,12 +1042,12 @@ fabric_lakehouse_write_table <- function(
             ),
             simplifyVector = FALSE,
             credential = credential,
-            audience = .fabric_audience$storage
+            audience = .fabric_audience[["storage"]]
           ),
           fabric_http_error = function(error) {
             if (
-              identical(error$status, 404L) &&
-                identical(error$error_code, "TableNotFound")
+              identical(error[["status"]], 404L) &&
+                identical(error[["error_code"]], "TableNotFound")
             ) {
               return(NULL)
             }
@@ -1118,11 +1118,11 @@ fabric_lakehouse_write_table <- function(
     request <- do.call(httr2::req_url_query, request_query)
     page <- page + 1L
     seen_urls <- .httr2_pagination_guard(
-      request$url,
+      request[["url"]],
       seen_urls,
       page,
-      max_pages = limits$max_pages,
-      deadline = limits$deadline,
+      max_pages = limits[["max_pages"]],
+      deadline = limits[["deadline"]],
       .now = .now,
       error_class = error_class
     )
@@ -1130,8 +1130,8 @@ fabric_lakehouse_write_table <- function(
       request,
       simplifyVector = FALSE,
       credential = credential,
-      audience = .fabric_audience$storage,
-      deadline = limits$deadline,
+      audience = .fabric_audience[["storage"]],
+      deadline = limits[["deadline"]],
       .now = .now
     )
     positions <- which(names(body) == field)
@@ -1155,11 +1155,11 @@ fabric_lakehouse_write_table <- function(
     }
     for (record in values) {
       .fabric_onelake_validate_identity(
-        record, c(query$catalog_name, catalog_aliases), query$schema_name, error_class
+        record, c(query[["catalog_name"]], catalog_aliases), query[["schema_name"]], error_class
       )
     }
     records <- c(records, values)
-    page_token <- body$next_page_token %||% body$nextPageToken
+    page_token <- body[["next_page_token"]] %||% body[["nextPageToken"]]
     if (is.null(page_token)) {
       break
     }
@@ -1185,8 +1185,8 @@ fabric_lakehouse_write_table <- function(
   schema_record,
   fabric_record
 ) {
-  schema_record$item_id <- item_id
-  schema_record$workspace_id <- workspace_id
+  schema_record[["item_id"]] <- item_id
+  schema_record[["workspace_id"]] <- workspace_id
   source <- fabric_table_source(
     "onelake", as.character(record[["name"]]), as.character(schema_name),
     list(item_id = item_id, workspace_id = workspace_id)
@@ -1269,7 +1269,7 @@ fabric_lakehouse_write_table <- function(
   # when the OneLake record confirms that same storage location.
   if (identical(candidate[["name"]], record[["name"]])) {
     location <- .fabric_onelake_table_storage_target(candidate)
-    if (!is.null(location$schema) && !identical(location$schema, schema_name) &&
+    if (!is.null(location[["schema"]]) && !identical(location[["schema"]], schema_name) &&
         !identical(location, .fabric_onelake_table_storage_target(record))) {
       return(list())
     }
@@ -1308,12 +1308,12 @@ fabric_lakehouse_write_table <- function(
     comment = vapply(rows, `[[`, character(1), "comment"),
     table_id = vapply(rows, `[[`, character(1), "table_id"),
     created_at = as.POSIXct(
-      vapply(rows, function(row) as.numeric(row$created_at), numeric(1)),
+      vapply(rows, function(row) as.numeric(row[["created_at"]]), numeric(1)),
       origin = "1970-01-01",
       tz = "UTC"
     ),
     updated_at = as.POSIXct(
-      vapply(rows, function(row) as.numeric(row$updated_at), numeric(1)),
+      vapply(rows, function(row) as.numeric(row[["updated_at"]]), numeric(1)),
       origin = "1970-01-01",
       tz = "UTC"
     ),
@@ -1444,10 +1444,10 @@ fabric_lakehouse_write_table <- function(
 
 .fabric_lakehouse_default_schema <- function(target, credential) {
   if (
-    !is.null(target$default_schema) ||
-      !.fabric_lakehouse_needs_schema(target$lakehouse_record)
+    !is.null(target[["default_schema"]]) ||
+      !.fabric_lakehouse_needs_schema(target[["lakehouse_record"]])
   ) {
-    return(target$default_schema)
+    return(target[["default_schema"]])
   }
   .fabric_lakehouse_lookup_schema(target, credential)
 }
@@ -1457,7 +1457,7 @@ fabric_lakehouse_write_table <- function(
     httr2::request(.fabric_lakehouse_url(target)),
     simplifyVector = FALSE,
     credential = credential,
-    audience = .fabric_audience$fabric
+    audience = .fabric_audience[["fabric"]]
   )
   if (!is.list(detail) || !is.list(detail[["properties"]])) {
     .fabric_abort(
@@ -1467,18 +1467,18 @@ fabric_lakehouse_write_table <- function(
   }
   fabric_validate_discovery_identity(
     detail,
-    list(id = target$lakehouse_id, workspaceId = target$workspace_id, type = "Lakehouse")
+    list(id = target[["lakehouse_id"]], workspaceId = target[["workspace_id"]], type = "Lakehouse")
   )
   fabric_default_schema(detail)
 }
 
 .fabric_lakehouse_url <- function(target) {
   paste0(
-    target$api_base,
+    target[["api_base"]],
     "/workspaces/",
-    target$workspace_id,
+    target[["workspace_id"]],
     "/lakehouses/",
-    target$lakehouse_id
+    target[["lakehouse_id"]]
   )
 }
 
@@ -1489,36 +1489,36 @@ fabric_lakehouse_write_table <- function(
   credential
 ) {
   base_url <- .fabric_lakehouse_url(target)
-  url <- if (is.null(settings$schema)) {
-    paste0(base_url, "/tables/", settings$table, "/load")
+  url <- if (is.null(settings[["schema"]])) {
+    paste0(base_url, "/tables/", settings[["table"]], "/load")
   } else {
     paste0(
       base_url,
       "/schemas/",
-      settings$schema,
+      settings[["schema"]],
       "/tables/",
-      settings$table,
+      settings[["table"]],
       "/load"
     )
   }
   request <- httr2::request(url) |>
     httr2::req_method("POST")
-  if (!is.null(settings$schema)) {
+  if (!is.null(settings[["schema"]])) {
     request <- httr2::req_url_query(request, beta = "true")
   }
   payload <- Filter(
     Negate(is.null),
     list(
-      relativePath = settings$path,
-      pathType = settings$path_type,
-      mode = settings$mode,
-      recursive = settings$recursive,
-      fileExtension = settings$file_extension,
-      formatOptions = if (identical(settings$format, "Csv")) {
+      relativePath = settings[["path"]],
+      pathType = settings[["path_type"]],
+      mode = settings[["mode"]],
+      recursive = settings[["recursive"]],
+      fileExtension = settings[["file_extension"]],
+      formatOptions = if (identical(settings[["format"]], "Csv")) {
         list(
           format = "Csv",
-          header = settings$header,
-          delimiter = settings$delimiter
+          header = settings[["header"]],
+          delimiter = settings[["delimiter"]]
         )
       } else {
         list(format = "Parquet")
@@ -1529,17 +1529,17 @@ fabric_lakehouse_write_table <- function(
   operation <- .fabric_operation_submit(
     request,
     credential,
-    api_base = target$api_base,
+    api_base = target[["api_base"]],
     idempotent = FALSE,
     result_expected = FALSE
   )
-  operation$workspace_id <- target$workspace_id
-  operation$lakehouse_id <- target$lakehouse_id
-  operation$schema <- settings$schema
-  operation$table <- settings$table
-  operation$source_path <- settings$path
-  operation$mode <- settings$mode
-  operation$format <- settings$format
+  operation[["workspace_id"]] <- target[["workspace_id"]]
+  operation[["lakehouse_id"]] <- target[["lakehouse_id"]]
+  operation[["schema"]] <- settings[["schema"]]
+  operation[["table"]] <- settings[["table"]]
+  operation[["source_path"]] <- settings[["path"]]
+  operation[["mode"]] <- settings[["mode"]]
+  operation[["format"]] <- settings[["format"]]
   operation
 }
 
@@ -1598,10 +1598,10 @@ fabric_lakehouse_write_table <- function(
   retained <- TRUE
   rejected <- !isTRUE(operation_accepted) &&
     inherits(error, "fabric_http_error") &&
-    !is.null(error$status) &&
-    error$status >= 400L &&
-    error$status < 500L &&
-    !error$status %in% c(408L, 429L)
+    !is.null(error[["status"]]) &&
+    error[["status"]] >= 400L &&
+    error[["status"]] < 500L &&
+    !error[["status"]] %in% c(408L, 429L)
   if (rejected) operation_accepted <- FALSE
   confirmed_failure <- rejected || inherits(error, "fabric_operation_failed")
   if (!isTRUE(keep_staging) && isTRUE(confirmed_failure)) {
@@ -1637,7 +1637,7 @@ fabric_lakehouse_write_table <- function(
   isTRUE(tryCatch(
     {
       directory <- target
-      directory$path <- dirname(target$path)
+      directory[["path"]] <- dirname(target[["path"]])
       onelake_delete_target(
         directory,
         credential,

@@ -186,9 +186,9 @@ fabric_credential <- function(
       cache[[key]] <- azure_token
     } else if (
       isTRUE(force_refresh) ||
-        (is.function(azure_token$validate) && !isTRUE(azure_token$validate()))
+        (is.function(azure_token[["validate"]]) && !isTRUE(azure_token[["validate"]]()))
     ) {
-      azure_token$refresh()
+      azure_token[["refresh"]]()
     }
     fabric_extract_azure_token(azure_token)
   }
@@ -210,7 +210,7 @@ fabric_require_explicit_custom_token <- function(
   endpoint,
   token,
   argument = "endpoint",
-  allowed_hosts = .fabric_audience_hosts$fabric
+  allowed_hosts = .fabric_audience_hosts[["fabric"]]
 ) {
   if (!is.null(token)) {
     return(invisible(endpoint))
@@ -220,7 +220,7 @@ fabric_require_explicit_custom_token <- function(
   host <- if (inherits(parsed, "try-error")) {
     ""
   } else {
-    parsed$hostname %||% ""
+    parsed[["hostname"]] %||% ""
   }
   trusted <- any(vapply(
     allowed_hosts,
@@ -246,19 +246,19 @@ fabric_require_explicit_custom_token <- function(
 # Choose the Microsoft-owned host suffixes associated with one token audience.
 # Unknown audiences stay inside the narrow Fabric REST boundary by default.
 fabric_trusted_hosts_for_audience <- function(audience) {
-  if (identical(audience, .fabric_audience$power_bi)) {
-    return(.fabric_audience_hosts$power_bi)
+  if (identical(audience, .fabric_audience[["power_bi"]])) {
+    return(.fabric_audience_hosts[["power_bi"]])
   }
-  if (identical(audience, .fabric_audience$storage)) {
-    return(.fabric_audience_hosts$storage)
+  if (identical(audience, .fabric_audience[["storage"]])) {
+    return(.fabric_audience_hosts[["storage"]])
   }
-  if (identical(audience, .fabric_audience$kusto)) {
-    return(.fabric_audience_hosts$kusto)
+  if (identical(audience, .fabric_audience[["kusto"]])) {
+    return(.fabric_audience_hosts[["kusto"]])
   }
-  if (identical(audience, .fabric_audience$sql)) {
-    return(.fabric_audience_hosts$sql)
+  if (identical(audience, .fabric_audience[["sql"]])) {
+    return(.fabric_audience_hosts[["sql"]])
   }
-  .fabric_audience_hosts$fabric
+  .fabric_audience_hosts[["fabric"]]
 }
 
 # Prevent an automatically acquired token from crossing its Microsoft service
@@ -272,7 +272,7 @@ fabric_require_trusted_credential_endpoint <- function(
   if (
     is.null(credential) ||
       !inherits(credential, "fabric_credential") ||
-      !identical(credential$type, "AzureAuth")
+      !identical(credential[["type"]], "AzureAuth")
   ) {
     return(invisible(endpoint))
   }
@@ -297,7 +297,7 @@ fabric_service_credential <- function(
   }
   if (
     inherits(credential, "fabric_credential") &&
-      credential$type %in% c("AzureAuth", "callback")
+      credential[["type"]] %in% c("AzureAuth", "callback")
   ) {
     return(credential)
   }
@@ -447,12 +447,12 @@ fabric_azure_scopes <- function(audience, auth_args) {
 #' @keywords internal
 #' @noRd
 fabric_uses_client_credentials <- function(auth_args) {
-  auth_type <- auth_args$auth_type
+  auth_type <- auth_args[["auth_type"]]
   identical(auth_type, "client_credentials") ||
     (is.null(auth_type) &&
-      (!is.null(auth_args$password) || !is.null(auth_args$certificate)) &&
-      is.null(auth_args$username) &&
-      is.null(auth_args$on_behalf_of))
+      (!is.null(auth_args[["password"]]) || !is.null(auth_args[["certificate"]])) &&
+      is.null(auth_args[["username"]]) &&
+      is.null(auth_args[["on_behalf_of"]]))
 }
 
 #' Adapt a refreshable 'AzureAuth' token
@@ -469,9 +469,9 @@ fabric_azure_token_credential <- function(token) {
   provider <- function(audience, force_refresh = FALSE) {
     if (
       isTRUE(force_refresh) ||
-        (is.function(token$validate) && !isTRUE(token$validate()))
+        (is.function(token[["validate"]]) && !isTRUE(token[["validate"]]()))
     ) {
-      token$refresh()
+      token[["refresh"]]()
     }
     fabric_extract_azure_token(token)
   }
@@ -497,7 +497,7 @@ fabric_extract_azure_token <- function(token) {
   if (!AzureAuth::is_azure_token(token)) {
     .fabric_abort("AzureAuth did not return an AzureToken object")
   }
-  access_token <- token$credentials$access_token
+  access_token <- token[["credentials"]][["access_token"]]
   fabric_validate_bearer_token(access_token, "AzureToken access token")
   access_token
 }
@@ -552,11 +552,11 @@ fabric_call_token_provider <- function(provider, audience, force_refresh) {
   } else {
     supplied <- list()
     if ("audience" %in% args) {
-      supplied$audience <- audience
+      supplied[["audience"]] <- audience
     }
 
     if ("force_refresh" %in% args) {
-      supplied$force_refresh <- force_refresh
+      supplied[["force_refresh"]] <- force_refresh
     }
 
     if (!length(supplied) && length(args)) {
@@ -566,7 +566,7 @@ fabric_call_token_provider <- function(provider, audience, force_refresh) {
   }
 
   if (is.list(token)) {
-    token <- token$access_token %||% token$token
+    token <- token[["access_token"]] %||% token[["token"]]
   }
 
   if (
@@ -598,7 +598,7 @@ fabric_get_token <- function(credential, audience, force_refresh = FALSE) {
     .fabric_abort("Invalid Fabric credential")
   }
   fabric_bind_fixed_credential_audience(credential, audience)
-  token <- credential$provider(audience, force_refresh = force_refresh)
+  token <- credential[["provider"]](audience, force_refresh = force_refresh)
   fabric_validate_bearer_token(token, "The credential provider result")
   token
 }
@@ -608,20 +608,20 @@ fabric_get_token <- function(credential, audience, force_refresh = FALSE) {
 # and provider callbacks can acquire a different token for each request.
 fabric_bind_fixed_credential_audience <- function(credential, audience) {
   if (
-    is.null(credential$type) ||
-      !credential$type %in% c("static", "AzureToken") ||
-      !is.environment(credential$audience_ref)
+    is.null(credential[["type"]]) ||
+      !credential[["type"]] %in% c("static", "AzureToken") ||
+      !is.environment(credential[["audience_ref"]])
   ) {
     return(invisible(audience))
   }
 
   key <- paste(sort(unique(sub("/[^/]+$", "", audience))), collapse = " ")
-  if (is.null(credential$audience_ref$key)) {
-    credential$audience_ref$key <- key
-    credential$audience_ref$audience <- audience
+  if (is.null(credential[["audience_ref"]][["key"]])) {
+    credential[["audience_ref"]][["key"]] <- key
+    credential[["audience_ref"]][["audience"]] <- audience
     return(invisible(audience))
   }
-  if (identical(credential$audience_ref$key, key)) {
+  if (identical(credential[["audience_ref"]][["key"]], key)) {
     return(invisible(audience))
   }
 
@@ -634,6 +634,6 @@ fabric_bind_fixed_credential_audience <- function(credential, audience) {
     ),
     class = c("fabric_multi_audience_auth_error", "fabric_auth_error"),
     audience = audience,
-    bound_audience = credential$audience_ref$audience
+    bound_audience = credential[["audience_ref"]][["audience"]]
   )
 }

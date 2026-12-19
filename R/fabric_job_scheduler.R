@@ -80,17 +80,17 @@ fabric_job_instances <- function(
     require_job_type = FALSE
   )
   url <- paste0(
-    context$api_base,
+    context[["api_base"]],
     "/workspaces/",
-    context$workspace_id,
+    context[["workspace_id"]],
     "/items/",
-    context$item_id,
+    context[["item_id"]],
     "/jobs/instances"
   )
   records <- .httr2_collection(
     url,
-    credential = context$credential,
-    audience = .fabric_audience$fabric
+    credential = context[["credential"]],
+    audience = .fabric_audience[["fabric"]]
   )
   instances <- lapply(records, function(record) {
     .fabric_job_history_instance(record, context)
@@ -203,13 +203,13 @@ fabric_job_schedule_config <- function(
 
   if (identical(type, "Cron")) {
     .fabric_schedule_integer(interval, 1L, 5270400L, "interval")
-    configuration$interval <- as.integer(interval)
+    configuration[["interval"]] <- as.integer(interval)
   } else {
-    configuration$times <- .fabric_schedule_times(times)
+    configuration[["times"]] <- .fabric_schedule_times(times)
   }
 
   if (identical(type, "Weekly")) {
-    configuration$weekdays <- .fabric_schedule_values(
+    configuration[["weekdays"]] <- .fabric_schedule_values(
       weekdays,
       .fabric_schedule_weekdays,
       "weekdays",
@@ -219,7 +219,7 @@ fabric_job_schedule_config <- function(
 
   if (identical(type, "Monthly")) {
     .fabric_schedule_integer(recurrence, 1L, 12L, "recurrence")
-    configuration$recurrence <- as.integer(recurrence)
+    configuration[["recurrence"]] <- as.integer(recurrence)
     if (!is.null(day_of_month)) {
       if (!is.null(week_index) || !is.null(weekday)) {
         .fabric_abort(
@@ -227,7 +227,7 @@ fabric_job_schedule_config <- function(
         )
       }
       .fabric_schedule_integer(day_of_month, 1L, 31L, "day_of_month")
-      configuration$occurrence <- list(
+      configuration[["occurrence"]] <- list(
         occurrenceType = "DayOfMonth",
         dayOfMonth = as.integer(day_of_month)
       )
@@ -237,7 +237,7 @@ fabric_job_schedule_config <- function(
           "Monthly schedules need `day_of_month` or both `week_index` and `weekday`"
         )
       }
-      configuration$occurrence <- list(
+      configuration[["occurrence"]] <- list(
         occurrenceType = "OrdinalWeekday",
         weekIndex = .fabric_schedule_match(
           week_index,
@@ -394,8 +394,8 @@ fabric_job_schedules <- function(
   )
   records <- .httr2_collection(
     .fabric_job_schedules_url(context),
-    credential = context$credential,
-    audience = .fabric_audience$fabric,
+    credential = context[["credential"]],
+    audience = .fabric_audience[["fabric"]],
     bigint_as_char = TRUE
   )
   schedules <- lapply(records, .fabric_job_schedule_record, context = context)
@@ -443,12 +443,12 @@ fabric_job_schedule_create <- function(
   )
   payload <- list(enabled = enabled, configuration = configuration)
   if (!is.null(execution_data)) {
-    payload$executionData <- execution_data
+    payload[["executionData"]] <- execution_data
   }
   result <- .fabric_job_request(
     "POST",
     .fabric_job_schedules_url(context),
-    context$credential,
+    context[["credential"]],
     payload = payload,
     idempotent = FALSE
   )
@@ -480,7 +480,7 @@ fabric_job_schedule_update <- function(
   execution_data_supplied <- !missing(execution_data) &&
     !is.null(execution_data)
   if (is.null(job_type) && inherits(schedule_id, "fabric_job_schedule")) {
-    job_type <- schedule_id$job_type
+    job_type <- schedule_id[["job_type"]]
   }
   context <- .fabric_job_scheduler_context(
     item = item,
@@ -502,14 +502,14 @@ fabric_job_schedule_update <- function(
   # Fabric may return offset-free boundaries and list-backed JSON arrays, so
   # preserve the trusted service shape while validating caller input strictly
   configuration <- if (!configuration_supplied) {
-    current$configuration
+    current[["configuration"]]
   } else {
     .fabric_job_schedule_configuration(configuration)
   }
-  enabled <- enabled %||% current$enabled
+  enabled <- enabled %||% current[["enabled"]]
   .fabric_schedule_flag(enabled, "enabled")
   if (!execution_data_supplied) {
-    execution_data <- current$execution_data
+    execution_data <- current[["execution_data"]]
   } else {
     execution_data <- .fabric_job_named_list(
       execution_data,
@@ -518,7 +518,7 @@ fabric_job_schedule_update <- function(
   }
   payload <- list(enabled = enabled, configuration = configuration)
   if (!is.null(execution_data)) {
-    payload$executionData <- execution_data
+    payload[["executionData"]] <- execution_data
   }
   payload_json <- NULL
   preserved_json <- list()
@@ -528,7 +528,7 @@ fabric_job_schedule_update <- function(
     exact = TRUE
   )
   if (!configuration_supplied && !is.null(preserved_configuration)) {
-    preserved_json$configuration <- preserved_configuration
+    preserved_json[["configuration"]] <- preserved_configuration
   }
   preserved_execution_data <- attr(
     current,
@@ -536,7 +536,7 @@ fabric_job_schedule_update <- function(
     exact = TRUE
   )
   if (!execution_data_supplied && !is.null(preserved_execution_data)) {
-    preserved_json$executionData <- preserved_execution_data
+    preserved_json[["executionData"]] <- preserved_execution_data
   }
   if (length(preserved_json) > 0L) {
     # Resend the service's original subtrees, including exact numeric tokens,
@@ -570,7 +570,7 @@ fabric_job_schedule_update <- function(
   result <- .fabric_job_request(
     "PATCH",
     .fabric_job_schedule_url(context, id),
-    context$credential,
+    context[["credential"]],
     payload = payload,
     payload_json = payload_json,
     idempotent = TRUE
@@ -603,7 +603,7 @@ fabric_job_schedule_delete <- function(
     )
   }
   if (is.null(job_type) && inherits(schedule_id, "fabric_job_schedule")) {
-    job_type <- schedule_id$job_type
+    job_type <- schedule_id[["job_type"]]
   }
   context <- .fabric_job_scheduler_context(
     item = item,
@@ -622,17 +622,17 @@ fabric_job_schedule_delete <- function(
     .fabric_job_request(
       "DELETE",
       .fabric_job_schedule_url(context, id),
-      context$credential,
+      context[["credential"]],
       idempotent = FALSE,
       parse_json = FALSE
     ),
     c("ScheduleNotFound", "JobScheduleNotFound")
   )
-  if (!is.null(result) && !result$status_code %in% c(200L, 204L)) {
+  if (!is.null(result) && !result[["status_code"]] %in% c(200L, 204L)) {
     .fabric_abort(
       sprintf(
         "Fabric returned HTTP %d after schedule deletion",
-        result$status_code
+        result[["status_code"]]
       ),
       class = c("fabric_job_schedule_protocol_error", "fabric_job_error")
     )
@@ -650,10 +650,10 @@ print.fabric_job_schedule <- function(x, ...) {
   .fabric_print(
     "fabric_job_schedule",
     list(
-      schedule = x$id,
-      type = x$type %||% "unknown",
-      state = x$state,
-      `job type` = x$job_type
+      schedule = x[["id"]],
+      type = x[["type"]] %||% "unknown",
+      state = x[["state"]],
+      `job type` = x[["job_type"]]
     )
   )
   invisible(x)
@@ -688,7 +688,7 @@ print.fabric_job_schedule <- function(x, ...) {
     use_workspace_endpoint = use_workspace_endpoint
   )
   schedule_job_type <- if (isTRUE(require_job_type)) {
-    .fabric_job_schedule_type(target$item_type, job_type)
+    .fabric_job_schedule_type(target[["item_type"]], job_type)
   } else {
     job_type
   }
@@ -696,12 +696,12 @@ print.fabric_job_schedule <- function(x, ...) {
     .fabric_job_path_segment(schedule_job_type, "job_type")
   }
   list(
-    workspace_id = target$workspace_id,
-    item_id = target$item_id,
-    item_type = target$item_type,
+    workspace_id = target[["workspace_id"]],
+    item_id = target[["item_id"]],
+    item_type = target[["item_type"]],
     job_type = schedule_job_type,
-    route = .fabric_job_route_name(target$item_type),
-    api_base = target$api_base,
+    route = .fabric_job_route_name(target[["item_type"]]),
+    api_base = target[["api_base"]],
     credential = credential
   )
 }
@@ -761,24 +761,24 @@ print.fabric_job_schedule <- function(x, ...) {
 
 .fabric_job_history_instance <- function(body, context) {
   .fabric_job_guid(body[["id"]], "job instance ID")
-  job_type <- body[["jobType"]] %||% context$job_type
-  credential_reference <- .fabric_job_credential_reference(context$credential)
+  job_type <- body[["jobType"]] %||% context[["job_type"]]
+  credential_reference <- .fabric_job_credential_reference(context[["credential"]])
   handle <- structure(
     list(
       id = body[["id"]],
-      workspace_id = context$workspace_id,
-      item_id = context$item_id,
-      item_type = context$item_type,
+      workspace_id = context[["workspace_id"]],
+      item_id = context[["item_id"]],
+      item_type = context[["item_type"]],
       job_type = job_type,
-      api_base = context$api_base,
-      route = context$route,
-      credential = credential_reference$reference,
-      .credential_key = credential_reference$key
+      api_base = context[["api_base"]],
+      route = context[["route"]],
+      credential = credential_reference[["reference"]],
+      .credential_key = credential_reference[["key"]]
     ),
     class = "fabric_job"
   )
   instance_context <- unclass(handle)
-  instance_context$job <- handle
+  instance_context[["job"]] <- handle
   .fabric_job_instance(
     body,
     instance_context,
@@ -789,13 +789,13 @@ print.fabric_job_schedule <- function(x, ...) {
 
 .fabric_job_schedules_url <- function(context) {
   paste0(
-    context$api_base,
+    context[["api_base"]],
     "/workspaces/",
-    context$workspace_id,
+    context[["workspace_id"]],
     "/items/",
-    context$item_id,
+    context[["item_id"]],
     "/jobs/",
-    context$job_type,
+    context[["job_type"]],
     "/schedules"
   )
 }
@@ -807,7 +807,7 @@ print.fabric_job_schedule <- function(x, ...) {
 .fabric_job_schedule_id <- function(schedule_id, context) {
   if (inherits(schedule_id, "fabric_job_schedule")) {
     .fabric_job_validate_owner(schedule_id, context)
-    schedule_id <- schedule_id$id
+    schedule_id <- schedule_id[["id"]]
   }
   .fabric_job_guid(schedule_id, "schedule ID")
   schedule_id
@@ -817,7 +817,7 @@ print.fabric_job_schedule <- function(x, ...) {
   result <- .fabric_job_request(
     "GET",
     .fabric_job_schedule_url(context, schedule_id),
-    context$credential,
+    context[["credential"]],
     idempotent = TRUE
   )
   .fabric_job_schedule_response(result, context, expected_status = 200L, expected_id = schedule_id)
@@ -825,19 +825,19 @@ print.fabric_job_schedule <- function(x, ...) {
 
 .fabric_job_schedule_response <- function(result, context, expected_status, expected_id = NULL) {
   if (
-    !identical(result$status_code, expected_status) || !is.list(result$body)
+    !identical(result[["status_code"]], expected_status) || !is.list(result[["body"]])
   ) {
     .fabric_abort(
       sprintf(
         "Fabric returned an invalid schedule response (expected HTTP %d, received HTTP %d)",
         expected_status,
-        result$status_code
+        result[["status_code"]]
       ),
       class = c("fabric_job_schedule_protocol_error", "fabric_job_error"),
-      response = result$body
+      response = result[["body"]]
     )
   }
-  id <- result$body[["id"]]
+  id <- result[["body"]][["id"]]
   location <- result[["location"]]
   valid_id <- is.character(id) && length(id) == 1L && fabric_is_guid(id)
   matches_request <- is.null(expected_id) || identical(tolower(id), tolower(expected_id))
@@ -857,19 +857,19 @@ print.fabric_job_schedule <- function(x, ...) {
         "Fabric returned a different schedule ID or target than requested"
       },
       class = c("fabric_job_schedule_protocol_error", "fabric_job_error"),
-      response = result$body,
+      response = result[["body"]],
       accepted = created,
       location = location
     )
   }
-  schedule <- .fabric_job_schedule_record(result$body, context)
-  if (!is.null(result$body_json)) {
+  schedule <- .fabric_job_schedule_record(result[["body"]], context)
+  if (!is.null(result[["body_json"]])) {
     attr(schedule, "fabric_configuration_json") <- .fabric_job_json_member(
-      result$body_json,
+      result[["body_json"]],
       "configuration"
     )
     attr(schedule, "fabric_execution_data_json") <- .fabric_job_json_member(
-      result$body_json,
+      result[["body_json"]],
       "executionData"
     )
   }
@@ -938,8 +938,8 @@ print.fabric_job_schedule <- function(x, ...) {
 .fabric_job_schedule_record <- function(body, context) {
   .fabric_job_guid(body[["id"]], "schedule ID")
   .fabric_job_validate_response_owner(body, context, schedule = TRUE)
-  .fabric_schedule_flag(body$enabled, "schedule enabled")
-  configuration <- body$configuration
+  .fabric_schedule_flag(body[["enabled"]], "schedule enabled")
+  configuration <- body[["configuration"]]
   configuration_names <- names(configuration)
   if (
     !"configuration" %in% names(body) ||
@@ -949,10 +949,10 @@ print.fabric_job_schedule <- function(x, ...) {
       anyNA(configuration_names) ||
       !all(nzchar(configuration_names)) ||
       anyDuplicated(configuration_names) ||
-      !is.character(configuration$type) ||
-      length(configuration$type) != 1L ||
-      is.na(configuration$type) ||
-      !nzchar(configuration$type)
+      !is.character(configuration[["type"]]) ||
+      length(configuration[["type"]]) != 1L ||
+      is.na(configuration[["type"]]) ||
+      !nzchar(configuration[["type"]])
   ) {
     .fabric_abort(
       paste0(
@@ -963,8 +963,8 @@ print.fabric_job_schedule <- function(x, ...) {
     )
   }
   configuration <- .fabric_job_schedule_return_configuration(configuration)
-  service_state <- body$state %||% body$status
-  auto_disabled_marker <- body$autoDisabled %||% body$isAutoDisabled
+  service_state <- body[["state"]] %||% body[["status"]]
+  auto_disabled_marker <- body[["autoDisabled"]] %||% body[["isAutoDisabled"]]
   auto_disabled <- if (
     is.logical(auto_disabled_marker) &&
       length(auto_disabled_marker) == 1L &&
@@ -983,9 +983,9 @@ print.fabric_job_schedule <- function(x, ...) {
   }
   state <- if (isTRUE(auto_disabled)) {
     "AutoDisabled"
-  } else if (isTRUE(body$enabled)) {
+  } else if (isTRUE(body[["enabled"]])) {
     "Enabled"
-  } else if (identical(body$enabled, FALSE)) {
+  } else if (identical(body[["enabled"]], FALSE)) {
     "Disabled"
   } else {
     service_state %||% "Unknown"
@@ -993,21 +993,21 @@ print.fabric_job_schedule <- function(x, ...) {
   structure(
     list(
       id = body[["id"]],
-      workspace_id = context$workspace_id,
-      item_id = context$item_id,
-      item_type = context$item_type,
-      job_type = context$job_type,
-      enabled = body$enabled,
+      workspace_id = context[["workspace_id"]],
+      item_id = context[["item_id"]],
+      item_type = context[["item_type"]],
+      job_type = context[["job_type"]],
+      enabled = body[["enabled"]],
       auto_disabled = auto_disabled,
       state = state,
-      type = configuration$type,
-      start_time = .fabric_schedule_time(configuration$startDateTime, configuration),
-      end_time = .fabric_schedule_time(configuration$endDateTime, configuration),
-      time_zone_id = configuration$localTimeZoneId,
+      type = configuration[["type"]],
+      start_time = .fabric_schedule_time(configuration[["startDateTime"]], configuration),
+      end_time = .fabric_schedule_time(configuration[["endDateTime"]], configuration),
+      time_zone_id = configuration[["localTimeZoneId"]],
       configuration = configuration,
-      execution_data = body$executionData,
-      owner = body$owner,
-      created_time = .fabric_job_time(body$createdDateTime),
+      execution_data = body[["executionData"]],
+      owner = body[["owner"]],
+      created_time = .fabric_job_time(body[["createdDateTime"]]),
       raw = body
     ),
     class = "fabric_job_schedule"
@@ -1016,7 +1016,7 @@ print.fabric_job_schedule <- function(x, ...) {
 
 # Normalize only documented response fields; keep raw and future fields intact.
 .fabric_job_schedule_return_configuration <- function(configuration) {
-  if (!configuration$type %in% .fabric_schedule_types) {
+  if (!configuration[["type"]] %in% .fabric_schedule_types) {
     return(configuration)
   }
   for (field in c("times", "weekdays")) {
@@ -1053,15 +1053,15 @@ print.fabric_job_schedule <- function(x, ...) {
     class(configuration) <- NULL
   }
   .fabric_job_named_list(configuration, "configuration")
-  .fabric_job_nonempty(configuration$type, "configuration$type")
+  .fabric_job_nonempty(configuration[["type"]], "configuration$type")
   type_index <- match(
-    tolower(configuration$type),
+    tolower(configuration[["type"]]),
     tolower(.fabric_schedule_types)
   )
   if (is.na(type_index)) {
     return(configuration)
   }
-  configuration$type <- .fabric_schedule_types[[type_index]]
+  configuration[["type"]] <- .fabric_schedule_types[[type_index]]
   if (!from_builder) {
     configuration <- .fabric_job_schedule_return_configuration(configuration)
   }
@@ -1073,7 +1073,7 @@ print.fabric_job_schedule <- function(x, ...) {
     "occurrence"
   )
   allowed_schedule_fields <- switch(
-    configuration$type,
+    configuration[["type"]],
     Cron = "interval",
     Daily = "times",
     Weekly = c("times", "weekdays"),
@@ -1083,7 +1083,7 @@ print.fabric_job_schedule <- function(x, ...) {
     configuration,
     schedule_fields,
     allowed_schedule_fields,
-    paste0(configuration$type, " schedule configuration")
+    paste0(configuration[["type"]], " schedule configuration")
   )
   required <- c("startDateTime", "endDateTime", "localTimeZoneId")
   missing_fields <- required[!required %in% names(configuration)]
@@ -1093,7 +1093,7 @@ print.fabric_job_schedule <- function(x, ...) {
       paste(missing_fields, collapse = ", ")
     ))
   }
-  zone <- .fabric_schedule_zone(configuration$localTimeZoneId)
+  zone <- .fabric_schedule_zone(configuration[["localTimeZoneId"]])
   fields <- c("startDateTime", "endDateTime")
   boundaries <- lapply(fields, function(field) {
     .fabric_schedule_boundary(
@@ -1107,33 +1107,33 @@ print.fabric_job_schedule <- function(x, ...) {
     boundaries, format, format = "%Y-%m-%dT%H:%M:%S", tz = zone
   )
 
-  if (identical(configuration$type, "Cron")) {
-    .fabric_schedule_integer(configuration$interval, 1L, 5270400L, "interval")
-    configuration$interval <- as.integer(configuration$interval)
+  if (identical(configuration[["type"]], "Cron")) {
+    .fabric_schedule_integer(configuration[["interval"]], 1L, 5270400L, "interval")
+    configuration[["interval"]] <- as.integer(configuration[["interval"]])
   } else {
-    configuration$times <- .fabric_schedule_times(configuration$times)
+    configuration[["times"]] <- .fabric_schedule_times(configuration[["times"]])
   }
 
-  if (identical(configuration$type, "Weekly")) {
-    configuration$weekdays <- .fabric_schedule_values(
-      configuration$weekdays,
+  if (identical(configuration[["type"]], "Weekly")) {
+    configuration[["weekdays"]] <- .fabric_schedule_values(
+      configuration[["weekdays"]],
       .fabric_schedule_weekdays,
       "weekdays",
       multiple = TRUE
     )
   }
 
-  if (identical(configuration$type, "Monthly")) {
-    .fabric_schedule_integer(configuration$recurrence, 1L, 12L, "recurrence")
-    configuration$recurrence <- as.integer(configuration$recurrence)
-    occurrence <- configuration$occurrence
+  if (identical(configuration[["type"]], "Monthly")) {
+    .fabric_schedule_integer(configuration[["recurrence"]], 1L, 12L, "recurrence")
+    configuration[["recurrence"]] <- as.integer(configuration[["recurrence"]])
+    occurrence <- configuration[["occurrence"]]
     .fabric_job_named_list(occurrence, "configuration$occurrence")
     occurrence_type <- .fabric_schedule_match(
-      occurrence$occurrenceType,
+      occurrence[["occurrenceType"]],
       c("DayOfMonth", "OrdinalWeekday"),
       "configuration$occurrence$occurrenceType"
     )
-    occurrence$occurrenceType <- occurrence_type
+    occurrence[["occurrenceType"]] <- occurrence_type
     if (identical(occurrence_type, "DayOfMonth")) {
       .fabric_schedule_reject_fields(
         occurrence,
@@ -1142,12 +1142,12 @@ print.fabric_job_schedule <- function(x, ...) {
         "DayOfMonth occurrence"
       )
       .fabric_schedule_integer(
-        occurrence$dayOfMonth,
+        occurrence[["dayOfMonth"]],
         1L,
         31L,
         "configuration$occurrence$dayOfMonth"
       )
-      occurrence$dayOfMonth <- as.integer(occurrence$dayOfMonth)
+      occurrence[["dayOfMonth"]] <- as.integer(occurrence[["dayOfMonth"]])
     } else {
       .fabric_schedule_reject_fields(
         occurrence,
@@ -1155,18 +1155,18 @@ print.fabric_job_schedule <- function(x, ...) {
         c("weekIndex", "weekday"),
         "OrdinalWeekday occurrence"
       )
-      occurrence$weekIndex <- .fabric_schedule_match(
-        occurrence$weekIndex,
+      occurrence[["weekIndex"]] <- .fabric_schedule_match(
+        occurrence[["weekIndex"]],
         .fabric_schedule_week_indices,
         "configuration$occurrence$weekIndex"
       )
-      occurrence$weekday <- .fabric_schedule_match(
-        occurrence$weekday,
+      occurrence[["weekday"]] <- .fabric_schedule_match(
+        occurrence[["weekday"]],
         .fabric_schedule_weekdays,
         "configuration$occurrence$weekday"
       )
     }
-    configuration$occurrence <- occurrence
+    configuration[["occurrence"]] <- occurrence
   }
   structure(configuration, class = c("fabric_job_schedule_config", "list"))
 }
@@ -1265,10 +1265,10 @@ print.fabric_job_schedule <- function(x, ...) {
 }
 
 .fabric_schedule_time <- function(value, configuration) {
-  if (is.null(value) || !configuration$type %in% .fabric_schedule_types) {
+  if (is.null(value) || !configuration[["type"]] %in% .fabric_schedule_types) {
     return(.fabric_job_time(value))
   }
-  zone <- .fabric_schedule_zone(configuration$localTimeZoneId)
+  zone <- .fabric_schedule_zone(configuration[["localTimeZoneId"]])
   if (
     !is.character(value) || length(value) != 1L || is.na(value) ||
       !grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?$", value)

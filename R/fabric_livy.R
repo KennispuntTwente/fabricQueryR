@@ -168,8 +168,8 @@ fabric_livy_query <- function(
     dots = list(...),
     caller = "fabric_livy_query()"
   )
-  token <- resolved$token
-  if (length(resolved$dots)) {
+  token <- resolved[["token"]]
+  if (length(resolved[["dots"]])) {
     .fabric_abort("fabric_livy_query() received unused arguments in ...")
   }
 
@@ -201,7 +201,7 @@ fabric_livy_query <- function(
       {
         cleanup_timeout <- getOption("fabricqueryr.livy.cleanup_timeout", 30)
         fabric_livy_check_number(cleanup_timeout, "Livy cleanup timeout")
-        session$close(deadline = Sys.time() + cleanup_timeout)
+        session[["close"]](deadline = Sys.time() + cleanup_timeout)
         NULL
       },
       error = .fabric_livy_cleanup_condition
@@ -230,12 +230,12 @@ fabric_livy_query <- function(
 
   execution <- tryCatch(
     {
-      session$wait(
+      session[["wait"]](
         poll_interval = poll_interval,
         timeout = timeout
       )
       list(
-        result = session$run(
+        result = session[["run"]](
           code = code,
           kind = kind,
           poll_interval = poll_interval,
@@ -247,7 +247,7 @@ fabric_livy_query <- function(
     error = function(error) list(result = NULL, error = error)
   )
   cleanup_error <- cleanup()
-  if (!is.null(execution$error)) {
+  if (!is.null(execution[["error"]])) {
     if (!is.null(cleanup_error)) {
       .fabric_abort(
         paste0(
@@ -255,12 +255,12 @@ fabric_livy_query <- function(
           "closed; Fabric may retain compute until idle timeout"
         ),
         class = "fabric_livy_execution_cleanup_error",
-        parent = execution$error,
+        parent = execution[["error"]],
         cleanup_error = cleanup_error,
-        session_url = .httr2_redact(session$url %||% "")
+        session_url = .httr2_redact(session[["url"]] %||% "")
       )
     }
-    .fabric_rethrow(execution$error)
+    .fabric_rethrow(execution[["error"]])
   }
   if (!is.null(cleanup_error)) {
     .fabric_warn(
@@ -272,7 +272,7 @@ fabric_livy_query <- function(
       parent = cleanup_error
     )
   }
-  invisible(execution$result)
+  invisible(execution[["result"]])
 }
 
 # Convert arbitrary cleanup failures into a condition that cannot retain the
@@ -367,18 +367,18 @@ fabric_livy_validate_endpoint <- function(url) {
   parsed <- try(httr2::url_parse(value), silent = TRUE)
   if (
     inherits(parsed, "try-error") ||
-      !identical(tolower(parsed$scheme %||% ""), "https") ||
-      !nzchar(parsed$hostname %||% "")
+      !identical(tolower(parsed[["scheme"]] %||% ""), "https") ||
+      !nzchar(parsed[["hostname"]] %||% "")
   ) {
     .fabric_abort("livy_url must be a valid HTTPS endpoint")
   }
-  host <- tolower(parsed$hostname)
+  host <- tolower(parsed[["hostname"]])
   fabric_host <- grepl("(^|\\.)api\\.fabric\\.microsoft\\.com$", host)
   if (
-    nzchar(parsed$username %||% "") ||
-      nzchar(parsed$password %||% "") ||
-      length(parsed$query %||% list()) > 0L ||
-      nzchar(parsed$fragment %||% "")
+    nzchar(parsed[["username"]] %||% "") ||
+      nzchar(parsed[["password"]] %||% "") ||
+      length(parsed[["query"]] %||% list()) > 0L ||
+      nzchar(parsed[["fragment"]] %||% "")
   ) {
     .fabric_abort(
       "livy_url must not contain userinfo, a query string, or a fragment"
@@ -387,8 +387,8 @@ fabric_livy_validate_endpoint <- function(url) {
 
   if (
     fabric_host &&
-      !is.null(parsed$port) &&
-      as.character(parsed$port) != "443"
+      !is.null(parsed[["port"]]) &&
+      as.character(parsed[["port"]]) != "443"
   ) {
     .fabric_abort(
       "Microsoft Fabric livy_url may use only the HTTPS default port"
@@ -459,15 +459,15 @@ fabric_livy_validate_abfs_uri <- function(value, name) {
   }
 
   valid <- !is.null(parsed) &&
-    parsed$scheme %in% c("abfs", "abfss") &&
-    !unsafe_text(parsed$username) &&
-    nzchar(parsed$username) &&
-    !unsafe_text(parsed$hostname) &&
-    nzchar(parsed$hostname) &&
-    is.null(parsed$password) &&
-    is.null(parsed$port) &&
-    is.null(parsed$query) &&
-    is.null(parsed$fragment) &&
+    parsed[["scheme"]] %in% c("abfs", "abfss") &&
+    !unsafe_text(parsed[["username"]]) &&
+    nzchar(parsed[["username"]]) &&
+    !unsafe_text(parsed[["hostname"]]) &&
+    nzchar(parsed[["hostname"]]) &&
+    is.null(parsed[["password"]]) &&
+    is.null(parsed[["port"]]) &&
+    is.null(parsed[["query"]]) &&
+    is.null(parsed[["fragment"]]) &&
     !unsafe_text(raw_path) &&
     !unsafe_text(decoded_path_without_ascii_spaces) &&
     startsWith(raw_path, "/") &&
@@ -532,14 +532,14 @@ fabric_livy_check_integer <- function(value, name, minimum = 1L) {
       !is.finite(value) ||
       value != trunc(value) ||
       value < minimum ||
-      value > .Machine$integer.max
+      value > .Machine[["integer.max"]]
   ) {
     .fabric_abort(paste0(
       name,
       " must be one whole number between ",
       minimum,
       " and ",
-      .Machine$integer.max
+      .Machine[["integer.max"]]
     ))
   }
   invisible(value)
@@ -685,7 +685,7 @@ fabric_livy_credential <- function(
     token = token,
     auth_args = auth_args
   )
-  credential$livy_audience <- audience
+  credential[["livy_audience"]] <- audience
   credential
 }
 
@@ -693,16 +693,16 @@ fabric_livy_credential <- function(
 # more scopes used when creating the internal credential
 fabric_livy_audience <- function(audience, token = NULL, auth_args = list()) {
   application <- if (inherits(token, "fabric_credential")) {
-    isTRUE(token$client_credentials)
+    isTRUE(token[["client_credentials"]])
   } else {
     is.null(token) && fabric_uses_client_credentials(auth_args)
   }
   if (is.null(audience)) {
     if (application) {
-      return(.fabric_audience$power_bi)
+      return(.fabric_audience[["power_bi"]])
     }
 
-    return(.fabric_audience$livy_delegated)
+    return(.fabric_audience[["livy_delegated"]])
   }
 
   if (
@@ -761,7 +761,7 @@ fabric_livy_json <- function(
   response <- .httr2_perform(
     req,
     credential = credential,
-    audience = credential$livy_audience %||% .fabric_audience$fabric,
+    audience = credential[["livy_audience"]] %||% .fabric_audience[["fabric"]],
     idempotent = idempotent,
     deadline = deadline
   )
@@ -855,17 +855,17 @@ fabric_livy_handle_credential <- function(stored) {
 # Copy only stable public identifiers from an R6 handle for error diagnostics.
 fabric_livy_handle_metadata <- function(kind, handle) {
   metadata <- list(
-    id = handle$id,
-    url = handle$url,
-    state = handle$state
+    id = handle[["id"]],
+    url = handle[["url"]],
+    state = handle[["state"]]
   )
   if (identical(kind, "session")) {
-    metadata$closed <- handle$closed
-    metadata$high_concurrency <- handle$high_concurrency
-    metadata$session_id <- handle$session_id
-    metadata$repl_id <- handle$repl_id
+    metadata[["closed"]] <- handle[["closed"]]
+    metadata[["high_concurrency"]] <- handle[["high_concurrency"]]
+    metadata[["session_id"]] <- handle[["session_id"]]
+    metadata[["repl_id"]] <- handle[["repl_id"]]
   } else if (identical(kind, "batch")) {
-    metadata$cancel_requested <- handle$cancel_requested
+    metadata[["cancel_requested"]] <- handle[["cancel_requested"]]
   }
   structure(
     Filter(Negate(is.null), metadata),
@@ -899,8 +899,8 @@ fabric_livy_abort_timeout <- function(
     cancel_error = .fabric_livy_cancellation_condition(cancel_error)
   )
   data[[field]] <- fabric_livy_handle_metadata(kind, handle)
-  data$call <- NULL
-  data$.trace <- FALSE
+  data[["call"]] <- NULL
+  data[[".trace"]] <- FALSE
   do.call(.fabric_abort, data)
 }
 
@@ -928,7 +928,7 @@ fabric_livy_ok <- function(
   .httr2_perform(
     req,
     credential = credential,
-    audience = credential$livy_audience %||% .fabric_audience$fabric,
+    audience = credential[["livy_audience"]] %||% .fabric_audience[["fabric"]],
     idempotent = idempotent,
     accepted_status = accepted_status,
     deadline = deadline
@@ -958,18 +958,18 @@ fabric_livy_endpoint <- function(
 # Read a normalized state from a Livy `response`. Returns lower-case text used
 # by every polling and error helper
 fabric_livy_state <- function(response) {
-  tolower(response$state %||% "")
+  tolower(response[["state"]] %||% "")
 }
 
 # Extract readable error details from a Livy `response`. Returns service text or
 # `fallback` for the typed statement, session, and batch errors
 fabric_livy_error_text <- function(response, fallback) {
-  output <- response$output %||% list()
-  data <- output$data %||% list()
-  fabric_state <- response$fabricSessionStateInfo %||%
-    response$fabricBatchStateInfo %||%
+  output <- response[["output"]] %||% list()
+  data <- output[["data"]] %||% list()
+  fabric_state <- response[["fabricSessionStateInfo"]] %||%
+    response[["fabricBatchStateInfo"]] %||%
     list()
-  error_info <- response$errorInfo %||% list()
+  error_info <- response[["errorInfo"]] %||% list()
   error_records <- if (is.list(error_info) && !is.null(names(error_info))) {
     list(error_info)
   } else if (is.list(error_info)) {
@@ -982,7 +982,7 @@ fabric_livy_error_text <- function(response, fallback) {
       if (!is.list(record)) {
         return(NULL)
       }
-      message <- record$message
+      message <- record[["message"]]
       if (
         !(is.character(message) || is.numeric(message)) ||
           length(message) != 1L ||
@@ -995,16 +995,16 @@ fabric_livy_error_text <- function(response, fallback) {
     use.names = FALSE
   )
   candidates <- c(
-    output$ename,
-    output$evalue,
-    output$error,
-    output$traceback,
-    fabric_state$errorMessage,
-    response$message,
-    response$cancellationReason,
+    output[["ename"]],
+    output[["evalue"]],
+    output[["error"]],
+    output[["traceback"]],
+    fabric_state[["errorMessage"]],
+    response[["message"]],
+    response[["cancellationReason"]],
     error_messages,
     data[["text/plain"]],
-    response$log
+    response[["log"]]
   )
   candidates <- as.character(candidates)
   candidates <- candidates[!is.na(candidates) & nzchar(candidates)]
@@ -1018,7 +1018,7 @@ fabric_livy_error_text <- function(response, fallback) {
 # Raise a typed statement error from `response`. This function does not return
 # and preserves the statement output and traceback for callers
 fabric_livy_abort_statement <- function(response) {
-  state <- response$state %||% "unknown"
+  state <- response[["state"]] %||% "unknown"
   .fabric_abort(
     fabric_livy_error_text(
       response,
@@ -1026,15 +1026,15 @@ fabric_livy_abort_statement <- function(response) {
     ),
     class = "fabric_livy_statement_error",
     statement = response,
-    output = response$output %||% list(),
-    traceback = response$output$traceback %||% character()
+    output = response[["output"]] %||% list(),
+    traceback = response[["output"]][["traceback"]] %||% character()
   )
 }
 
 # Raise a typed session error from `response`. This function does not return and
 # attaches the raw session response
 fabric_livy_abort_session <- function(response) {
-  state <- response$state %||% "unknown"
+  state <- response[["state"]] %||% "unknown"
   .fabric_abort(
     fabric_livy_error_text(
       response,
@@ -1048,7 +1048,7 @@ fabric_livy_abort_session <- function(response) {
 # Raise a typed batch error from `response`. This function does not return and
 # attaches logs and service error information
 fabric_livy_abort_batch <- function(response) {
-  state <- response$state %||% "unknown"
+  state <- response[["state"]] %||% "unknown"
   .fabric_abort(
     fabric_livy_error_text(
       response,
@@ -1056,8 +1056,8 @@ fabric_livy_abort_batch <- function(response) {
     ),
     class = "fabric_livy_batch_error",
     batch = response,
-    logs = response$log %||% character(),
-    error_info = response$errorInfo %||% list()
+    logs = response[["log"]] %||% character(),
+    error_info = response[["errorInfo"]] %||% list()
   )
 }
 
@@ -1065,15 +1065,15 @@ fabric_livy_abort_batch <- function(response) {
 # output plus raw data, timing, and statement identity
 fabric_livy_output <- function(response, started_local, completed_local, url, kind = NULL) {
   fabric_livy_response_object(response, "statement response")
-  out <- response$output %||% list()
+  out <- response[["output"]] %||% list()
   fabric_livy_response_object(out, "statement output")
-  data <- out$data %||% list()
+  data <- out[["data"]] %||% list()
   fabric_livy_response_object(data, "statement output data")
   parsed <- fabric_livy_parse_output_data(data, kind = kind)
   structure(
     list(
       id = response[["id"]],
-      state = response$state,
+      state = response[["state"]],
       started_local = started_local,
       completed_local = completed_local,
       duration_sec = as.numeric(difftime(
@@ -1082,16 +1082,16 @@ fabric_livy_output <- function(response, started_local, completed_local, url, ki
         units = "secs"
       )),
       output = list(
-        status = out$status %||% NULL,
-        execution_count = out$execution_count %||% NULL,
+        status = out[["status"]] %||% NULL,
+        execution_count = out[["execution_count"]] %||% NULL,
         data = data,
         parsed = parsed,
-        ename = out$ename %||% NULL,
-        evalue = out$evalue %||% NULL,
-        traceback = out$traceback %||% character()
+        ename = out[["ename"]] %||% NULL,
+        evalue = out[["evalue"]] %||% NULL,
+        traceback = out[["traceback"]] %||% character()
       ),
-      code = response$code %||% NULL,
-      source_id = response$sourceId %||% NULL,
+      code = response[["code"]] %||% NULL,
+      source_id = response[["sourceId"]] %||% NULL,
       url = url,
       raw = response
     ),
@@ -1275,18 +1275,18 @@ fabric_livy_decode_json <- function(
     is.list(decoded) && is.list(decoded[["output"]]) &&
       is.list(decoded[["output"]][["data"]])
   ) {
-    data <- decoded$output$data
+    data <- decoded[["output"]][["data"]]
     for (mime in names(data)) {
       table_mime <- identical(mime, "application/vnd.livy.table.v1+json")
       if (!table_mime && !is.null(kind) && !identical(kind, "sql")) {
         next
       }
       data[mime] <- list(fabric_livy_restore_numeric_tokens(
-        data[[mime]], lexical$output$data[[mime]],
+        data[[mime]], lexical[["output"]][["data"]][[mime]],
         livy_table = table_mime
       ))
     }
-    decoded$output$data <- data
+    decoded[["output"]][["data"]] <- data
   } else if (livy_table || is.null(kind) || identical(kind, "sql")) {
     decoded <- fabric_livy_restore_numeric_tokens(decoded, lexical, livy_table)
   }
@@ -1335,24 +1335,24 @@ fabric_livy_restore_numeric_tokens <- function(value, lexical, livy_table) {
     headers <- value[["schema"]][["fields"]]
   }
   if (is.list(headers) && is.list(value[["data"]]) && is.list(lexical[["data"]])) {
-    for (row_index in seq_along(value$data)) {
+    for (row_index in seq_along(value[["data"]])) {
       if (
-        !is.list(value$data[[row_index]]) ||
-          !is.list(lexical$data[[row_index]])
+        !is.list(value[["data"]][[row_index]]) ||
+          !is.list(lexical[["data"]][[row_index]])
       ) {
         next
       }
       for (column_index in seq_along(headers)) {
         if (
           is.list(headers[[column_index]]) &&
-            column_index <= length(lexical$data[[row_index]]) &&
-            column_index <= length(value$data[[row_index]])
+            column_index <= length(lexical[["data"]][[row_index]]) &&
+            column_index <= length(value[["data"]][[row_index]])
         ) {
-          cell <- value$data[[row_index]][[column_index]]
-          token <- lexical$data[[row_index]][[column_index]]
+          cell <- value[["data"]][[row_index]][[column_index]]
+          token <- lexical[["data"]][[row_index]][[column_index]]
           type <- headers[[column_index]][["type"]]
           restored <- fabric_livy_numeric_cell(cell, type, token)
-          value$data[[row_index]][column_index] <- list(restored)
+          value[["data"]][[row_index]][column_index] <- list(restored)
         }
       }
     }
@@ -1383,17 +1383,17 @@ fabric_livy_numeric_cell <- function(value, type, lexical = NULL) {
   if (!is.list(type) || !is.list(value) || is.null(kind)) {
     return(value)
   }
-  if (identical(kind, "struct") && fabric_livy_struct_envelope(value, type$fields)) {
-    value["values"] <- list(fabric_livy_numeric_cell(value$values, type, lexical$values))
+  if (identical(kind, "struct") && fabric_livy_struct_envelope(value, type[["fields"]])) {
+    value["values"] <- list(fabric_livy_numeric_cell(value[["values"]], type, lexical[["values"]]))
     return(value)
   }
   for (index in seq_along(value)) {
     child_type <- switch(
       kind,
-      array = type$elementType,
-      map = type$valueType,
+      array = type[["elementType"]],
+      map = type[["valueType"]],
       struct = {
-        fields <- type$fields
+        fields <- type[["fields"]]
         field_index <- if (is.null(names(value))) {
           index
         } else {
@@ -1403,7 +1403,7 @@ fabric_livy_numeric_cell <- function(value, type, lexical = NULL) {
           )
         }
         if (!is.na(field_index) && field_index <= length(fields)) {
-          fields[[field_index]]$type
+          fields[[field_index]][["type"]]
         }
       },
       NULL
@@ -1545,7 +1545,7 @@ fabric_livy_parse_table <- function(value) {
 # R column converter
 fabric_livy_spark_type <- function(type) {
   if (is.list(type)) {
-    type <- type$type %||% type$name
+    type <- type[["type"]] %||% type[["name"]]
   }
 
   if (!is.character(type) || length(type) != 1L || is.na(type)) {

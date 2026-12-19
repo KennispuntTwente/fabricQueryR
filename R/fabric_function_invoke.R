@@ -295,13 +295,13 @@ function_validate_url <- function(function_url) {
   function_url <- sub("/+$", "", trimws(function_url))
   parsed <- try(httr2::url_parse(function_url), silent = TRUE)
   valid_url <- !inherits(parsed, "try-error") &&
-    identical(parsed$scheme, "https") &&
-    nzchar(parsed$hostname %||% "") &&
-    !nzchar(parsed$username %||% "") &&
-    !nzchar(parsed$password %||% "") &&
-    (!nzchar(parsed$port %||% "") || identical(parsed$port, "443")) &&
-    !length(parsed$query %||% list()) &&
-    !nzchar(parsed$fragment %||% "")
+    identical(parsed[["scheme"]], "https") &&
+    nzchar(parsed[["hostname"]] %||% "") &&
+    !nzchar(parsed[["username"]] %||% "") &&
+    !nzchar(parsed[["password"]] %||% "") &&
+    (!nzchar(parsed[["port"]] %||% "") || identical(parsed[["port"]], "443")) &&
+    !length(parsed[["query"]] %||% list()) &&
+    !nzchar(parsed[["fragment"]] %||% "")
   if (!valid_url) {
     .fabric_abort(
       "function_url must be a valid HTTPS public function URL"
@@ -314,7 +314,7 @@ function_validate_url <- function(function_url) {
     "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-",
     "[0-9a-f]{12}/functions/[A-Za-z_][A-Za-z0-9_]*/invoke$"
   )
-  if (!grepl(route, parsed$path %||% "", ignore.case = TRUE)) {
+  if (!grepl(route, parsed[["path"]] %||% "", ignore.case = TRUE)) {
     .fabric_abort(
       paste0(
         "function_url must use Fabric's documented public function ",
@@ -425,14 +425,14 @@ function_resolve_audience <- function(audience, token, auth_args) {
     return(function_required_string(audience, "audience"))
   }
   application <- if (inherits(token, "fabric_credential")) {
-    isTRUE(token$client_credentials)
+    isTRUE(token[["client_credentials"]])
   } else {
     is.null(token) && fabric_uses_client_credentials(auth_args)
   }
   if (application) {
-    .fabric_audience$power_bi
+    .fabric_audience[["power_bi"]]
   } else {
-    .fabric_audience$user_data_function
+    .fabric_audience[["user_data_function"]]
   }
 }
 
@@ -507,10 +507,10 @@ function_parse_response <- function(
     )
   }
 
-  output <- payload$output
+  output <- payload[["output"]]
   payload <- .httr2_redact_object(payload)
   payload["output"] <- list(output)
-  errors <- payload$errors
+  errors <- payload[["errors"]]
   if (
     length(errors) &&
       !is.null(names(errors)) &&
@@ -521,21 +521,21 @@ function_parse_response <- function(
   errors <- lapply(errors, function(error) {
     if (
       is.list(error) &&
-        is.null(error$name) &&
-        is.character(error$errorCode) &&
-        length(error$errorCode) == 1L &&
-        !is.na(error$errorCode) &&
-        nzchar(error$errorCode)
+        is.null(error[["name"]]) &&
+        is.character(error[["errorCode"]]) &&
+        length(error[["errorCode"]]) == 1L &&
+        !is.na(error[["errorCode"]]) &&
+        nzchar(error[["errorCode"]])
     ) {
-      error$name <- error$errorCode
+      error[["name"]] <- error[["errorCode"]]
     }
     error
   })
   structure(
     list(
-      function_name = payload$functionName,
-      invocation_id = payload$invocationId,
-      status = payload$status,
+      function_name = payload[["functionName"]],
+      invocation_id = payload[["invocationId"]],
+      status = payload[["status"]],
       output = output,
       errors = errors,
       http_status = status_code,
@@ -572,7 +572,7 @@ function_is_result_envelope <- function(payload) {
     },
     logical(1)
   )
-  all(valid_strings) && is.list(payload$errors)
+  all(valid_strings) && is.list(payload[["errors"]])
 }
 
 # Raise a credential-free size condition without reading or attaching the
@@ -592,7 +592,7 @@ function_stop_response_too_large <- function(
     response_bytes = response_bytes,
     max_response_bytes = max_response_bytes,
     http_status = httr2::resp_status(response),
-    endpoint = .httr2_redact(response$url %||% response$request$url)
+    endpoint = .httr2_redact(response[["url"]] %||% response[["request"]][["url"]])
   )
 }
 

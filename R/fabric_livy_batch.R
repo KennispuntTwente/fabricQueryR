@@ -249,7 +249,7 @@ fabric_livy_batch_submit <- function(
     payload = payload,
     idempotent = FALSE
   )
-  batch <- FabricLivyBatch$new(
+  batch <- FabricLivyBatch[["new"]](
     response = response,
     url = collection,
     credential = credential,
@@ -261,7 +261,7 @@ fabric_livy_batch_submit <- function(
   # Wait here only when the caller requested a completed batch
 
   if (isTRUE(wait)) {
-    batch$wait(
+    batch[["wait"]](
       timeout = timeout,
       poll_interval = poll_interval,
       cancel_on_timeout = cancel_on_timeout
@@ -333,16 +333,16 @@ FabricLivyBatch <- R6::R6Class(
     #' @param verbose Whether to emit lifecycle messages
     #' @returns A new batch object
     initialize = function(response, url, credential, verbose = TRUE) {
-      self$id <- as.character(response[["id"]] %||% "")
-      fabric_livy_check_string(self$id, "Livy batch response id")
-      self$url <- paste0(url, "/", self$id)
-      self$state <- response$state
-      self$response <- response
-      self$submitted_local <- Sys.time()
-      self$verbose <- verbose
+      self[["id"]] <- as.character(response[["id"]] %||% "")
+      fabric_livy_check_string(self[["id"]], "Livy batch response id")
+      self[["url"]] <- paste0(url, "/", self[["id"]])
+      self[["state"]] <- response[["state"]]
+      self[["response"]] <- response
+      self[["submitted_local"]] <- Sys.time()
+      self[["verbose"]] <- verbose
       credential_reference <- fabric_livy_credential_reference(credential)
-      private$credential_ref <- credential_reference$reference
-      private$credential_key <- credential_reference$key
+      private[["credential_ref"]] <- credential_reference[["reference"]]
+      private[["credential_key"]] <- credential_reference[["key"]]
       invisible(self)
     },
 
@@ -353,9 +353,9 @@ FabricLivyBatch <- R6::R6Class(
       .fabric_print(
         "Fabric Livy batch",
         list(
-          id = self$id,
-          state = self$state %||% "<unknown>",
-          `cancel requested` = self$cancel_requested
+          id = self[["id"]],
+          state = self[["state"]] %||% "<unknown>",
+          `cancel requested` = self[["cancel_requested"]]
         )
       )
       invisible(self)
@@ -370,15 +370,15 @@ FabricLivyBatch <- R6::R6Class(
       if (isTRUE(refresh)) {
         response <- fabric_livy_json(
           "GET",
-          self$url,
-          fabric_livy_handle_credential(private$credential_ref),
+          self[["url"]],
+          fabric_livy_handle_credential(private[["credential_ref"]]),
           deadline = deadline
         )
-        fabric_livy_validate_id(response[["id"]], self$id, "batch")
-        self$response <- response
-        self$state <- self$response$state %||% self$state
+        fabric_livy_validate_id(response[["id"]], self[["id"]], "batch")
+        self[["response"]] <- response
+        self[["state"]] <- self[["response"]][["state"]] %||% self[["state"]]
       }
-      self$response
+      self[["response"]]
     },
 
     #' @description Wait for the batch to reach a terminal state
@@ -400,24 +400,24 @@ FabricLivyBatch <- R6::R6Class(
       deadline <- Sys.time() + timeout
       progress <- .fabric_poll_progress(
         "Fabric Livy batch",
-        self$id,
-        verbose = self$verbose
+        self[["id"]],
+        verbose = self[["verbose"]]
       )
       repeat {
         if (fabric_livy_remaining(deadline) <= 0) {
-          private$abort_timeout(deadline, cancel_on_timeout)
+          private[["abort_timeout"]](deadline, cancel_on_timeout)
         }
         response <- tryCatch(
-          self$status(deadline = deadline),
+          self[["status"]](deadline = deadline),
           fabric_http_deadline_error = function(error) {
-            private$abort_timeout(deadline, cancel_on_timeout)
+            private[["abort_timeout"]](deadline, cancel_on_timeout)
           }
         )
         state <- fabric_livy_state(response)
         .fabric_poll_progress_update(progress, state)
-        result <- tolower(response$result %||% "")
+        result <- tolower(response[["result"]] %||% "")
         fabric_state <- tolower(
-          response$fabricBatchStateInfo$state %||% ""
+          response[["fabricBatchStateInfo"]][["state"]] %||% ""
         )
         succeeded <- state %in%
           .fabric_livy_batch_success_states ||
@@ -427,7 +427,7 @@ FabricLivyBatch <- R6::R6Class(
           result %in% c("failed", "cancelled", "canceled") ||
           fabric_state %in% c("error", "cancelled", "canceled", "expired")
         if (succeeded || failed) {
-          self$completed_local <- self$completed_local %||% Sys.time()
+          self[["completed_local"]] <- self[["completed_local"]] %||% Sys.time()
           if (failed && isTRUE(error_on_failure)) {
             fabric_livy_abort_batch(response)
           }
@@ -443,8 +443,8 @@ FabricLivyBatch <- R6::R6Class(
     #' @param refresh Whether to retrieve current state from Fabric
     #' @returns A character vector
     logs = function(refresh = TRUE) {
-      response <- self$status(refresh = refresh)
-      as.character(response$log %||% character())
+      response <- self[["status"]](refresh = refresh)
+      as.character(response[["log"]] %||% character())
     },
 
     #' @description Return structured batch metadata and logs
@@ -457,11 +457,11 @@ FabricLivyBatch <- R6::R6Class(
       # Read and classify current status once so later checks use a consistent view
 
       fabric_livy_check_flag(error_on_failure, "error_on_failure")
-      response <- self$status(refresh = refresh)
+      response <- self[["status"]](refresh = refresh)
       state <- fabric_livy_state(response)
-      result <- tolower(response$result %||% "")
+      result <- tolower(response[["result"]] %||% "")
       fabric_state <- tolower(
-        response$fabricBatchStateInfo$state %||% ""
+        response[["fabricBatchStateInfo"]][["state"]] %||% ""
       )
       terminal <- state %in%
         c(
@@ -471,7 +471,7 @@ FabricLivyBatch <- R6::R6Class(
         result %in% c("succeeded", "failed", "cancelled", "canceled") ||
         fabric_state %in% c("error", "cancelled", "canceled", "expired")
       if (terminal) {
-        self$completed_local <- self$completed_local %||% Sys.time()
+        self[["completed_local"]] <- self[["completed_local"]] %||% Sys.time()
       }
 
       # 2 Raise an optional failure error ----------------------------------------------------------
@@ -501,15 +501,15 @@ FabricLivyBatch <- R6::R6Class(
       structure(
         list(
           id = response[["id"]],
-          state = response$state,
-          result = response$result %||% NULL,
-          app_id = response$appId %||% NULL,
-          logs = response$log %||% character(),
-          error_info = response$errorInfo %||% list(),
-          cancellation_reason = response$cancellationReason %||% NULL,
-          submitted_local = self$submitted_local,
-          completed_local = self$completed_local,
-          url = self$url,
+          state = response[["state"]],
+          result = response[["result"]] %||% NULL,
+          app_id = response[["appId"]] %||% NULL,
+          logs = response[["log"]] %||% character(),
+          error_info = response[["errorInfo"]] %||% list(),
+          cancellation_reason = response[["cancellationReason"]] %||% NULL,
+          submitted_local = self[["submitted_local"]],
+          completed_local = self[["completed_local"]],
+          url = self[["url"]],
           raw = response
         ),
         class = c("fabric_livy_batch_result", "list")
@@ -522,13 +522,13 @@ FabricLivyBatch <- R6::R6Class(
     cancel = function(deadline = NULL) {
       fabric_livy_ok(
         "DELETE",
-        self$url,
-        fabric_livy_handle_credential(private$credential_ref),
+        self[["url"]],
+        fabric_livy_handle_credential(private[["credential_ref"]]),
         idempotent = TRUE,
         accepted_status = 404L,
         deadline = deadline
       )
-      self$cancel_requested <- TRUE
+      self[["cancel_requested"]] <- TRUE
       invisible(TRUE)
     }
   ),
@@ -548,7 +548,7 @@ FabricLivyBatch <- R6::R6Class(
         cleanup_deadline <- Sys.time() + cleanup_timeout
         tryCatch(
           {
-            self$cancel(deadline = cleanup_deadline)
+            self[["cancel"]](deadline = cleanup_deadline)
             list(accepted = TRUE, error = NULL)
           },
           error = function(error) list(accepted = FALSE, error = error)
@@ -559,9 +559,9 @@ FabricLivyBatch <- R6::R6Class(
       fabric_livy_abort_timeout(
         "batch",
         self,
-        self$response,
-        cancel_accepted = cancellation$accepted,
-        cancel_error = cancellation$error
+        self[["response"]],
+        cancel_accepted = cancellation[["accepted"]],
+        cancel_error = cancellation[["error"]]
       )
     }
   ),
