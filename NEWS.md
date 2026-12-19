@@ -118,6 +118,9 @@ columns, even when Fabric returns them as numbers. KQL and Spark SQL queries
 keep large integer IDs exact and flag fractional values in integer columns.
 This also applies to IDs nested in Spark arrays, maps, and structs.
 
+* KQL now reads results sent in parts even when the response omits
+the part labels. Unrecognized parts raise an error so rows aren't skipped.
+
 * `fabric_kql_write_table()` checks staging settings and column names
 before creating a table so an invalid write doesn't leave an empty table.
 When staging in OneLake, each write reserves a new folder so cleanup

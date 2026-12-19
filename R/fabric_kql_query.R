@@ -1132,9 +1132,8 @@ kusto_execute_query <- function(
 # Identify one Kusto response `frame`. Returns its explicit or inferred type so
 # the response parser can validate frame order and contents
 kusto_frame_type <- function(frame) {
-  type <- frame$FrameType
-  if (!is.null(type)) {
-    return(type)
+  if ("FrameType" %in% names(frame)) {
+    return(kusto_require_string(frame, "FrameType", "response frame"))
   }
 
   if (!is.null(frame$Version) && !is.null(frame$IsProgressive)) {
@@ -1209,7 +1208,11 @@ kusto_parse_response <- function(
     kusto_abort_malformed("DataSetCompletion must appear exactly once")
   }
 
-  if (any(frame_types == "Unknown")) {
+  supported <- c(
+    "DataSetHeader", "DataSetCompletion", "DataTable", "TableHeader",
+    "TableFragment", "TableProgress", "TableCompletion"
+  )
+  if (any(!frame_types %in% supported)) {
     kusto_abort_malformed("the response contains an unknown frame type")
   }
 
@@ -1283,6 +1286,8 @@ kusto_parse_response <- function(
         kusto_abort_malformed(paste0("duplicate table ID ", key))
       }
 
+      # Keep the inferred type for subsequent fragments, leaving raw frames intact.
+      frame$FrameType <- type
       frame$Rows <- list()
       tables[[key]] <- frame
       table_order <- c(table_order, key)

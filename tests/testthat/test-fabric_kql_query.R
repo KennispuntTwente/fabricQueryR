@@ -1406,6 +1406,22 @@ test_that("Kusto v2 parser validates progressive transitions", {
   )
   completion <- kusto_test_completion()
 
+  inferred <- lapply(
+    list(header, table_header, fragment, list(TableId = 4L, TableProgress = 90),
+         table_completion, completion),
+    function(frame) frame[setdiff(names(frame), "FrameType")]
+  )
+  result <- kusto_parse_response(inferred, retain_raw_frames = TRUE)
+  expect_identical(result$value, 1L)
+  expect_identical(attr(result, "kusto_raw_frames"), inferred)
+  for (unknown in list("FutureTable", NA_character_, 1L, NULL)) {
+    bad <- list(FrameType = unknown, Rows = list(list(42L)))
+    expect_error(
+      kusto_parse_response(list(header, bad, completion)),
+      class = "fabric_kql_protocol_error"
+    )
+  }
+
   wrong_fields <- fragment
   wrong_fields$FieldCount <- 2L
   expect_error(
