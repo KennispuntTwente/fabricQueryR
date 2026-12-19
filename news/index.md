@@ -25,8 +25,9 @@
   records from records with missing fields. Arrays of missing values
   also keep their length on R 4.1 to 4.3.
 
-- Spark SQL keeps nested decimals exact even when the data includes
-  fields named `schema` and `values`.
+- Spark SQL keeps nested decimals and large IDs exact when Livy
+  describes the column types as text. Fields named `schema` and `values`
+  also keep their own decimal values.
 
 - Both Livy table formats now raise an error when Spark reports a
   truncated result. You can inspect the rows it returned in
@@ -151,6 +152,10 @@
   name can’t redirect a query or write. To choose another database or
   port, pass `database` or `port` explicitly.
 
+- [`fabric_sql_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_sql_query.md)
+  prepares long queries with parameters faster and accepts an empty
+  parameter list when a generated query has no filters to bind.
+
 - [`fabric_kql_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_kql_query.md)
   preserves all digits and trailing zeros in decimal columns, even when
   Fabric returns them as numbers. KQL and Spark SQL queries keep large
@@ -180,10 +185,17 @@
 - KQL rejects leading and trailing spaces in table and column names so a
   typo can’t silently select a different table or column.
 
+- `fabric_pbi_dax_query(api = "arrow")` keeps milliseconds so you can
+  tell events within the same second apart. It also keeps `-2147483648`
+  distinct from missing values, even when all other numbers in the
+  column are small.
+
 - [`fabric_pbi_dax_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_dax_query.md)
   and
   [`fabric_graphql_collect()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_graphql_collect.md)
-  convert large JSON results to tibbles faster.
+  convert large JSON results to tibbles faster. DAX queries also keep
+  large whole numbers exact when Power BI sends them with trailing
+  decimal zeros or in scientific notation.
 
 - The DAX guide explains how to check for missing rows when Power BI
   reaches its 15 MB limit for JSON results.
@@ -279,8 +291,8 @@
 
 - [`fabric_onelake_download()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_onelake_files.md)
   rejects incomplete responses before they can replace an existing file.
-  If saving fails, the error now explains when you need to download the
-  file again.
+  On Windows it retries saving if the file is briefly locked. If saving
+  fails, the error explains when you need to download it again.
 
 - [`fabric_onelake_read_file()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_onelake_object_files.md)
   reads Arrow IPC files without deprecation warnings from newer versions
