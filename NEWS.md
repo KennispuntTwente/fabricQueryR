@@ -30,6 +30,9 @@ truncated result. You can inspect the rows it returned in `partial_data`.
 
 ## Jobs and schedules
 
+* Jobs, refreshes and shortcuts now recognize matching IDs and names
+when you look them up in a named vector such as `ids["prod"]`.
+
 * Scheduling examples use a future start and leave the schedule disabled
 for review so the notebook won't run immediately.
 

@@ -840,9 +840,9 @@ print.fabric_job_schedule <- function(x, ...) {
   id <- result[["body"]][["id"]]
   location <- result[["location"]]
   valid_id <- is.character(id) && length(id) == 1L && fabric_is_guid(id)
-  matches_request <- is.null(expected_id) || identical(tolower(id), tolower(expected_id))
+  matches_request <- is.null(expected_id) || fabric_same_id(id, expected_id)
   matches_location <- is.null(location) || (
-    identical(tolower(id), tolower(fabric_location_id(location, "schedules"))) &&
+    fabric_same_id(id, fabric_location_id(location, "schedules")) &&
       !fabric_scope_conflict(fabric_route_scope(location), context)
   )
   if (!valid_id || !matches_request || !matches_location) {

@@ -1,3 +1,50 @@
+test_that("job submission and status accept IDs selected from named vectors", {
+  item <- job_test_item()
+  workspace <- item[["workspaceId"]]
+  id <- item[["id"]]
+  location <- paste("/v1/workspaces", workspace, "items", id, "jobs/instances", job_test_id, sep = "/")
+  local_mocked_bindings(.fabric_job_request = function(method, ...) {
+    if (method == "POST") return(list(status_code = 202L, location = location))
+    list(status_code = 200L, body = list(
+      id = job_test_id, itemId = id, jobType = "Execute", status = "Completed"
+    ))
+  })
+  job <- fabric_job_run(
+    c(prod = id), workspace = c(prod = workspace),
+    item_type = c(prod = "Notebook"), token = "test"
+  )
+  expect_identical(job[["id"]], job_test_id)
+  status <- fabric_job_status(item = id, workspace = workspace, item_type = "Notebook",
+                              job_instance_id = c(prod = job_test_id), token = "test")
+  expect_identical(status[["status"]], "Completed")
+})
+
+test_that("named workspace and dataset IDs match a refresh Location", {
+  location <- paste("/groups", pbi_refresh_workspace_id, "datasets", pbi_refresh_dataset_id,
+                    "refreshes", pbi_refresh_id, sep = "/")
+  local_mocked_bindings(.pbi_refresh_request = function(...) {
+    list(status_code = 202L, location = location, request_id = pbi_refresh_id)
+  })
+  refresh <- fabric_pbi_refresh(
+    workspace_id = c(prod = pbi_refresh_workspace_id), dataset_id = c(prod = pbi_refresh_dataset_id),
+    mode = "enhanced", type = "Full", principal_type = "delegated", token = "test"
+  )
+  expect_identical(refresh[["id"]], pbi_refresh_id)
+})
+
+test_that("named shortcut values retain case-sensitive path and name checks", {
+  record <- shortcut_test_onelake_record()
+  httr2::local_mocked_responses(function(req) shortcut_test_response(record, 201L))
+  create <- function(name) fabric_onelake_shortcut_create(
+    shortcut_test_item(), "Files/shared", name,
+    list(oneLake = list(workspaceId = c(prod = shortcut_test_target_workspace_id),
+                        itemId = shortcut_test_target_item_id, path = "Tables/dbo/orders")),
+    token = "test"
+  )
+  expect_identical(create(c(prod = "orders"))[["name"]], "orders")
+  expect_error(create(c(prod = "Orders")), class = "fabric_shortcut_protocol_error")
+})
+
 test_that("a Location cannot change an operation's parents, even through an unscoped hop", {
   lake <- lakehouse_table_test_item()
   api <- "https://api.fabric.microsoft.com/v1"

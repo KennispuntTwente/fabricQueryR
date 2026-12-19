@@ -803,7 +803,7 @@ fabric_operation_result <- function(
 ) {
   if (inherits(operation, c("fabric_operation_state", "fabric_operation_result"))) {
     if (!is.null(operation[["id"]]) &&
-        !identical(tolower(operation[["id"]]), tolower(operation[["operation"]][["id"]]))) {
+        !fabric_same_id(operation[["id"]], operation[["operation"]][["id"]])) {
       .fabric_operation_abort_protocol("The operation and its result have different IDs")
     }
     operation <- operation[["operation"]]
@@ -958,7 +958,7 @@ fabric_operation_result <- function(
       )
     )
   }
-  if (!is.null(parsed) && !identical(tolower(parsed[["id"]]), tolower(id))) {
+  if (!is.null(parsed) && !fabric_same_id(parsed[["id"]], id)) {
     .fabric_operation_abort_protocol(
       "Fabric returned different operation IDs in Location and x-ms-operation-id"
     )
@@ -1151,7 +1151,7 @@ fabric_operation_result <- function(
   operation_id <- httr2::resp_header(response, "x-ms-operation-id") %||%
     operation[["id"]]
   if (is.null(location) || !nzchar(location)) {
-    if (!identical(tolower(operation_id), tolower(operation[["id"]]))) {
+    if (!fabric_same_id(operation_id, operation[["id"]])) {
       .fabric_operation_abort_protocol(
         "Fabric changed x-ms-operation-id while polling an operation",
         operation = operation,
@@ -1168,7 +1168,7 @@ fabric_operation_result <- function(
     api_base = operation[["api_base"]],
     result_expected = operation[["result_expected"]]
   )
-  if (!identical(tolower(urls[["id"]]), tolower(operation[["id"]]))) {
+  if (!fabric_same_id(urls[["id"]], operation[["id"]])) {
     .fabric_operation_abort_protocol(
       "Fabric changed the operation ID while polling",
       operation = operation,

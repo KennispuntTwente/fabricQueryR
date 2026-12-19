@@ -1686,7 +1686,7 @@ pbi_reject_conflicting_id <- function(
   if (
     !is.null(explicit) &&
       !is.null(discovered) &&
-      !identical(tolower(explicit), tolower(discovered))
+      !fabric_same_id(explicit, discovered)
   ) {
     .fabric_abort(
       paste0(explicit_name, " conflicts with ", source),

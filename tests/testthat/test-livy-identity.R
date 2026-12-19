@@ -10,9 +10,9 @@ test_that("a rejected Livy poll leaves the original execution target and state i
     }
     reply
   })
-  session <- fabric_livy_session_attach(url, a, high_concurrency = TRUE,
+  session <- fabric_livy_session_attach(url, c(prod = a), high_concurrency = TRUE,
                                         token = "offline", verbose = FALSE)
-  batch <- fabric_livy_batch_attach(url, a, token = "offline", verbose = FALSE)
+  batch <- fabric_livy_batch_attach(url, c(prod = a), token = "offline", verbose = FALSE)
   reply <- list(id = toupper(a), state = "idle", sessionId = "backing", replId = "repl")
   initial <- session[["status"]]()
   for (change in list(list(id = b), list(sessionId = "other"), list(replId = "other"))) {

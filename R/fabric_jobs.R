@@ -1533,7 +1533,7 @@ print.fabric_job_instance <- function(x, ...) {
     workspace_id = workspace_id,
     workspace_record = workspace_record,
     item_id = item_id,
-    item_type = resolved_type,
+    item_type = unname(resolved_type),
     api_base = target_api_base
   )
 }
@@ -1545,10 +1545,11 @@ print.fabric_job_instance <- function(x, ...) {
 
   # Remove display punctuation so discovery and caller values match consistently
 
+  job_type <- unname(job_type)
   normalized <- gsub(
     "[^a-z0-9]",
     "",
-    tolower(item_type %||% "")
+    tolower(unname(item_type) %||% "")
   )
 
   # 2 Handle item types with known routes ----------------------------------------------------------
@@ -2979,8 +2980,8 @@ print.fabric_job_instance <- function(x, ...) {
 # Notebook history and status use both names for the same operation.
 # Schedule URLs still require the exact schedule type.
 .fabric_job_run_type <- function(value, item_type) {
-  value <- tolower(value)
-  if (identical(value, "execute") && identical(tolower(item_type), "notebook")) {
+  value <- tolower(unname(value))
+  if (identical(value, "execute") && identical(tolower(unname(item_type)), "notebook")) {
     return("runnotebook")
   }
   value
@@ -3016,7 +3017,7 @@ print.fabric_job_instance <- function(x, ...) {
     if (field == "job_type" && !schedule) {
       return(.fabric_job_run_type(value, handle[["item_type"]]))
     }
-    value <- tolower(value)
+    value <- tolower(unname(value))
     if (field == "item_type") {
       return(gsub("[^a-z0-9]", "", value))
     }

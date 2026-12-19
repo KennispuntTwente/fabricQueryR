@@ -1203,7 +1203,7 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
   if (!is.character(refresh_id) || length(refresh_id) != 1L || !fabric_is_guid(refresh_id)) {
     unresolved("Power BI accepted the refresh without a valid refresh request ID.")
   }
-  if (!is.null(location_id) && !identical(tolower(location_id), tolower(refresh_id))) {
+  if (!is.null(location_id) && !fabric_same_id(location_id, refresh_id)) {
     unresolved("Power BI returned conflicting refresh IDs in response headers.")
   }
   refresh_id
@@ -1536,7 +1536,7 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
   request_id <- body[["requestId"]]
   if (
     !is.null(request_id) &&
-      (!is.character(request_id) || !identical(tolower(request_id), tolower(refresh[["id"]])))
+      (!is.character(request_id) || !fabric_same_id(request_id, refresh[["id"]]))
   ) {
     .pbi_refresh_protocol_abort("the returned requestId does not match the requested refresh")
   }

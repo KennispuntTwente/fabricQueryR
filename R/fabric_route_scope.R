@@ -38,10 +38,15 @@ fabric_location_id <- function(url, collection) {
   parts[n]
 }
 
+# A lookup such as ids["prod"] carries an R name that the service never sees.
+fabric_same_id <- function(x, y) {
+  identical(unname(tolower(x)), unname(tolower(y)))
+}
+
 fabric_scope_conflict <- function(scope, expected) {
   for (field in intersect(names(scope), names(expected))) {
     if (!is.null(scope[[field]]) && !is.null(expected[[field]]) &&
-        !identical(tolower(scope[[field]]), tolower(expected[[field]]))) {
+        !fabric_same_id(scope[[field]], expected[[field]])) {
       return(TRUE)
     }
   }
