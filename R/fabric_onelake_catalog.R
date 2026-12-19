@@ -370,7 +370,7 @@ fabric_warehouse_table <- function(
 }
 
 .fabric_onelake_schema_row <- function(record, item_id, error_class) {
-  name <- record$name
+  name <- record[["name"]]
   if (
     !is.character(name) ||
       length(name) != 1L ||
@@ -382,18 +382,18 @@ fabric_warehouse_table <- function(
       class = error_class
     )
   }
-  catalog <- as.character(record$catalog_name %||% item_id)
+  catalog <- as.character(record[["catalog_name"]] %||% item_id)
   list(
     name = name,
     catalog = catalog,
     full_name = as.character(
-      record$full_name %||% paste(catalog, name, sep = ".")
+      record[["full_name"]] %||% paste(catalog, name, sep = ".")
     ),
-    comment = as.character(record$comment %||% NA_character_),
-    owner = as.character(record$owner %||% NA_character_),
-    schema_id = as.character(record$schema_id %||% NA_character_),
-    created_at = .fabric_onelake_epoch_ms(record$created_at),
-    updated_at = .fabric_onelake_epoch_ms(record$updated_at),
+    comment = as.character(record[["comment"]] %||% NA_character_),
+    owner = as.character(record[["owner"]] %||% NA_character_),
+    schema_id = as.character(record[["schema_id"]] %||% NA_character_),
+    created_at = .fabric_onelake_epoch_ms(record[["created_at"]]),
+    updated_at = .fabric_onelake_epoch_ms(record[["updated_at"]]),
     raw = record
   )
 }

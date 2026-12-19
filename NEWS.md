@@ -223,6 +223,8 @@ database still has an older one.
 the outcome before retrying an append, so you can avoid duplicate rows.
 
 * Table listings with `detail = TRUE` use the latest column information.
+Lookups and listings keep the requested schema even if the response
+includes a similarly named field.
 OneLake lookups and existence checks flag conflicting results so a table
 in another schema or catalog can't be mistaken for yours.
 

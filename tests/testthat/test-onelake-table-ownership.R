@@ -77,6 +77,26 @@ test_that("catalog replies must describe the requested table before ownership is
   }
 })
 
+test_that("a similar field cannot change the schema after catalog validation", {
+  item <- lakehouse_table_test_item()
+  entry <- list(name = "orders", schema_name_old = "finance", full_name_old = "finance.orders")
+  local_mocked_bindings(
+    .fabric_lakehouse_fabric_inventory = function(...) list(),
+    .httr2_json = function(req, ...) {
+      expect_identical(httr2::url_parse(req$url)$query$schema_name, "sales")
+      if (grepl("/tables?", req$url, fixed = TRUE)) list(tables = list(entry)) else entry
+    },
+    fabric_onelake_read_delta_table = function(...) list(...)
+  )
+  single <- fabric_lakehouse_table(item, "orders", schema = "sales", token = "test")
+  listed <- fabric_lakehouse_tables(item, schema = "sales", detail = TRUE, token = function(...) "test")
+  for (row in list(single, listed)) {
+    expect_identical(row$schema, "sales")
+    expect_identical(row$full_name, "sales.orders")
+    expect_identical(fabric_lakehouse_read_table(item, row, token = "test")$schema, "sales")
+  }
+})
+
 test_that("table listings, details and existence checks reject contradictory metadata", {
   item <- lakehouse_table_test_item()
   entry <- list(name = "orders", schema_name = "sales", catalog_name = item$id)

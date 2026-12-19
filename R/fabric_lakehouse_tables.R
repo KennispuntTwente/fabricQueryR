@@ -976,7 +976,7 @@ fabric_lakehouse_write_table <- function(
   schema_names <- vapply(
     schema_records,
     function(record) {
-      value <- record$name
+      value <- record[["name"]]
       if (
         !is.character(value) ||
           length(value) != 1L ||
@@ -1013,7 +1013,7 @@ fabric_lakehouse_write_table <- function(
     )
 
     for (record in records) {
-      table_name <- record$name
+      table_name <- record[["name"]]
       if (
         !is.character(table_name) ||
           length(table_name) != 1L ||
@@ -1025,8 +1025,8 @@ fabric_lakehouse_write_table <- function(
           class = error_class
         )
       }
-      table_schema <- record$schema_name %||% schema_name
-      full_name <- paste(item_id, table_schema, table_name, sep = ".")
+      # The page has already been checked against the requested schema.
+      full_name <- paste(item_id, schema_name, table_name, sep = ".")
       if (isTRUE(detail)) {
         detail_url <- paste0(
           catalog_url,
@@ -1038,7 +1038,7 @@ fabric_lakehouse_write_table <- function(
             httr2::req_url_query(
               httr2::request(detail_url),
               catalog_name = item_id,
-              schema_name = table_schema
+              schema_name = schema_name
             ),
             simplifyVector = FALSE,
             credential = credential,
@@ -1056,7 +1056,7 @@ fabric_lakehouse_write_table <- function(
         )
         if (!is.null(detail_record)) {
           .fabric_onelake_validate_identity(
-            detail_record, c(item_id, catalog_aliases), table_schema, error_class, table_name
+            detail_record, c(item_id, catalog_aliases), schema_name, error_class, table_name
           )
           # JSON arrays such as columns replace the entire listing value.
           record[names(detail_record)] <- detail_record
@@ -1066,11 +1066,11 @@ fabric_lakehouse_write_table <- function(
         record,
         workspace_id = workspace_id,
         item_id = item_id,
-        schema_name = table_schema,
+        schema_name = schema_name,
         schema_record = schema_records[[schema_index]],
         fabric_record = .fabric_lakehouse_match_fabric_table(
           record,
-          table_schema,
+          schema_name,
           fabric_records
         )
       )
@@ -1185,47 +1185,46 @@ fabric_lakehouse_write_table <- function(
   schema_record,
   fabric_record
 ) {
-  resolved_schema <- record$schema_name %||% schema_name
   schema_record$item_id <- item_id
   schema_record$workspace_id <- workspace_id
   source <- fabric_table_source(
-    "onelake", as.character(record$name), as.character(resolved_schema),
+    "onelake", as.character(record[["name"]]), as.character(schema_name),
     list(item_id = item_id, workspace_id = workspace_id)
   )
   list(
-    name = as.character(record$name),
-    schema = as.character(resolved_schema),
+    name = as.character(record[["name"]]),
+    schema = as.character(schema_name),
     full_name = as.character(
-      record$full_name %||%
+      record[["full_name"]] %||%
         paste(
-          resolved_schema,
-          record$name,
+          schema_name,
+          record[["name"]],
           sep = "."
         )
     ),
     type = as.character(
-      fabric_record$type %||%
-        record$table_type %||%
-        record$type %||%
+      fabric_record[["type"]] %||%
+        record[["table_type"]] %||%
+        record[["type"]] %||%
         NA_character_
     ),
     format = as.character(
-      fabric_record$format %||%
-        record$data_source_format %||%
-        record$format %||%
+      fabric_record[["format"]] %||%
+        record[["data_source_format"]] %||%
+        record[["format"]] %||%
         NA_character_
     ),
     location = as.character(
-      fabric_record$location %||%
-        record$storage_location %||%
-        record$location %||%
+      fabric_record[["location"]] %||%
+        record[["storage_location"]] %||%
+        record[["location"]] %||%
         NA_character_
     ),
-    comment = as.character(record$comment %||% NA_character_),
-    table_id = as.character(record$table_id %||% NA_character_),
-    created_at = .fabric_onelake_epoch_ms(record$created_at),
-    updated_at = .fabric_onelake_epoch_ms(record$updated_at),
-    columns = record$columns %||% list(),
+    comment = as.character(record[["comment"]] %||% NA_character_),
+    table_id = as.character(record[["table_id"]] %||% NA_character_),
+    created_at = .fabric_onelake_epoch_ms(record[["created_at"]]),
+    updated_at = .fabric_onelake_epoch_ms(record[["updated_at"]]),
+    columns = record[["columns"]] %||% list(),
     schema_metadata = structure(schema_record, fabric_table_source = source),
     raw = structure(record, fabric_table_source = source),
     fabric_raw = fabric_record
@@ -1243,16 +1242,16 @@ fabric_lakehouse_write_table <- function(
     return(list())
   }
   expected_names <- c(
-    record$name,
-    paste(schema_name, record$name, sep = ".")
+    record[["name"]],
+    paste(schema_name, record[["name"]], sep = ".")
   )
   matches <- which(vapply(
     fabric_records,
     function(candidate) {
-      is.character(candidate$name) &&
-        length(candidate$name) == 1L &&
-        !is.na(candidate$name) &&
-        candidate$name %in% expected_names
+      is.character(candidate[["name"]]) &&
+        length(candidate[["name"]]) == 1L &&
+        !is.na(candidate[["name"]]) &&
+        candidate[["name"]] %in% expected_names
     },
     logical(1)
   ))
