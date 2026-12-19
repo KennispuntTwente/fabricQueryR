@@ -478,8 +478,12 @@ fabric_sql_read_table <- function(
   # An override can select a different catalog on the item's server.
   # Only keep Fabric IDs when they describe the actual SQL destination.
   if (!is.null(record) && (!is.null(database) || !is.null(port))) {
-    default <- fabric_sql_connection_info(record, target_type = target_type)
-    if (!identical(default[["database"]], info[["database"]]) || default[["port"]] != info[["port"]]) {
+    default <- tryCatch(
+      fabric_sql_connection_info(record, target_type = target_type),
+      fabric_sql_target_conflict = function(error) NULL
+    )
+    fields <- c("server", "port", "database")
+    if (is.null(default) || !identical(default[fields], info[fields])) {
       record <- NULL
     }
   }

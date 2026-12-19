@@ -374,6 +374,52 @@ test_that("SQL and Warehouse reads check the owner of listed tables and views", 
   expect_identical(dest[["sql_read_table"]]("Orders", token = "test"), "SELECT * FROM [dbo].[Orders]")
 })
 
+test_that("SQL inventories and table records honor explicit database and port choices", {
+  local_mocked_bindings(
+    fabric_sql_query = function(server, sql, database, port = NULL, ...) {
+      fabric_sql_connection_info(server, database = database, port = port)
+      if (grepl("INFORMATION_SCHEMA", sql, fixed = TRUE)) {
+        return(tibble::tibble(
+          schema_name = "dbo", object_name = "Orders", object_type = "BASE TABLE"
+        ))
+      }
+      sql
+    }
+  )
+  item <- warehouse_write_test_warehouse()
+  host <- item[["sql_server"]]
+  item[["connectionString"]] <- paste0("Server=", host, ",1433;Database=Other")
+  for (field in c("database", "port")) {
+    if (field == "port") {
+      item[["sql_server"]] <- paste0(host, ",1444")
+      item[["sql_database"]] <- "Other"
+    }
+    args <- list(server = item, token = "offline")
+    args[[field]] <- if (field == "database") "TestWarehouse" else 1555L
+    expect_error(fabric_sql_tables(item, token = "offline"), class = "fabric_sql_target_conflict")
+    for (inventory in list(fabric_sql_tables, fabric_sql_views)) {
+      row <- do.call(inventory, c(args, list(detail = FALSE)))
+      owner <- attr(row[["raw"]][[1L]], "fabric_table_source")[["owner"]]
+      expect_null(owner[["item_id"]])
+      expect_null(owner[["workspace_id"]])
+      expect_identical(owner[["sql"]], list(
+        server = host, port = args[["port"]] %||% 1433L,
+        database = args[["database"]] %||% "Other"
+      ))
+      for (table in list(row, list(name = "Orders"), "Orders")) {
+        expect_identical(
+          do.call(fabric_sql_read_table, c(args, list(table = table))),
+          "SELECT * FROM [dbo].[Orders]"
+        )
+      }
+      changed <- args
+      changed[[field]] <- if (field == "database") "Other" else 1433L
+      expect_error(do.call(fabric_sql_read_table, c(changed, list(table = row))),
+                   class = "fabric_table_target_conflict")
+    }
+  }
+})
+
 test_that("SQL table helpers validate before executing queries", {
   calls <- 0L
   local_mocked_bindings(

@@ -123,8 +123,9 @@ so queries and refreshes go to the intended model.
 string, even over a private connection. A snapshot keeps its own database
 when it shares a server with the live Warehouse.
 SQL connections reject conflicting details in a record so a stale
-database name can't redirect a query or write. To choose another
-database or port, pass `database` or `port` explicitly.
+database name can't redirect a query or write. Listing tables and views
+and reading a selected table now honor an explicit `database` or `port`
+when the item's connection details disagree.
 
 * `fabric_sql_query()` prepares long queries with parameters faster and
 accepts an empty parameter list when a generated query has no filters to bind.
