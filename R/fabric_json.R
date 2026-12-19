@@ -160,29 +160,36 @@ fabric_json_is_unsafe_integer_token <- function(value) {
 # conversion. Follow the source row positions instead of inspecting the values.
 fabric_json_track_null_rows <- function(data, rows, keep_empty = FALSE) {
   positions <- which(vapply(rows, is.null, logical(1)))
-  if (length(positions) || keep_empty) {
+  nested <- any(vapply(data, inherits, logical(1), "fabric_json_rows"))
+  if (length(positions) || keep_empty || nested) {
     class(data) <- c("fabric_json_rows", class(data))
-    attr(data, "null_rows") <- positions
   }
+  if (length(positions) || keep_empty) attr(data, "null_rows") <- positions
   data
 }
 
-.fabric_json_slice_null_rows <- function(out, data, i) {
+.fabric_json_slice_null_rows <- function(out, data, rows) {
   positions <- attr(data, "null_rows", exact = TRUE)
-  if (!length(positions) || !inherits(out, "fabric_json_rows")) return(out)
-  # Use tibble's own indexing rules, including character and missing indices.
-  index <- tibble::tibble(row = seq_len(nrow(data)))
-  attr(out, "null_rows") <- which(index[i, , drop = TRUE] %in% positions)
+  if (!is.null(positions)) attr(out, "null_rows") <- which(rows %in% positions)
+  # Tibble slices nested data frames through vctrs without passing their
+  # row index to vec_restore(). The outer slice still knows that index.
+  for (j in which(vapply(out, inherits, logical(1), "fabric_json_rows"))) {
+    original <- data[[names(out)[[j]]]]
+    out[[j]] <- .fabric_json_slice_null_rows(out[[j]], original, rows)
+  }
   out
 }
 
 #' @export
 `[.fabric_json_rows` <- function(x, i, j, drop = FALSE, ...) {
-  out <- NextMethod()
   # A single subscript selects columns.
   subscripts <- nargs() - 1L - as.integer(!missing(drop))
-  if (missing(i) || subscripts < 2L) return(out)
-  .fabric_json_slice_null_rows(out, x, i)
+  if (missing(i) || subscripts < 2L) return(NextMethod())
+  out <- NextMethod(drop = FALSE)
+  # Use tibble's own indexing rules, including character and missing indices.
+  index <- tibble::tibble(row = seq_len(nrow(x)))
+  out <- .fabric_json_slice_null_rows(out, x, index[i, , drop = TRUE])
+  if (drop && ncol(out) == 1L) out[[1L]] else out
 }
 
 #' @exportS3Method dplyr::dplyr_row_slice
@@ -212,7 +219,7 @@ dplyr_col_modify.fabric_json_rows <- function(data, cols) {
 #' @exportS3Method dplyr::dplyr_reconstruct
 dplyr_reconstruct.fabric_json_rows <- function(data, template) {
   out <- NextMethod()
-  if (nrow(out) != nrow(template)) attr(out, "null_rows") <- NULL
+  attr(out, "null_rows") <- NULL
   .fabric_json_drop_collection(out)
 }
 

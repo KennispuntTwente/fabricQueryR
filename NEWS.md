@@ -157,7 +157,8 @@ pagination and errors as if they applied to all rows.
 
 * GraphQL and Livy now keep track of missing records when you filter
 or reorder rows, so you can still tell them apart from records with
-missing fields.
+missing fields. This also works for nested Livy records. Joins no
+longer mark unrelated rows as missing.
 
 * Long text in a result no longer causes later IDs and decimal values to
 lose digits.

@@ -35,6 +35,39 @@ test_that("dplyr row operations update JSON null positions", {
   expect_null(attr(dplyr::bind_rows(x, x), "null_rows"))
 })
 
+test_that("a join can replace a null row without changing the row count", {
+  skip_if_not_installed("dplyr", "1.0.0")
+  records <- list(list(id = 1L), NULL, list(id = 2L))
+  page <- graphql_parse_response(list(data = list(items = records)))
+  pages <- graphql_pages_result(list(page), list(), complete = TRUE)
+  for (x in list(
+    fabric_graphql_collect(pages, "items"),
+    fabric_livy_parse_output_data(list("application/json" = records), kind = "pyspark")
+  )) {
+    joined <- dplyr::inner_join(x, tibble::tibble(id = c(1L, 1L, 2L)), by = "id")
+    expect_identical(joined$id, c(1L, 1L, 2L))
+    expect_null(attr(joined, "null_rows"))
+    expect_identical(attr(dplyr::mutate(x, flag = TRUE), "null_rows"), 2L)
+  }
+})
+
+test_that("Livy slices track missing records inside nested data frames", {
+  records <- jsonlite::parse_json(paste0(
+    '[{"key":1,"data":{"child":{"id":null}}},{"key":2,"data":null},',
+    '{"key":3,"data":{"child":null}},{"key":4,"data":{"child":{"id":10}}}]'
+  ))
+  x <- fabric_livy_parse_output_data(list("application/json" = records), kind = "pyspark")
+  check <- function(data) {
+    expect_identical(attr(data, "null_rows"), c(1L, 4L))
+    expect_identical(attr(data$child, "null_rows"), c(1L, 3L, 4L))
+  }
+  i <- c(2L, 1L, 3L, 2L)
+  check(x[i, ]$data)
+  check(x[i, "data", drop = TRUE])
+  expect_null(attr(x[i, ], "null_rows"))
+  if (requireNamespace("dplyr", quietly = TRUE)) check(dplyr::slice(x, i)$data)
+})
+
 test_that("JSON text cannot open a file named in a response", {
   withr::local_dir(withr::local_tempdir())
   path <- "example.json"
