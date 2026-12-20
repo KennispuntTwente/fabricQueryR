@@ -31,6 +31,9 @@ truncated result. You can inspect the rows it returned in `partial_data`.
 
 ## Jobs and schedules
 
+* `fabric_job_run()` now catches infinite dates and duplicate fields in
+parameter records before a job can start with the wrong inputs.
+
 * Scheduling examples use a future start and leave the schedule disabled
 for review so the notebook won't run immediately.
 

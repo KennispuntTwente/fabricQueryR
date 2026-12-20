@@ -514,6 +514,30 @@ test_that("numeric job parameters reject negative zero before submission", {
   expect_match(outgoing, '"type":"Text"', fixed = TRUE)
 })
 
+test_that("jobs reject repeated parameter fields and infinite dates before submission", {
+  local_mocked_bindings(
+    .httr2_collection = function(...) stop("must not query history"),
+    .httr2_perform = function(...) stop("must not submit")
+  )
+  run <- function(parameters, types = NULL) {
+    fabric_job_run(
+      job_test_item(), parameters = parameters, parameter_types = types,
+      token = "test-token", api_base = "https://api.fabric.test/v1"
+    )
+  }
+  record <- list(name = "count", value = 1, type = "Number")
+  for (field in names(record)) {
+    duplicate <- c(record, record[field])
+    expect_error(run(list(duplicate)), "exactly once", class = "fabric_job_validation_error")
+  }
+  for (day in c(-Inf, Inf)) {
+    params <- list(run_date = as.Date(day, origin = "1970-01-01"))
+    for (types in list(NULL, c(run_date = "DateTime"), c(run_date = "Automatic"))) {
+      expect_error(run(params, types), "must be finite", class = "fabric_job_validation_error")
+    }
+  }
+})
+
 test_that("Automatic job parameters reject non-finite numbers locally", {
   local_mocked_bindings(
     .httr2_collection = function(...) stop("must not query history"),

@@ -2406,9 +2406,10 @@ print.fabric_job_instance <- function(x, ...) {
   if (record_form) {
     # Record form already names each field, so normalize records one by one
     records <- lapply(parameters, function(record) {
-      if (!setequal(names(record), c("name", "value", "type"))) {
+      if (anyDuplicated(names(record)) || !setequal(names(record), c("name", "value", "type"))) {
         .fabric_abort(
-          "Parameter records must contain only `name`, `value`, and `type`"
+          "Parameter records must contain only `name`, `value`, and `type`, each exactly once",
+          class = "fabric_job_validation_error"
         )
       }
       .fabric_job_parameter(
@@ -2615,6 +2616,12 @@ print.fabric_job_instance <- function(x, ...) {
         tz = "UTC"
       )
     } else {
+      if (!is.finite(value)) {
+        .fabric_abort(
+          sprintf("Date parameter `%s` must be finite", name),
+          class = "fabric_job_validation_error"
+        )
+      }
       value <- paste0(format(value, "%Y-%m-%d"), "T00:00:00Z")
     }
   } else if (identical(type, "DateTime")) {
