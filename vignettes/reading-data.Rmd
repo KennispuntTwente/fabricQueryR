@@ -173,8 +173,10 @@ then be `TRUE`, with installed package versions in `versions`.
 Without `RETICULATE_PYTHON = "managed"`, an existing Python selected through
 RStudio, environment variables, `use_python()`, or a project virtualenv can
 take precedence. Declaring requirements does not install them into that
-interpreter or upgrade it; Python 3.9, for example, cannot satisfy this
-backend's minimum of Python 3.10. Once Python starts, restart R before changing
+interpreter or upgrade it. Use Python 3.11 or newer for new installations.
+Existing Python 3.10 environments can still read ordinary paths. Names with
+spaces or other characters that need URL encoding require `deltalake` 1.7.0
+or newer. Once Python starts, restart R before changing
 its selection. `reticulate::py_config()` reports which interpreter was chosen
 and why.
 

@@ -96,9 +96,8 @@ def test_repeated_real_delta_writes_are_reclaimed_and_fixture_history_survives(
             assert not (tmp_path / f"{lakehouse}/Files/fabricqueryr-staging").exists()
         after = storage.check_storage(api, service, "workspace")
         assert after["bytes"] == before["bytes"]
-        assert DeltaTable(fixture, version=0).to_pyarrow_table().to_pydict() == {
-            "id": [1, 2, 3]
-        }
+        snapshot = DeltaTable(fixture, version=0).to_pyarrow_table(engine="datafusion")
+        assert snapshot.to_pydict() == {"id": [1, 2, 3]}
         assert marker.read_bytes() == user.read_bytes() == b"fixture"
     # Retrying cleanup after an interrupted workflow is harmless.
     reset_ci.clean_files(api, service, "workspace", "lakehouse")

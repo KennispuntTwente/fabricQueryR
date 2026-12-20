@@ -66,7 +66,7 @@ named environment and select its interpreter before initializing Python:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{reticulate::virtualenv_create("fabricQueryR", version = "3.11")
 reticulate::py_install(
-  c("deltalake==1.6.2", "nanoarrow==0.8.0"),
+  c("deltalake==1.7.0", "nanoarrow==0.8.0"),
   envname = "fabricQueryR",
   method = "virtualenv"
 )
@@ -106,7 +106,7 @@ From the project directory, run in a terminal:
 the environment. In a fresh R session in the same project directory:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{reticulate::py_install(
-  c("numpy", "deltalake==1.6.2", "nanoarrow==0.8.0"),
+  c("numpy", "deltalake==1.7.0", "nanoarrow==0.8.0"),
   envname = "./.venv-fabricQueryR",
   method = "virtualenv"
 )
@@ -130,11 +130,11 @@ for details
 
 \section{Install into an existing standalone Python}{
 
-Select Python 3.10 or newer before initialization. Install the Python
+Select Python 3.11 or newer before initialization. Install the Python
 dependencies into that exact interpreter, for example from R:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{system2("/path/to/python", c(
-  "-m", "pip", "install", "deltalake==1.6.2", "nanoarrow==0.8.0"
+  "-m", "pip", "install", "deltalake==1.7.0", "nanoarrow==0.8.0"
 ))
 }\if{html}{\out{</div>}}
 

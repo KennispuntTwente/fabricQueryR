@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 
 import pyarrow as pa
 import pyarrow.ipc as ipc
@@ -17,6 +19,37 @@ from fabricqueryr_sandbox.delta_oracle import (
     storage_options,
     write_ipc,
 )
+
+
+def test_onelake_delta_reader_encodes_each_path_segment_once(monkeypatch):
+    # Check what the pinned client sends, including a literal percent sign.
+    paths = []
+
+    class Capture(BaseHTTPRequestHandler):
+        def do_GET(self):
+            paths.append(self.path)
+            self.send_error(403)
+
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    root = "Sales.Lakehouse/Tables/dbo/caf%C3%A9%20data%25"
+    with ThreadingHTTPServer(("127.0.0.1", 0), Capture) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with pytest.raises(OSError, match="403"):
+                DeltaTable(
+                    f"abfss://workspace@onelake.dfs.fabric.microsoft.com/{root}",
+                    storage_options={
+                        "use_fabric_endpoint": "true",
+                        "bearer_token": "offline",
+                        "allow_http": "true",
+                        "azure_storage_endpoint": f"http://127.0.0.1:{server.server_port}",
+                    },
+                )
+        finally:
+            server.shutdown()
+            thread.join()
+    assert paths[0] == f"/workspace/{root}/_delta_log/_last_checkpoint"
 
 
 def test_storage_options_keep_onelake_tokens_in_the_environment(monkeypatch):
@@ -178,7 +211,7 @@ def test_local_fixture_oracle_covers_versions_projection_and_empty_schema(
     row_tracking_protocol = row_tracking_capable.protocol()
     assert row_tracking_protocol.reader_features is None
     assert "rowTracking" in row_tracking_protocol.writer_features
-    assert row_tracking_capable.to_pyarrow_table().to_pydict() == {
+    assert row_tracking_capable.to_pyarrow_table(engine="datafusion").to_pydict() == {
         "id": [1, 2],
         "label": ["one", "two"],
     }
@@ -195,7 +228,7 @@ def test_local_fixture_oracle_covers_versions_projection_and_empty_schema(
     ]
     warehouse_invalid = DeltaTable(
         str(tmp_path / "warehouse_invalid_columns")
-    ).to_pyarrow_table()
+    ).to_pyarrow_table(engine="datafusion")
     assert warehouse_invalid.column_names == ["id", "display name"]
 
     ipc_path = tmp_path / "oracle.arrow"

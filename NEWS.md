@@ -228,6 +228,10 @@ lose the rest of the text.
 
 ## OneLake
 
+* Delta reads now find folders with spaces or accented characters in their
+names. If you manage your own Python environment, use Python 3.11 or newer
+with `deltalake` 1.7.0 or newer for these paths.
+
 * Warehouse writes now check that `COPY INTO` supports your Parquet
 compression before uploading any files.
 

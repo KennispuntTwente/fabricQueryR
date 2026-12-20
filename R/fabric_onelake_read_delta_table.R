@@ -1,6 +1,7 @@
 .delta_python <- new.env(parent = emptyenv())
 .fabric_delta_min_python <- "3.10"
-.fabric_delta_python_packages <- c("deltalake==1.6.2", "nanoarrow==0.8.0")
+.fabric_delta_managed_python <- "3.11"
+.fabric_delta_python_packages <- c("deltalake==1.7.0", "nanoarrow==0.8.0")
 .fabric_delta_max_exact_version <- 2^53
 .fabric_delta_result_types <- c("tibble", "arrow_stream")
 .fabric_delta_unsupported_reader_features <- c(
@@ -80,8 +81,10 @@
 #'
 #' This function uses the Python
 #' [deltalake](https://pypi.org/project/deltalake/) reader through 'reticulate'.
-#' Python 3.10 or newer and compatible Python 'deltalake' and 'nanoarrow'
-#' packages are required. Inspect the exact requirements with
+#' Use Python 3.11 or newer for new installations. Existing Python 3.10
+#' environments can still read ordinary paths. Paths with spaces or other
+#' characters that need URL encoding require 'deltalake' 1.7.0 or newer.
+#' Inspect the managed environment requirements with
 #' [fabric_delta_config()], or call `fabric_delta_config(initialize = TRUE)`
 #' to initialize the runtime. 'reticulate' can download a managed environment
 #' on first use; an already initialized custom environment must provide the
@@ -363,7 +366,7 @@ fabric_onelake_read_delta_table <- function(
 #' ```r
 #' reticulate::virtualenv_create("fabricQueryR", version = "3.11")
 #' reticulate::py_install(
-#'   c("deltalake==1.6.2", "nanoarrow==0.8.0"),
+#'   c("deltalake==1.7.0", "nanoarrow==0.8.0"),
 #'   envname = "fabricQueryR",
 #'   method = "virtualenv"
 #' )
@@ -399,7 +402,7 @@ fabric_onelake_read_delta_table <- function(
 #' the environment. In a fresh R session in the same project directory:
 #' ```r
 #' reticulate::py_install(
-#'   c("numpy", "deltalake==1.6.2", "nanoarrow==0.8.0"),
+#'   c("numpy", "deltalake==1.7.0", "nanoarrow==0.8.0"),
 #'   envname = "./.venv-fabricQueryR",
 #'   method = "virtualenv"
 #' )
@@ -420,11 +423,11 @@ fabric_onelake_read_delta_table <- function(
 #' for details
 #'
 #' @section Install into an existing standalone Python:
-#' Select Python 3.10 or newer before initialization. Install the Python
+#' Select Python 3.11 or newer before initialization. Install the Python
 #' dependencies into that exact interpreter, for example from R:
 #' ```r
 #' system2("/path/to/python", c(
-#'   "-m", "pip", "install", "deltalake==1.6.2", "nanoarrow==0.8.0"
+#'   "-m", "pip", "install", "deltalake==1.7.0", "nanoarrow==0.8.0"
 #' ))
 #' ```
 #' On Windows, use the full path to `python.exe` with forward slashes.
@@ -456,7 +459,7 @@ fabric_delta_config <- function(initialize = FALSE) {
   }
 
   requirements <- list(
-    python_version = paste0(">=", .fabric_delta_min_python),
+    python_version = paste0(">=", .fabric_delta_managed_python),
     packages = .fabric_delta_python_packages
   )
   initialized <- reticulate::py_available(initialize = FALSE)
@@ -607,7 +610,7 @@ fabric_delta_setup_guidance <- function(config = NULL) {
   )
   if (
     !is.null(config) &&
-      numeric_version(config[["python_version"]]) >= .fabric_delta_min_python
+      numeric_version(config[["python_version"]]) >= .fabric_delta_managed_python
   ) {
     install <- paste0(
       "system2(",
@@ -1016,7 +1019,22 @@ fabric_delta_python_reader <- function(
   columns = NULL,
   limit = NULL
 ) {
-  fabric_delta_config(initialize = TRUE)
+  config <- fabric_delta_config(initialize = TRUE)
+  # Older delta-rs clients escape the percent signs a second time and can
+  # request a different directory. Keep simple paths usable on older Python.
+  if (startsWith(table_uri, "abfss://") && grepl("%", table_uri, fixed = TRUE)) {
+    installed <- numeric_version(config[["versions"]][["deltalake"]], strict = FALSE)
+    if (is.na(installed) || installed < "1.7.0") {
+      .fabric_abort(
+        c(
+          "Reading this OneLake path requires deltalake 1.7.0 or newer.",
+          "i" = "Older versions can look up the wrong folder for names with spaces or special characters.",
+          fabric_delta_setup_guidance(config)
+        ),
+        class = c("fabric_delta_environment_error", "fabric_delta_python_error", "fabric_delta_error")
+      )
+    }
+  }
   storage_options <- NULL
   if (!is.null(bearer_token) || !is.null(storage_endpoint)) {
     option_values <- list(use_fabric_endpoint = "true")

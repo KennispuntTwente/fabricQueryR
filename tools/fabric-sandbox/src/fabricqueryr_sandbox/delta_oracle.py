@@ -82,7 +82,7 @@ def read_delta_snapshot(
         storage_options=storage_options(table_uri),
     )
     table = delta.to_pyarrow_table(
-        columns=list(columns) if columns else None
+        columns=list(columns) if columns else None, engine="datafusion"
     )
     if limit is not None:
         if limit < 0:

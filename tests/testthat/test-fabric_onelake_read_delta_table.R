@@ -1022,9 +1022,9 @@ test_that("Delta inspection reports requirements without registering them", {
   config <- fabric_delta_config(initialize = FALSE)
   expect_identical(reticulate::py_require(), before)
   requirements <- config[["requirements"]]
-  expect_true("deltalake==1.6.2" %in% requirements[["packages"]])
+  expect_true("deltalake==1.7.0" %in% requirements[["packages"]])
   expect_true("nanoarrow==0.8.0" %in% requirements[["packages"]])
-  expect_identical(requirements[["python_version"]], ">=3.10")
+  expect_identical(requirements[["python_version"]], ">=3.11")
 
   expect_type(config, "list")
   expect_named(
@@ -1140,7 +1140,7 @@ test_that("Delta setup gives an installation command for a supported Python", {
   expect_snapshot(error = TRUE, fabric_delta_config(initialize = TRUE))
 })
 
-test_that("Delta setup accepts the minimum Python with importable modules", {
+test_that("existing Python 3.10 environments support ordinary but not escaped paths", {
   local_mocked_bindings(
     py_available = function(initialize = FALSE) TRUE,
     py_config = function(...) {
@@ -1169,6 +1169,13 @@ test_that("Delta setup accepts the minimum Python with importable modules", {
     config[["versions"]],
     list(deltalake = "1.6.2", nanoarrow = "0.8.0")
   )
+  expect_error(
+    fabric_delta_python_reader("abfss://ws@onelake.dfs.fabric.microsoft.com/item/Tables/caf%C3%A9"),
+    "deltalake 1.7.0 or newer",
+    class = "fabric_delta_environment_error"
+  )
+  guidance <- fabric_delta_setup_guidance(config)
+  expect_false(any(grepl("pip", guidance, fixed = TRUE)))
 })
 
 test_that("Delta setup catches older runtimes before reading a table", {

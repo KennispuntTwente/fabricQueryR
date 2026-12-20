@@ -87,7 +87,7 @@ test_that("fabric_delta_config reports the initialized locked runtime", {
 
   expect_true(config[["initialized"]])
   expect_true(all(config[["available"]]))
-  expect_identical(config[["versions"]][["deltalake"]], "1.6.2")
+  expect_identical(config[["versions"]][["deltalake"]], "1.7.0")
   expect_identical(config[["versions"]][["nanoarrow"]], "0.8.0")
   expect_match(config[["python"]], "tools/fabric-sandbox/[.]venv", fixed = FALSE)
 })
@@ -108,7 +108,7 @@ test_that("the production reader consumes deterministic delta-rs fixtures", {
     simplifyVector = FALSE
   )
 
-  expect_identical(manifest[["deltalake_version"]], "1.6.2")
+  expect_identical(manifest[["deltalake_version"]], "1.7.0")
   for (case in manifest[["cases"]]) {
     if (identical(case[["table"]], "nested")) {
       next
