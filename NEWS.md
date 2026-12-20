@@ -259,6 +259,8 @@ With a fixed OneLake token, use both IDs and supply the schema, or pass
 a detailed Lakehouse.
 In Lakehouses without schemas, listed tables and shortcuts open directly
 under `Tables/`, even when the catalog lists them under `dbo`.
+You can also select an empty schema from a named vector such as
+`schemas["prod"]` to read directly from `Tables/`.
 
 * Table reads and lookups now catch selections from another Lakehouse,
 Warehouse, or mirrored database, even when both have a table with the same name.

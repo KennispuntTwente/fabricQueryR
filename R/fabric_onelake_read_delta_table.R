@@ -806,6 +806,7 @@ fabric_delta_resolve_public_target <- function(
       lakehouse_target <- target[["lakehouse_id"]]
     }
   }
+  if (is.character(schema)) schema <- unname(schema)
   if (identical(schema, "")) {
     schema <- NULL
   }

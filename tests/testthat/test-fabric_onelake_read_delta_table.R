@@ -269,6 +269,28 @@ test_that("Delta discovery records enforce type and workspace ownership", {
   )
 })
 
+test_that("a named empty schema reads directly under Tables with a storage token", {
+  local_mocked_bindings(fabric_delta_read_uri = function(table_uri, ...) table_uri)
+  schemas <- c(prod = "", test = "dbo")
+  base <- "abfss://Workspace@onelake.dfs.fabric.microsoft.com/Sales.Lakehouse/Tables/"
+  for (key in names(schemas)) {
+    expected <- paste0(base, if (key == "prod") "orders" else "dbo/orders")
+    expect_identical(
+      fabric_onelake_read_delta_table(
+        "orders", "Workspace", "Sales", schema = schemas[key], token = "storage", verbose = FALSE
+      ),
+      expected
+    )
+    expect_identical(
+      fabric_lakehouse_read_table(
+        lakehouse = "Sales", workspace = "Workspace", table = "orders",
+        schema = schemas[key], token = "storage", verbose = FALSE
+      ),
+      expected
+    )
+  }
+})
+
 test_that("Delta schemas must be one OneLake path segment", {
   expect_error(
     fabric_delta_resolve_public_target(
