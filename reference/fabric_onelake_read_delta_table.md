@@ -184,8 +184,10 @@ settings](https://learn.microsoft.com/en-us/fabric/admin/service-admin-portal-on
 
 This function uses the Python
 [deltalake](https://pypi.org/project/deltalake/) reader through
-'reticulate'. Python 3.10 or newer and compatible Python 'deltalake' and
-'nanoarrow' packages are required. Inspect the exact requirements with
+'reticulate'. Use Python 3.11 or newer for new installations. Existing
+Python 3.10 environments can still read ordinary paths. Paths with
+spaces or other characters that need URL encoding require 'deltalake'
+1.7.0 or newer. Inspect the managed environment requirements with
 [`fabric_delta_config()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_delta_config.md),
 or call `fabric_delta_config(initialize = TRUE)` to initialize the
 runtime. 'reticulate' can download a managed environment on first use;

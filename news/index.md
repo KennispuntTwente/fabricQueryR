@@ -39,6 +39,10 @@
 
 ### Jobs and schedules
 
+- [`fabric_job_run()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_job_run.md)
+  now catches infinite dates and duplicate fields in parameter records
+  before a job can start with the wrong inputs.
+
 - Scheduling examples use a future start and leave the schedule disabled
   for review so the notebook won’t run immediately.
 
@@ -70,8 +74,9 @@
   ID so you can track the right refresh.
 
 - [`fabric_pbi_refresh()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_refresh.md)
-  now converts local `POSIXlt` times to UTC so an incremental refresh
-  near midnight uses the right day.
+  now targets the requested tables and partitions when you supply a list
+  of one-row data frames. It also converts local `POSIXlt` times to UTC
+  so an incremental refresh near midnight uses the right day.
 
 - Deleting a schedule or shortcut and cancelling a refresh now report a
   missing parent item so you can check the target before assuming
@@ -210,10 +215,11 @@
   typo can’t silently select a different table or column.
 
 - `fabric_pbi_dax_query(api = "arrow")` keeps milliseconds so you can
-  tell events within the same second apart, even when you write the
-  stream to Parquet or CSV in OneLake. It also keeps `-2147483648`
-  distinct from missing values, even when all other numbers in the
-  column are small.
+  tell events within the same second apart. CSV and Parquet files keep
+  that precision even if you first convert the stream to an Arrow reader
+  or table or save and reopen an Arrow file. The query also keeps
+  `-2147483648` distinct from missing values, even when all other
+  numbers in the column are small.
 
 - [`fabric_pbi_dax_query()`](https://kennispunttwente.github.io/fabricQueryR/reference/fabric_pbi_dax_query.md)
   and
@@ -271,6 +277,10 @@
 
 ### OneLake
 
+- Delta reads now find folders with spaces or accented characters in
+  their names. If you manage your own Python environment, use Python
+  3.11 or newer with `deltalake` 1.7.0 or newer for these paths.
+
 - Warehouse writes now check that `COPY INTO` supports your Parquet
   compression before uploading any files.
 
@@ -296,7 +306,9 @@
   listed table or choosing a schema. With a fixed OneLake token, use
   both IDs and supply the schema, or pass a detailed Lakehouse. In
   Lakehouses without schemas, listed tables and shortcuts open directly
-  under `Tables/`, even when the catalog lists them under `dbo`.
+  under `Tables/`, even when the catalog lists them under `dbo`. You can
+  also select an empty schema from a named vector such as
+  `schemas["prod"]` to read directly from `Tables/`.
 
 - Table reads and lookups now catch selections from another Lakehouse,
   Warehouse, or mirrored database, even when both have a table with the

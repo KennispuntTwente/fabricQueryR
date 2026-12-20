@@ -110,7 +110,7 @@ from an installed Python 3.11. Then install the required packages into that
 named environment and select its interpreter before initializing Python:</p>
 <p></p><div class="sourceCode r"><pre><code><span><span class="fu">reticulate</span><span class="fu">::</span><span class="fu"><a href="https://rstudio.github.io/reticulate/reference/virtualenv-tools.html" class="external-link">virtualenv_create</a></span><span class="op">(</span><span class="st">"fabricQueryR"</span>, version <span class="op">=</span> <span class="st">"3.11"</span><span class="op">)</span></span>
 <span><span class="fu">reticulate</span><span class="fu">::</span><span class="fu"><a href="https://rstudio.github.io/reticulate/reference/py_install.html" class="external-link">py_install</a></span><span class="op">(</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"deltalake==1.6.2"</span>, <span class="st">"nanoarrow==0.8.0"</span><span class="op">)</span>,</span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"deltalake==1.7.0"</span>, <span class="st">"nanoarrow==0.8.0"</span><span class="op">)</span>,</span>
 <span>  envname <span class="op">=</span> <span class="st">"fabricQueryR"</span>,</span>
 <span>  method <span class="op">=</span> <span class="st">"virtualenv"</span></span>
 <span><span class="op">)</span></span>
@@ -143,7 +143,7 @@ From the project directory, run in a terminal:</p>
 <p><code>--seed</code> installs 'pip' so that <code><a href="https://rstudio.github.io/reticulate/reference/py_install.html" class="external-link">reticulate::py_install()</a></code> can install into
 the environment. In a fresh R session in the same project directory:</p>
 <p></p><div class="sourceCode r"><pre><code><span><span class="fu">reticulate</span><span class="fu">::</span><span class="fu"><a href="https://rstudio.github.io/reticulate/reference/py_install.html" class="external-link">py_install</a></span><span class="op">(</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"numpy"</span>, <span class="st">"deltalake==1.6.2"</span>, <span class="st">"nanoarrow==0.8.0"</span><span class="op">)</span>,</span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"numpy"</span>, <span class="st">"deltalake==1.7.0"</span>, <span class="st">"nanoarrow==0.8.0"</span><span class="op">)</span>,</span>
 <span>  envname <span class="op">=</span> <span class="st">"./.venv-fabricQueryR"</span>,</span>
 <span>  method <span class="op">=</span> <span class="st">"virtualenv"</span></span>
 <span><span class="op">)</span></span>
@@ -165,10 +165,10 @@ for details</p>
     <h2 id="install-into-an-existing-standalone-python">Install into an existing standalone Python<a class="anchor" aria-label="anchor" href="#install-into-an-existing-standalone-python"></a></h2>
 
 
-<p>Select Python 3.10 or newer before initialization. Install the Python
+<p>Select Python 3.11 or newer before initialization. Install the Python
 dependencies into that exact interpreter, for example from R:</p>
 <p></p><div class="sourceCode r"><pre><code><span><span class="fu"><a href="https://rdrr.io/r/base/system2.html" class="external-link">system2</a></span><span class="op">(</span><span class="st">"/path/to/python"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
-<span>  <span class="st">"-m"</span>, <span class="st">"pip"</span>, <span class="st">"install"</span>, <span class="st">"deltalake==1.6.2"</span>, <span class="st">"nanoarrow==0.8.0"</span></span>
+<span>  <span class="st">"-m"</span>, <span class="st">"pip"</span>, <span class="st">"install"</span>, <span class="st">"deltalake==1.7.0"</span>, <span class="st">"nanoarrow==0.8.0"</span></span>
 <span><span class="op">)</span><span class="op">)</span></span></code></pre><p></p></div>
 <p>On Windows, use the full path to <code>python.exe</code> with forward slashes.
 Restart R, select that interpreter with <code><a href="https://rstudio.github.io/reticulate/reference/use_python.html" class="external-link">reticulate::use_python()</a></code>, then run
@@ -185,10 +185,10 @@ Restart R, select that interpreter with <code><a href="https://rstudio.github.io
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $requirements</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $requirements$python_version</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "&gt;=3.10"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "&gt;=3.11"</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $requirements$packages</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "deltalake==1.6.2" "nanoarrow==0.8.0"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "deltalake==1.7.0" "nanoarrow==0.8.0"</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $available</span>

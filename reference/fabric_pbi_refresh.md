@@ -153,8 +153,9 @@ fabric_pbi_refresh_cancel(
 - objects:
 
   Optional enhanced-refresh table or partition selection. Supply table
-  names as a character vector, or records such as
-  `list(list(table = "Sales", partition = "2026"))`
+  names as a character vector, or a list of records such as
+  `list(list(table = "Sales", partition = "2026"))`. Each record can
+  also be a one-row data frame with the same fields
 
 - apply_refresh_policy:
 

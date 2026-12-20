@@ -77,7 +77,7 @@ initializing Python:
 
     reticulate::virtualenv_create("fabricQueryR", version = "3.11")
     reticulate::py_install(
-      c("deltalake==1.6.2", "nanoarrow==0.8.0"),
+      c("deltalake==1.7.0", "nanoarrow==0.8.0"),
       envname = "fabricQueryR",
       method = "virtualenv"
     )
@@ -121,7 +121,7 @@ can install into the environment. In a fresh R session in the same
 project directory:
 
     reticulate::py_install(
-      c("numpy", "deltalake==1.6.2", "nanoarrow==0.8.0"),
+      c("numpy", "deltalake==1.7.0", "nanoarrow==0.8.0"),
       envname = "./.venv-fabricQueryR",
       method = "virtualenv"
     )
@@ -143,11 +143,11 @@ guide](https://docs.astral.sh/uv/pip/environments/) for details
 
 ## Install into an existing standalone Python
 
-Select Python 3.10 or newer before initialization. Install the Python
+Select Python 3.11 or newer before initialization. Install the Python
 dependencies into that exact interpreter, for example from R:
 
     system2("/path/to/python", c(
-      "-m", "pip", "install", "deltalake==1.6.2", "nanoarrow==0.8.0"
+      "-m", "pip", "install", "deltalake==1.7.0", "nanoarrow==0.8.0"
     ))
 
 On Windows, use the full path to `python.exe` with forward slashes.
@@ -166,10 +166,10 @@ config[c("initialized", "requirements", "available")]
 #> 
 #> $requirements
 #> $requirements$python_version
-#> [1] ">=3.10"
+#> [1] ">=3.11"
 #> 
 #> $requirements$packages
-#> [1] "deltalake==1.6.2" "nanoarrow==0.8.0"
+#> [1] "deltalake==1.7.0" "nanoarrow==0.8.0"
 #> 
 #> 
 #> $available

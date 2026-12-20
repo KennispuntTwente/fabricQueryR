@@ -188,8 +188,9 @@ separately and can leave partially refreshed or empty tables after failure</p></
 
 <dt id="arg-objects">objects<a class="anchor" aria-label="anchor" href="#arg-objects"></a></dt>
 <dd><p>Optional enhanced-refresh table or partition selection. Supply
-table names as a character vector, or records such as
-<code>list(list(table = "Sales", partition = "2026"))</code></p></dd>
+table names as a character vector, or a list of records such as
+<code>list(list(table = "Sales", partition = "2026"))</code>. Each record can also
+be a one-row data frame with the same fields</p></dd>
 
 
 <dt id="arg-apply-refresh-policy">apply_refresh_policy<a class="anchor" aria-label="anchor" href="#arg-apply-refresh-policy"></a></dt>
