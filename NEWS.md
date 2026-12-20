@@ -57,8 +57,10 @@ and job types to help prevent changes to the wrong schedule.
 or refresh a model. Refresh history requires the exact request ID so you
 can track the right refresh.
 
-* `fabric_pbi_refresh()` now converts local `POSIXlt` times to UTC so an
-incremental refresh near midnight uses the right day.
+* `fabric_pbi_refresh()` now targets the requested tables and partitions
+when you supply a list of one-row data frames. It also converts local
+`POSIXlt` times to UTC so an incremental refresh near midnight uses the
+right day.
 
 * Deleting a schedule or shortcut and cancelling a refresh now report a
 missing parent item so you can check the target before assuming success.

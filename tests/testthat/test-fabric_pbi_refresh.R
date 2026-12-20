@@ -290,6 +290,10 @@ test_that("named enhanced refresh objects serialize as arrays", {
     list(
       Sales = list(table = "Sales"),
       Customers = list(table = "Customers")
+    ),
+    list(
+      data.frame(partition = "2026", table = "Sales"),
+      tibble::tibble(table = "Customers")
     )
   )
 
@@ -318,7 +322,15 @@ test_that("named enhanced refresh objects serialize as arrays", {
     },
     integer(1)
   )
-  expect_identical(unname(lengths), c(1L, 2L, 1L, 2L))
+  expect_identical(unname(lengths), c(1L, 2L, 1L, 2L, 2L))
+  expect_identical(
+    jsonlite::fromJSON(encoded[[5L]], simplifyVector = FALSE)[["objects"]],
+    list(list(table = "Sales", partition = "2026"), list(table = "Customers"))
+  )
+  expect_error(
+    .pbi_refresh_objects(list(data.frame(table = c("Sales", "Customers")))),
+    "must be one string"
+  )
 })
 
 test_that("automatic mode infers enhanced and My Workspace routes", {

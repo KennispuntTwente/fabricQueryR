@@ -129,8 +129,9 @@ previous model if processing fails. \code{"PartialBatch"} commits commands
 separately and can leave partially refreshed or empty tables after failure}
 
 \item{objects}{Optional enhanced-refresh table or partition selection. Supply
-table names as a character vector, or records such as
-\code{list(list(table = "Sales", partition = "2026"))}}
+table names as a character vector, or a list of records such as
+\code{list(list(table = "Sales", partition = "2026"))}. Each record can also
+be a one-row data frame with the same fields}
 
 \item{apply_refresh_policy}{Whether an incremental refresh policy should be
 applied. \code{TRUE} is incompatible with \code{commit_mode = "PartialBatch"}}

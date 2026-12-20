@@ -40,8 +40,9 @@
 #'   previous model if processing fails. `"PartialBatch"` commits commands
 #'   separately and can leave partially refreshed or empty tables after failure
 #' @param objects Optional enhanced-refresh table or partition selection. Supply
-#'   table names as a character vector, or records such as
-#'   `list(list(table = "Sales", partition = "2026"))`
+#'   table names as a character vector, or a list of records such as
+#'   `list(list(table = "Sales", partition = "2026"))`. Each record can also
+#'   be a one-row data frame with the same fields
 #' @param apply_refresh_policy Whether an incremental refresh policy should be
 #'   applied. `TRUE` is incompatible with `commit_mode = "PartialBatch"`
 #' @param effective_date Optional date-time used instead of the current date by
@@ -1891,7 +1892,10 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
         "Each refresh object must contain table and optional partition"
       )
     }
-    for (field in names(object)) {
+    # A one-row data frame would otherwise serialize as an array inside the
+    # objects array. Build one plain JSON object per validated selection.
+    record <- list()
+    for (field in c("table", intersect("partition", names(object)))) {
       value <- object[[field]]
       if (
         !is.character(value) ||
@@ -1901,8 +1905,9 @@ print.fabric_pbi_refresh_detail <- function(x, ...) {
       ) {
         .fabric_abort(paste0("Refresh object ", field, " must be one string"))
       }
+      record[[field]] <- as.character(value)
     }
-    object[c("table", intersect("partition", names(object)))]
+    record
   })
 }
 
