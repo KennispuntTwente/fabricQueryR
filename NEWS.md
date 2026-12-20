@@ -174,8 +174,9 @@ as one character each toward Kusto's name length limit.
 so a typo can't silently select a different table or column.
 
 * `fabric_pbi_dax_query(api = "arrow")` keeps milliseconds so you can tell
-events within the same second apart, even when you write the stream to
-Parquet or CSV in OneLake. It also keeps `-2147483648` distinct
+events within the same second apart. CSV and Parquet files keep that
+precision even if you first convert the stream to an Arrow reader or table
+or save and reopen an Arrow file. The query also keeps `-2147483648` distinct
 from missing values, even when all other numbers in the column are small.
 
 * `fabric_pbi_dax_query()` and `fabric_graphql_collect()` convert large JSON

@@ -1744,6 +1744,17 @@ test_that("Arrow DAX preserves milliseconds on both sides of the Unix epoch", {
   expect_s3_class(at, "POSIXct")
   expect_identical(attr(at, "tzone"), "UTC")
   expect_identical(round(as.numeric(at) * 1000), as.numeric(ms))
+  stream <- pbi_parse_dax_arrow_response(path, "arrow_stream", cleanup_path = TRUE)
+  reader <- arrow::as_record_batch_reader(stream)
+  expect_true(file.exists(path))
+  expect_true(reader[["schema"]][["at"]][["type"]][["Equals"]](arrow::timestamp("ms", "UTC")))
+  if (is.function(reader[["Close"]])) {
+    reader[["Close"]]()
+  } else {
+    rm(reader)
+    gc()
+  }
+  expect_false(file.exists(path))
 })
 
 test_that("Arrow DAX keeps the R integer boundary distinct from a missing value", {

@@ -1165,7 +1165,7 @@ pbi_parse_dax_arrow_response <- function(
       stream_buffer[["seek"]](data_positions[[index]])
       stream_reader <- arrow::RecordBatchStreamReader[["create"]](stream_buffer)
       resource[["readers"]][[index]] <- stream_reader
-      stream <- nanoarrow::as_nanoarrow_array_stream(stream_reader)
+      stream <- nanoarrow::as_nanoarrow_array_stream(pbi_dax_datetime_reader(stream_reader))
       stream <- nanoarrow::array_stream_set_finalizer(stream, function() {
         pbi_release_dax_arrow_rowset(resource, index)
       })
@@ -1188,6 +1188,27 @@ pbi_parse_dax_arrow_response <- function(
     attr(value, "execution_metrics") <- metrics
   }
   value
+}
+
+# Power BI's date64 fields contain instants. Give them a portable timestamp
+# type before readers, tables or saved IPC files can lose the DAX context.
+pbi_dax_datetime_reader <- function(reader) {
+  schema <- reader[["schema"]]
+  fields <- .fabric_arrow_member(schema, "fields")
+  instants <- vapply(fields, function(field) {
+    type <- field[["type"]]
+    if (inherits(type, "DictionaryType")) type <- type[["value_type"]]
+    identical(type[["name"]], "date64")
+  }, logical(1))
+  if (!any(instants)) return(reader)
+
+  fields[instants] <- lapply(fields[instants], function(field) {
+    .fabric_arrow_field_type(field, arrow::timestamp("ms", timezone = "UTC"))
+  })
+  metadata <- .fabric_arrow_member(schema, "metadata")
+  target <- .fabric_arrow_member(do.call(arrow::schema, fields), "WithMetadata")(metadata)
+  cast <- .fabric_arrow_cast_reader(reader, target)
+  arrow::as_record_batch_reader(cast[["read_next_batch"]], schema = target)
 }
 
 pbi_release_dax_arrow_rowset <- function(resource, index) {

@@ -17,7 +17,7 @@
 
 # Prepare an R or Arrow object for one-pass Parquet serialization. Returns a
 # RecordBatchReader so lazy Arrow inputs are never collected into an R object
-.fabric_parquet_prepare_data <- function(data, caller, parquet = TRUE) {
+.fabric_parquet_prepare_data <- function(data, caller) {
   if (!requireNamespace("arrow", quietly = TRUE)) {
     .fabric_abort(
       paste0(caller, " requires the optional arrow package"),
@@ -80,42 +80,19 @@
       class = c("fabric_arrow_error", "fabric_error")
     )
   }
-  # Power BI encodes instants as date64. Parquet dates only retain whole days.
-  # Leave date-only fields from other Arrow sources and native IPC streams alone.
-  if (parquet && !is.null(attr(data, "fabric_dax_resource", exact = TRUE))) {
-    fields <- .fabric_arrow_member(schema, "fields")
-    instants <- vapply(fields, function(field) {
-      type <- field[["type"]]
-      if (inherits(type, "DictionaryType")) type <- type[["value_type"]]
-      identical(type[["name"]], "date64")
-    }, logical(1))
-    if (any(instants)) {
-      fields[instants] <- lapply(fields[instants], function(field) {
-        .fabric_arrow_field_type(field, arrow::timestamp("ms", timezone = "UTC"))
-      })
-      metadata <- .fabric_arrow_member(schema, "metadata")
-      schema <- .fabric_arrow_member(do.call(arrow::schema, fields), "WithMetadata")(metadata)
-      reader <- .fabric_arrow_cast_reader(reader, schema)
-    }
-  }
   list(reader = reader, schema = schema, names = as.character(column_names))
 }
 
-# Arrow prints only the date for Power BI date64 fields. On Windows it can
-# also require a time zone database just to print UTC. Format these columns
+# On Windows Arrow can require a time zone database just to print UTC. Format these columns
 # from their epoch values and leave local times and other zones to Arrow.
-.fabric_onelake_csv_reader <- function(prepared, dax) {
+.fabric_onelake_csv_reader <- function(prepared) {
   reader <- prepared[["reader"]]
-  windows <- .Platform[["OS.type"]] == "windows"
-  if (!dax && !windows) return(reader)
+  if (.Platform[["OS.type"]] != "windows") return(reader)
   fields <- .fabric_arrow_member(prepared[["schema"]], "fields")
   instants <- lapply(fields, function(field) {
     type <- field[["type"]]
     if (inherits(type, "DictionaryType")) type <- type[["value_type"]]
-    if (dax && identical(type[["name"]], "date64")) {
-      return(arrow::timestamp("ms"))
-    }
-    if (windows && identical(type[["name"]], "timestamp") &&
+    if (identical(type[["name"]], "timestamp") &&
         type[["timezone"]]() %in% c("UTC", "GMT", "Etc/UTC", "Etc/GMT")) {
       return(arrow::timestamp(type[["unit"]]()))
     }

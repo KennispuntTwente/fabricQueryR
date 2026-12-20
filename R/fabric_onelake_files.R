@@ -480,13 +480,10 @@ fabric_onelake_write_file <- function(
     .fabric_abort("CSV na markers cannot contain commas, double quotes, or line breaks")
   }
   .fabric_onelake_require_arrow()
-  prepared <- .fabric_parquet_prepare_data(
-    data, "fabric_onelake_write_file()", parquet = identical(format, "parquet")
-  )
+  prepared <- .fabric_parquet_prepare_data(data, "fabric_onelake_write_file()")
   .fabric_parquet_column_names(prepared[["names"]])
   if (identical(format, "csv")) {
-    dax <- !is.null(attr(data, "fabric_dax_resource", exact = TRUE))
-    prepared[["reader"]] <- .fabric_onelake_csv_reader(prepared, dax)
+    prepared[["reader"]] <- .fabric_onelake_csv_reader(prepared)
   }
 
   local_path <- tempfile(

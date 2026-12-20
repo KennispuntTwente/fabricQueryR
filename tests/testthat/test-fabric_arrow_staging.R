@@ -40,13 +40,11 @@ test_that("Power BI streams keep milliseconds in Parquet files and table loads",
   )
   expect_identical(unlist(lapply(parts[["paths"]], read_ms), use.names = FALSE), ms)
 
-  for (input in list(.fabric_parquet_prepare_data(table, "test"),
-                     .fabric_parquet_prepare_data(stream(), "test", parquet = FALSE))) {
-    expect_identical(input[["schema"]][["instant"]][["type"]][["name"]], "date64")
-  }
+  input <- .fabric_parquet_prepare_data(table, "test")
+  expect_identical(input[["schema"]][["instant"]][["type"]][["name"]], "date64")
 })
 
-test_that("OneLake CSV keeps DAX instants across batches and leaves other dates alone", {
+test_that("DAX instants survive Arrow conversions and OneLake file round trips", {
   skip_if_not_installed("arrow")
   ms <- bit64::as.integer64(c(1704112496789, 1704112496999, -1, NA_real_))
   instant <- arrow::as_arrow_array(ms)[["cast"]](arrow::date64())
@@ -55,27 +53,51 @@ test_that("OneLake CSV keeps DAX instants across batches and leaves other dates 
   )
   ipc <- withr::local_tempfile(fileext = ".arrows")
   arrow::write_ipc_stream(arrow::RecordBatchReader[["create"]](batch, batch), ipc)
-  csv <- withr::local_tempfile(fileext = ".csv")
+  directory <- withr::local_tempdir()
   local_mocked_bindings(
-    fabric_onelake_upload = function(source, ...) {
-      file.copy(source, csv, overwrite = TRUE)
+    fabric_onelake_upload = function(source, path, ...) {
+      stopifnot(file.copy(source, file.path(directory, basename(path)), overwrite = TRUE))
       list()
+    },
+    fabric_onelake_download = function(dest, path, ...) {
+      file.copy(file.path(directory, basename(path)), dest, overwrite = TRUE)
     }
   )
-  stream <- pbi_parse_dax_arrow_response(ipc, result = "arrow_stream")
-  fabric_onelake_write_file("ws", "Sales.Lakehouse", "Files/events.csv", stream, na = "missing")
-  result <- utils::read.csv(csv, colClasses = "character", na.strings = "missing")
+  stream <- function() pbi_parse_dax_arrow_response(ipc, result = "arrow_stream")
+  fabric_onelake_write_file("ws", "Sales.Lakehouse", "Files/events.arrow", stream())
+  inputs <- list(
+    direct = stream,
+    reader = function() arrow::as_record_batch_reader(stream()),
+    table = function() arrow::as_arrow_table(stream()),
+    reopened = function() fabric_onelake_read_file(
+      "ws", "Sales.Lakehouse", "Files/events.arrow", result = "arrow_stream"
+    )
+  )
   expected <- c(
     "2024-01-01 12:34:56.789Z", "2024-01-01 12:34:56.999Z",
     "1969-12-31 23:59:59.999Z", NA_character_
   )
-  expect_identical(result[["instant"]], rep(expected, 2L))
-  expect_identical(result[["encoded"]], rep(expected, 2L))
-  expect_identical(result[["id"]], rep(as.character(1:4), 2L))
+  for (name in names(inputs)) {
+    input <- inputs[[name]]
+    fabric_onelake_write_file("ws", "Sales.Lakehouse", "Files/events.csv", input(), na = "missing")
+    result <- utils::read.csv(
+      file.path(directory, "events.csv"), colClasses = "character", na.strings = "missing"
+    )
+    expect_identical(result[["instant"]], rep(expected, 2L))
+    expect_identical(result[["encoded"]], rep(expected, 2L))
+    expect_identical(result[["id"]], rep(as.character(1:4), 2L))
+    parquet <- paste0(name, ".parquet")
+    fabric_onelake_write_file("ws", "Sales.Lakehouse", paste0("Files/", parquet), input())
+    saved <- arrow::read_parquet(file.path(directory, parquet), mmap = FALSE)
+    for (field in c("instant", "encoded")) {
+      expect_s3_class(saved[[field]], "POSIXct")
+      expect_identical(round(as.numeric(saved[[field]]) * 1000), rep(as.numeric(ms), 2L))
+    }
+  }
 
   dates <- arrow::arrow_table(day = arrow::as_arrow_array(as.Date("2024-01-01"), type = arrow::date64()))
   fabric_onelake_write_file("ws", "Sales.Lakehouse", "Files/days.csv", dates, include_header = FALSE)
-  expect_identical(readLines(csv), "2024-01-01")
+  expect_identical(readLines(file.path(directory, "days.csv")), "2024-01-01")
 })
 
 test_that("OneLake CSV writes UTC timestamps at their original precision", {
